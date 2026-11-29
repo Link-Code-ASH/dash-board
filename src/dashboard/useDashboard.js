@@ -1277,7 +1277,7 @@ export function useDashboard(selectedDate, setSelectedDate) {
 
   const addMemoCard = () => {
     saveData((draft) => {
-      const card = { id: createKey("memo"), title: `Memo ${draft.memos.cards.length + 1}`, leftTitle: "", leftText: "", leftExtraTitle: "", leftTextExtra: "", centerTitle: "", centerText: "", centerExtraTitle: "", centerTextExtra: "", rightTitle: "", rightText: "", rightExtraTitle: "", rightTextExtra: "", memoSplits: { leftText: 50, rightText: 50 } };
+      const card = { id: createKey("memo"), title: `Memo ${draft.memos.cards.length + 1}`, leftTitle: "", leftText: "", leftExtraTitle: "", leftTextExtra: "", centerTitle: "", centerText: "", centerExtraTitle: "", centerTextExtra: "", rightTitle: "", rightText: "", rightExtraTitle: "", rightTextExtra: "", body: "", memoSplits: { leftText: 50, rightText: 50 } };
       draft.memos.cards.push(card);
       draft.memos.activeMemoId = card.id;
       return draft;

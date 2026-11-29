@@ -2,7 +2,7 @@ const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const field = (value, key) => record(value) && own(value, key) ? value[key] : undefined;
 const pointer = (path, key) => `${path}/${String(key).replace(/~/g, "~0").replace(/\//g, "~1")}`;
-const memoTextFields = ["leftText", "leftTextExtra", "centerText", "centerTextExtra", "rightText", "rightTextExtra"];
+const memoTextFields = ["leftText", "leftTextExtra", "centerText", "centerTextExtra", "rightText", "rightTextExtra", "body"];
 
 function copy(value) {
   if (Array.isArray(value)) return value.map(copy);

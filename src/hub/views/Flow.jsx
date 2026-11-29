@@ -15,7 +15,7 @@ import { MemoArea } from "../../dashboard/components.jsx";
 import { TimePicker } from "../CalendarEventEditor.jsx";
 import { MemoFormatToolbar } from "../../MemoEditor.jsx";
 import { DateHeading, PanelToggle, RoutineTasks, usePanelOpen } from "./shared.jsx";
-import { formatDDay, normalizeDateMarkers } from "../../dashboard/model.js";
+import { formatDDay, memoBody, normalizeDateMarkers } from "../../dashboard/model.js";
 import ItemIconButton from "../ItemIconButton.jsx";
 import { ScheduleIcon, navigationStrokeWidth } from "../icons.jsx";
 import { FlowScore } from "../FlowSummary.jsx";
@@ -26,15 +26,8 @@ function MemoDesk() {
   const cards = d.data.memos.cards;
   const card =
     cards.find((item) => item.id === d.data.memos.activeMemoId) || cards[0];
-  const areas = [
-    ["leftTitle", "leftText"],
-    ["centerTitle", "centerText"],
-    ["rightTitle", "rightText"],
-    ["leftExtraTitle", "leftTextExtra"],
-    ["centerExtraTitle", "centerTextExtra"],
-    ["rightExtraTitle", "rightTextExtra"],
-  ];
   if (!card) return null;
+  const body = memoBody(card);
   return (
     <section className="hub-memo-section" aria-label="메모">
       <div className="hub-memo-toolbar">
@@ -94,34 +87,16 @@ function MemoDesk() {
           onChange={(e) => d.updateMemoCard(card.id, "title", e.target.value)}
         />
       </div>
-      <div className="hub-memo-grid">
-        {areas.map(([titleField, field], index) => (
-          <article
-            className="hub-memo-cell"
-            key={`${d.account.user?.id || "local"}:${card.id}:${field}`}
-            data-color={index}
-          >
-            <span className="hub-memo-number">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            <MemoArea
-              cardId={card.id}
-              draftScope={d.account.user?.id || "local"}
-              field={field}
-              titleField={titleField}
-              titleValue={card[titleField] || ""}
-              titleIcon={
-                <ItemIconButton
-                  itemKey={`memo:${card.id}:${titleField}`}
-                  label={`메모 ${index + 1}`}
-                />
-              }
-              value={card[field] || ""}
-              marks={card.textFormats?.[field] || []}
-              updateMemoCard={d.updateMemoCard}
-            />
-          </article>
-        ))}
+      <div className="hub-memo-cell hub-memo-single">
+        <MemoArea
+          key={`${d.account.user?.id || "local"}:${card.id}:body`}
+          cardId={card.id}
+          draftScope={d.account.user?.id || "local"}
+          field="body"
+          value={body.text}
+          marks={body.marks}
+          updateMemoCard={d.updateMemoCard}
+        />
       </div>
     </section>
   );

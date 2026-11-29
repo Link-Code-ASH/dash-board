@@ -275,6 +275,52 @@ export function clampNumber(value, min, max) {
   return Math.min(max, Math.max(min, number));
 }
 
+// The six memo sections of a card, in the order the old 01–06 boxes showed them.
+export const MEMO_SECTIONS = [
+  ["leftTitle", "leftText"],
+  ["centerTitle", "centerText"],
+  ["rightTitle", "rightText"],
+  ["leftExtraTitle", "leftTextExtra"],
+  ["centerExtraTitle", "centerTextExtra"],
+  ["rightExtraTitle", "rightTextExtra"],
+];
+export const MEMO_DIVIDER = "\uFFFC";
+
+/**
+ * The single large memo of a card. Cards saved before the six boxes became one
+ * show every non-empty section in 01–06 order: its title in bold, then its text with
+ * its formatting, sections separated by a divider line. Nothing is written until
+ * the memo is edited, and the old sections are never removed.
+ */
+export function memoBody(card) {
+  if (typeof card?.body === "string") return { text: card.body, marks: Array.isArray(card.textFormats?.body) ? card.textFormats.body : [] };
+  let text = "";
+  const marks = [];
+  for (const [titleField, field] of MEMO_SECTIONS) {
+    const title = String(card?.[titleField] || "").trim();
+    const value = String(card?.[field] || "");
+    if (!title && !value.trim()) continue;
+    if (text) {
+      marks.push({ start: text.length + 1, end: text.length + 2, type: "divider" });
+      text += `\n${MEMO_DIVIDER}\n`;
+    }
+    if (title) {
+      marks.push({ start: text.length, end: text.length + title.length, type: "bold" });
+      text += title;
+      if (value) text += "\n";
+    }
+    const offset = text.length;
+    const sectionMarks = Array.isArray(card?.textFormats?.[field]) ? card.textFormats[field] : [];
+    for (const mark of sectionMarks) {
+      const start = Math.max(0, Math.min(value.length, Number(mark?.start)));
+      const end = Math.max(start, Math.min(value.length, Number(mark?.end)));
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start) marks.push({ ...mark, start: start + offset, end: end + offset });
+    }
+    text += value;
+  }
+  return { text, marks };
+}
+
 export function normalizeMemos(memos) {
   const global = memos?.global && typeof memos.global === "object" ? memos.global : { life: "", school: "" };
   const sourceCards = Array.isArray(memos?.cards) && memos.cards.length ? memos.cards : createDefaultMemoCards(global);
@@ -300,6 +346,8 @@ export function normalizeMemos(memos) {
         leftText: clampNumber(card.memoSplits?.leftText ?? 50, 24, 76),
         rightText: clampNumber(card.memoSplits?.rightText ?? 50, 24, 76),
       },
+      // A card with `body` uses the single large memo; the six old sections stay stored as they were.
+      ...(typeof card.body === "string" ? { body: card.body } : {}),
     }));
   const safeCards = cards.length ? cards : createDefaultMemoCards(global);
   const activeMemoId = safeCards.some((card) => card.id === memos?.activeMemoId) ? memos.activeMemoId : safeCards[0].id;

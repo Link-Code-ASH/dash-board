@@ -921,7 +921,7 @@ export function MemoArea({ cardId, draftScope = "local", field, marks = [], titl
   return h(
     "section",
     { className: "memo-area" },
-    h("div", { className: "memo-title-row" }, titleIcon, h("input", {
+    titleField && h("div", { className: "memo-title-row" }, titleIcon, h("input", {
       className: "memo-title-input",
       maxLength: 48,
       placeholder: "Title",

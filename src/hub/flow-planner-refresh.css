@@ -405,8 +405,8 @@ html body #root .hub-app.hub-app .routine-view .hub-segments button[aria-current
 /* ---------- Screen sizes ----------
    One grid, three widths. The schedule always leads; Date Marker is last.
    Narrow / phone: 1 column (schedule, tasks, memo, markers).
-   Laptop (content >= 900px): schedule on top, then a narrow tasks column
-   and a wide memo column.
+   Laptop (content >= 900px): schedule on top, then a wide memo column and
+   a narrow tasks column on the right.
    Monitor (content >= 1500px): schedule + memo on the left, tasks and
    Date Marker in a right-hand column. */
 html body #root .hub-app.hub-app .flow-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "schedule" "tasks" "memo" "markers"; align-items: start; gap: 20px; }
@@ -420,8 +420,8 @@ html body #root .hub-app.hub-app.hub-desktop .flow-view { --hub-memo-height: 190
 @container hub-content (min-width: 900px) {
   html body #root .hub-app.hub-app.hub-desktop .flow-layout {
     /* Today's Tasks keeps a narrow column; the memo desk takes the rest. */
-    grid-template-columns: minmax(320px, 360px) minmax(0, 1fr);
-    grid-template-areas: "schedule schedule" "tasks memo" "markers memo";
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 360px);
+    grid-template-areas: "schedule schedule" "memo tasks" "memo markers";
     grid-template-rows: auto auto 1fr;
   }
   html body #root .hub-app.hub-app.hub-desktop .flow-view .hub-memo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1115,4 +1115,12 @@ html body #root .hub-app.hub-app .flow-routines .hub-task-group h3 { transition:
   html body #root .hub-app.hub-app .flow-routines .hub-task-group h3,
   html body #root .hub-app.hub-app .flow-routines .hub-task,
   html body #root .hub-app.hub-app .flow-routines .hub-task :is(strong, small) { transition: none; }
+}
+
+/* One large memo per tab (the old six boxes are shown merged; see memoBody). */
+html body #root .hub-app.hub-app .flow-view { --hub-memo-single-height: 560px; }
+html body #root .hub-app.hub-app.hub-mobile .flow-view { --hub-memo-single-height: 420px; }
+html body #root .hub-app .hub-memo-cell.hub-memo-single .memo-rich-editor {
+  height: var(--hub-memo-single-height) !important;
+  min-height: var(--hub-memo-single-height) !important;
 }
