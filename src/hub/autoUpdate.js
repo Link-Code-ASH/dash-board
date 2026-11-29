@@ -10,11 +10,23 @@ const CHECK_MS = 5 * 60_000;
 const TICK_MS = 5_000;
 const IDLE_VISIBLE_MS = 2 * 60_000;
 const IDLE_HIDDEN_MS = 30_000;
+const IDLE_AWAY_EDITING_MS = 10 * 60_000;
 
-/** True when reloading now cannot interrupt something the person is doing. */
-export function isSafeToReload({ now, lastInput, hidden, composing, editing }) {
-  if (composing || editing) return false;
-  return now - lastInput >= (hidden ? IDLE_HIDDEN_MS : IDLE_VISIBLE_MS);
+/**
+ * True when reloading now cannot interrupt something the person is doing.
+ * - Nothing typed since the page opened (e.g. right after F5): safe at once.
+ * - Korean IME composition in progress: never.
+ * - A text field or memo is focused: only when the window has been in the
+ *   background or out of focus and untouched for a long while. Desktop windows
+ *   keep the last memo focused for days, which used to block every update.
+ * - Otherwise: after a short idle time (shorter in the background).
+ */
+export function isSafeToReload({ now, lastInput, hidden, composing, editing, away = false, typed = true }) {
+  if (composing) return false;
+  if (!typed) return true;
+  const idle = now - lastInput;
+  if (editing) return (hidden || away) && idle >= IDLE_AWAY_EDITING_MS;
+  return idle >= (hidden ? IDLE_HIDDEN_MS : IDLE_VISIBLE_MS);
 }
 
 function isEditing(doc) {
@@ -27,6 +39,7 @@ export function startAutoUpdate(registrationPromise, { flush = async () => {}, w
   if (!serviceWorker) return;
   const doc = win.document;
   let lastInput = Date.now();
+  let typed = false;
   let composing = false;
   let reloading = false;
   let wanted = false;
@@ -34,11 +47,16 @@ export function startAutoUpdate(registrationPromise, { flush = async () => {}, w
   let registration = null;
 
   const touch = () => { lastInput = Date.now(); };
-  for (const name of ["keydown", "pointerdown", "wheel", "touchstart", "input"]) win.addEventListener(name, touch, { capture: true, passive: true });
-  doc.addEventListener("compositionstart", () => { composing = true; touch(); }, true);
+  const type = () => { typed = true; touch(); };
+  for (const name of ["pointerdown", "wheel", "touchstart"]) win.addEventListener(name, touch, { capture: true, passive: true });
+  for (const name of ["keydown", "input"]) win.addEventListener(name, type, { capture: true, passive: true });
+  doc.addEventListener("compositionstart", () => { composing = true; type(); }, true);
   doc.addEventListener("compositionend", () => { composing = false; touch(); }, true);
 
-  const safe = () => isSafeToReload({ now: Date.now(), lastInput, hidden: doc.visibilityState === "hidden", composing, editing: isEditing(doc) });
+  const safe = () => isSafeToReload({
+    now: Date.now(), lastInput, typed, composing, editing: isEditing(doc),
+    hidden: doc.visibilityState === "hidden", away: typeof doc.hasFocus === "function" && !doc.hasFocus(),
+  });
 
   const reload = async () => {
     if (reloading) return;
@@ -69,6 +87,8 @@ export function startAutoUpdate(registrationPromise, { flush = async () => {}, w
     check();
     win.setInterval(check, CHECK_MS);
     win.setInterval(tick, TICK_MS);
+    // Checking right away also makes a plain reload (F5) pick up a waiting release.
+    tick();
     doc.addEventListener("visibilitychange", () => { if (doc.visibilityState === "visible") check(); });
     win.addEventListener("online", check);
   });
