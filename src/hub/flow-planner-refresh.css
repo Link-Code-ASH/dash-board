@@ -1124,3 +1124,24 @@ html body #root .hub-app .hub-memo-cell.hub-memo-single .memo-rich-editor {
   height: var(--hub-memo-single-height) !important;
   min-height: var(--hub-memo-single-height) !important;
 }
+
+/* ---------- Memo: vertical columns ----------
+   Columns sit side by side with a thin bar between them that drags to change
+   widths (--memo-tracks comes from the saved widths). A split column shows a
+   small number and, from the second column on, an × that folds it back into
+   the column on its left. Phones stack the columns. */
+html body #root .hub-app.hub-app .hub-memo-columns { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+html body #root .hub-app.hub-app .hub-memo-columns.is-split { grid-template-columns: var(--memo-tracks); }
+html body #root .hub-app.hub-app .hub-memo-columns > .hub-memo-cell { min-width: 0; }
+html body #root .hub-app.hub-app .hub-memo-column-head { display: flex; align-items: center; justify-content: space-between; height: 24px; margin: -4px 0 6px; }
+html body #root .hub-app.hub-app .hub-memo-column-head > span { color: var(--fp-muted); font-size: 11px; font-weight: 800; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+html body #root .hub-app.hub-app .hub-memo-column-head > button { display: grid; place-items: center; width: 24px; min-width: 24px; height: 24px; min-height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--fp-muted); line-height: 0; }
+html body #root .hub-app.hub-app .hub-memo-column-head > button:hover { background: var(--fp-line-soft); color: var(--fp-ink); }
+html body #root .hub-app.hub-app .hub-memo-resizer { position: relative; display: grid; place-items: center; cursor: col-resize; touch-action: none; outline: 0; }
+html body #root .hub-app.hub-app .hub-memo-resizer > i { width: 3px; height: 44px; border-radius: 999px; background: var(--fp-line); transition: background-color 120ms ease, height 120ms ease; }
+html body #root .hub-app.hub-app .hub-memo-resizer:is(:hover, :focus-visible) > i,
+html.is-col-resizing body #root .hub-app.hub-app .hub-memo-resizer > i { height: 72px; background: var(--fp-accent); }
+html.is-col-resizing, html.is-col-resizing * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+html body #root .hub-app.hub-app.hub-mobile .hub-memo-columns.is-split { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+html body #root .hub-app.hub-app.hub-mobile .hub-memo-resizer { display: none; }
+html body #root .hub-app.hub-app.hub-mobile .hub-memo-columns.is-split .hub-memo-cell.hub-memo-single .memo-rich-editor { height: 280px !important; min-height: 280px !important; }

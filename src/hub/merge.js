@@ -132,7 +132,9 @@ export function mergeDashboard(base, local, remote) {
   function merge(before, here, there, path, memoCard = false) {
     // A grade's reference year and identity describe one anchor. Mixing fields
     // from two manual corrections can advance a student by the wrong number of years.
-    if (/^\/edu\/students\/@id=.*\/academic$/.test(path)) {
+    // A memo column's marks are offsets into its own text, so its text and
+    // marks are taken together from one side.
+    if (/^\/edu\/students\/@id=.*\/academic$/.test(path) || /^\/memoColumns\/[^/]+\/columns\/@id=[^/]*$/.test(path)) {
       if (equal(here, there)) return copy(here);
       if (equal(here, before)) return copy(there);
       if (equal(there, before)) return copy(here);

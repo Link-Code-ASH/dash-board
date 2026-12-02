@@ -28,6 +28,9 @@ import {
   createEmptyWeeklyPlan,
   normalizeWeeklyGroups,
   normalizeWorkoutLists,
+  normalizeMemoColumns,
+  normalizeMemoWidths,
+  memoBody,
   weeklyGroupColors,
   normalizeDateMarkers,
   normalizeCalendarDuties,
@@ -1275,6 +1278,57 @@ export function useDashboard(selectedDate, setSelectedDate) {
     });
   };
 
+  // Vertical memo columns (see normalizeMemoColumns). Column 1 is card.body.
+  const memoColumnsOf = (draft, cardId) => {
+    draft.memoColumns = normalizeMemoColumns(draft.memoColumns);
+    if (!draft.memoColumns[cardId]) draft.memoColumns[cardId] = { columns: [], widths: [100] };
+    return draft.memoColumns[cardId];
+  };
+  const addMemoColumn = (cardId) => saveData((draft) => {
+    const entry = memoColumnsOf(draft, cardId);
+    const count = entry.columns.length + 1;
+    // The new column takes an equal share; the others shrink in proportion.
+    entry.widths = normalizeMemoWidths([...entry.widths.map((width) => (width * count) / (count + 1)), 100 / (count + 1)], count + 1);
+    entry.columns.push({ id: createKey("memo-col"), text: "", marks: [] });
+    return draft;
+  });
+  const updateMemoColumn = (cardId, columnId, text, marks) => saveData((draft) => {
+    const column = memoColumnsOf(draft, cardId).columns.find((item) => item.id === columnId);
+    if (column) { column.text = String(text); column.marks = Array.isArray(marks) ? marks : []; }
+    return draft;
+  });
+  const setMemoColumnWidths = (cardId, widths) => saveData((draft) => {
+    const entry = memoColumnsOf(draft, cardId);
+    entry.widths = normalizeMemoWidths(widths, entry.columns.length + 1);
+    return draft;
+  });
+  // Removing a column folds its text onto the end of the column to its left
+  // (column 1 is the card's body), so nothing written is lost.
+  const removeMemoColumn = (cardId, columnId) => saveData((draft) => {
+    const entry = memoColumnsOf(draft, cardId);
+    const index = entry.columns.findIndex((item) => item.id === columnId);
+    if (index < 0) return draft;
+    const [removed] = entry.columns.splice(index, 1);
+    if (removed.text.trim()) {
+      const card = draft.memos.cards.find((item) => item.id === cardId);
+      const target = index > 0 ? entry.columns[index - 1] : null;
+      const before = target ? { text: target.text, marks: target.marks } : card ? memoBody(card) : null;
+      if (before) {
+        const joiner = before.text ? "\n" : "";
+        const offset = before.text.length + joiner.length;
+        const text = before.text + joiner + removed.text;
+        const marks = [...before.marks, ...removed.marks.map((mark) => ({ ...mark, start: mark.start + offset, end: mark.end + offset }))];
+        if (target) { target.text = text; target.marks = marks; }
+        else { card.body = text; card.textFormats = { ...card.textFormats, body: marks }; }
+      }
+    }
+    const widths = [...entry.widths];
+    const [freed] = widths.splice(index + 1, 1);
+    widths[index] += freed || 0;
+    entry.widths = normalizeMemoWidths(widths, entry.columns.length + 1);
+    return draft;
+  });
+
   const addMemoCard = () => {
     saveData((draft) => {
       const card = { id: createKey("memo"), title: `Memo ${draft.memos.cards.length + 1}`, leftTitle: "", leftText: "", leftExtraTitle: "", leftTextExtra: "", centerTitle: "", centerText: "", centerExtraTitle: "", centerTextExtra: "", rightTitle: "", rightText: "", rightExtraTitle: "", rightTextExtra: "", body: "", memoSplits: { leftText: 50, rightText: 50 } };
@@ -1291,6 +1345,7 @@ export function useDashboard(selectedDate, setSelectedDate) {
       if (draft.memos.cards.length <= 1) return draft;
       const index = draft.memos.cards.findIndex((card) => card.id === id);
       draft.memos.cards = draft.memos.cards.filter((card) => card.id !== id);
+      if (draft.memoColumns?.[id]) delete draft.memoColumns[id];
       if (draft.memos.activeMemoId === id) {
         draft.memos.activeMemoId = draft.memos.cards[Math.max(0, index - 1)]?.id || draft.memos.cards[0].id;
       }
@@ -1977,6 +2032,10 @@ export function useDashboard(selectedDate, setSelectedDate) {
     updateItemIcon,
     updateItemSymbol,
     addMemoCard,
+    addMemoColumn,
+    updateMemoColumn,
+    setMemoColumnWidths,
+    removeMemoColumn,
     removeMemoCard,
     addPresetTo,
     updatePresetIn,

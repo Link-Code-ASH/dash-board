@@ -321,6 +321,34 @@ export function memoBody(card) {
   return { text, marks };
 }
 
+// Extra vertical columns of a memo card, by card id. Column 1 is the card's
+// own `body`; columns 2+ live here as { id, text, marks }, with `widths` (one
+// per column, in %, summing to 100). Kept in its own top-level key so older
+// app versions, which rebuild memo cards field by field, never drop it.
+export const MEMO_COLUMN_MIN_WIDTH = 12;
+export function equalMemoWidths(count) {
+  return Array.from({ length: count }, () => Math.round((100 / count) * 10) / 10);
+}
+export function normalizeMemoWidths(widths, count) {
+  const list = Array.isArray(widths) ? widths.map(Number) : [];
+  if (list.length !== count || list.some((width) => !Number.isFinite(width) || width <= 0)) return equalMemoWidths(count);
+  const total = list.reduce((sum, width) => sum + width, 0);
+  return list.map((width) => Math.round((width / total) * 1000) / 10);
+}
+export function normalizeMemoColumns(source) {
+  if (!source || typeof source !== "object" || Array.isArray(source)) return {};
+  const result = {};
+  for (const [cardId, entry] of Object.entries(source)) {
+    if (!cardId || !entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const seen = new Set();
+    const columns = (Array.isArray(entry.columns) ? entry.columns : [])
+      .filter((column) => column && typeof column.id === "string" && column.id && !seen.has(column.id) && seen.add(column.id))
+      .map((column) => ({ id: column.id, text: String(column.text ?? ""), marks: Array.isArray(column.marks) ? column.marks : [] }));
+    result[cardId] = { columns, widths: normalizeMemoWidths(entry.widths, columns.length + 1) };
+  }
+  return result;
+}
+
 export function normalizeMemos(memos) {
   const global = memos?.global && typeof memos.global === "object" ? memos.global : { life: "", school: "" };
   const sourceCards = Array.isArray(memos?.cards) && memos.cards.length ? memos.cards : createDefaultMemoCards(global);
@@ -828,6 +856,7 @@ export function createFallbackState() {
     weeklyPlan: createEmptyWeeklyPlan(categories),
     weeklyGroups: normalizeWeeklyGroups(),
     workout: normalizeWorkout(),
+    memoColumns: {},
     workoutLists: normalizeWorkoutLists({ lists: [] }),
     dateMarkers: normalizeDateMarkers(),
     work: normalizeWork(),
@@ -874,6 +903,7 @@ export function normalizeState(source) {
     "weeklyGroups",
     "workout",
     "workoutLists",
+    "memoColumns",
     "dateMarkers",
     "work",
     "school",
@@ -914,6 +944,7 @@ export function normalizeState(source) {
     weeklyGroups: normalizeWeeklyGroups(source?.weeklyGroups),
     workout: normalizeWorkout(source?.workout),
     workoutLists: normalizeWorkoutLists(source?.workoutLists, source?.workout),
+    memoColumns: normalizeMemoColumns(source?.memoColumns),
     dateMarkers: normalizeDateMarkers(source?.dateMarkers),
     work: normalizeWork(source?.work),
     school: normalizeSchool(source?.school),

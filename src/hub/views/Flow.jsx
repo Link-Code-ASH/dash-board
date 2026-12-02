@@ -9,13 +9,15 @@ import {
   GripVertical,
   ArrowUp,
   ArrowDown,
+  Columns2,
+  X,
 } from "lucide-react";
 import { useDashboardData } from "../context.jsx";
 import { MemoArea } from "../../dashboard/components.jsx";
 import { TimePicker } from "../CalendarEventEditor.jsx";
 import { MemoFormatToolbar } from "../../MemoEditor.jsx";
 import { DateHeading, PanelToggle, RoutineTasks, usePanelOpen } from "./shared.jsx";
-import { formatDDay, memoBody, normalizeDateMarkers } from "../../dashboard/model.js";
+import { MEMO_COLUMN_MIN_WIDTH, formatDDay, memoBody, normalizeDateMarkers, normalizeMemoColumns } from "../../dashboard/model.js";
 import ItemIconButton from "../ItemIconButton.jsx";
 import { ScheduleIcon, navigationStrokeWidth } from "../icons.jsx";
 import { FlowScore } from "../FlowSummary.jsx";
@@ -69,6 +71,16 @@ function MemoDesk() {
         </div>
         <MemoFormatToolbar />
         <button
+          className="hub-memo-split"
+          type="button"
+          aria-label="세로로 단 나누기"
+          title="세로로 단 나누기"
+          disabled={(normalizeMemoColumns(d.data.memoColumns)[card.id]?.columns.length || 0) >= 3}
+          onClick={() => d.addMemoColumn(card.id)}
+        >
+          <Columns2 size={17} />
+        </button>
+        <button
           className="hub-delete-memo"
           aria-label="메모 묶음 삭제"
           title="메모 묶음 삭제"
@@ -87,18 +99,116 @@ function MemoDesk() {
           onChange={(e) => d.updateMemoCard(card.id, "title", e.target.value)}
         />
       </div>
-      <div className="hub-memo-cell hub-memo-single">
-        <MemoArea
-          key={`${d.account.user?.id || "local"}:${card.id}:body`}
-          cardId={card.id}
-          draftScope={d.account.user?.id || "local"}
-          field="body"
-          value={body.text}
-          marks={body.marks}
-          updateMemoCard={d.updateMemoCard}
-        />
-      </div>
+      <MemoColumns card={card} body={body} />
     </section>
+  );
+}
+
+// The memo split into vertical columns. Column 1 is the card's body; each
+// extra column has its own text. The bars between columns drag (or take the
+// arrow keys) to change widths; phones stack the columns instead.
+function MemoColumns({ card, body }) {
+  const d = useDashboardData();
+  const scope = d.account.user?.id || "local";
+  const entry = normalizeMemoColumns(d.data.memoColumns)[card.id] || { columns: [], widths: [100] };
+  const [preview, setPreview] = useState(null);
+  const widths = preview || entry.widths;
+  const root = useRef(null);
+  const split = entry.columns.length > 0;
+  const columns = [
+    { id: "body", text: body.text, marks: body.marks, update: d.updateMemoCard },
+    ...entry.columns.map((column) => ({
+      ...column,
+      update: (cardId, _kind, value) => d.updateMemoColumn(cardId, column.id, value.text, value.marks),
+    })),
+  ];
+  // Move the bar between column `index` and `index + 1` by `delta` percent.
+  const shifted = (list, index, delta) => {
+    const pair = list[index] + list[index + 1];
+    const left = Math.min(pair - MEMO_COLUMN_MIN_WIDTH, Math.max(MEMO_COLUMN_MIN_WIDTH, list[index] + delta));
+    const next = [...list];
+    next[index] = Math.round(left * 10) / 10;
+    next[index + 1] = Math.round((pair - left) * 10) / 10;
+    return next;
+  };
+  const startResize = (event, index) => {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    event.preventDefault();
+    const width = root.current?.getBoundingClientRect().width || 1;
+    const startX = event.clientX;
+    const startWidths = entry.widths;
+    let latest = startWidths;
+    const onMove = (e) => { latest = shifted(startWidths, index, ((e.clientX - startX) / width) * 100); setPreview(latest); };
+    const stop = (commit) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      document.documentElement.classList.remove("is-col-resizing");
+      setPreview(null);
+      if (commit && latest !== startWidths) d.setMemoColumnWidths(card.id, latest);
+    };
+    const onUp = () => stop(true);
+    const onCancel = () => stop(false);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    document.documentElement.classList.add("is-col-resizing");
+  };
+  const tracks = widths.flatMap((width, index) => index ? ["10px", `minmax(0, ${width}fr)`] : [`minmax(0, ${width}fr)`]).join(" ");
+  return (
+    <div className={`hub-memo-columns${split ? " is-split" : ""}`} ref={root} style={{ "--memo-tracks": tracks }}>
+      {columns.map((column, index) => (
+        <React.Fragment key={column.id}>
+          {index > 0 && (
+            <div
+              className="hub-memo-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label={`${index}번 단과 ${index + 1}번 단 사이 너비 조절`}
+              aria-valuenow={Math.round(widths[index - 1])}
+              tabIndex={0}
+              title="끌어서 너비 조절 (두 번 누르면 같은 너비로)"
+              onPointerDown={(e) => startResize(e, index - 1)}
+              onDoubleClick={() => d.setMemoColumnWidths(card.id, [])}
+              onKeyDown={(e) => {
+                const step = e.key === "ArrowLeft" ? -2 : e.key === "ArrowRight" ? 2 : 0;
+                if (!step) return;
+                e.preventDefault();
+                d.setMemoColumnWidths(card.id, shifted(entry.widths, index - 1, step));
+              }}
+            >
+              <i aria-hidden="true" />
+            </div>
+          )}
+          <div className="hub-memo-cell hub-memo-single" data-column={index + 1}>
+            {split && (
+              <div className="hub-memo-column-head">
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                {index > 0 && (
+                  <button
+                    type="button"
+                    aria-label={`${index + 1}번 단 없애기 (내용은 왼쪽 단 끝으로 옮겨져요)`}
+                    title="단 없애기 · 내용은 왼쪽 단 끝으로 옮겨져요"
+                    onClick={() => d.removeMemoColumn(card.id, column.id)}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            )}
+            <MemoArea
+              key={`${scope}:${card.id}:${column.id}`}
+              cardId={card.id}
+              draftScope={scope}
+              field={column.id === "body" ? "body" : `column:${column.id}`}
+              value={column.text}
+              marks={column.marks}
+              updateMemoCard={column.update}
+            />
+          </div>
+        </React.Fragment>
+      ))}
+    </div>
   );
 }
 
