@@ -11,7 +11,6 @@ export const apps = {
   mindfold: "Mindfold",
   stock: "Stock",
   contents: "Contents",
-  nest: "Nest",
   cafe: "Cafe",
 };
 

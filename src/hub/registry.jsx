@@ -6,7 +6,6 @@ import {
   NotebookPen,
   ChartNoAxesCombined,
   Trophy,
-  Egg,
   Coffee,
 } from "lucide-react";
 import { ScheduleIcon } from "./icons.jsx";
@@ -60,13 +59,6 @@ export const modules = [
     icon: Trophy,
     path: "contents/",
     Component: lazy(() => import("../contents/Contents.jsx")),
-  },
-  {
-    id: "nest",
-    name: "Nest",
-    icon: Egg,
-    path: "nest/",
-    Component: lazy(() => import("../nest/Nest.jsx")),
   },
   {
     id: "cafe",

@@ -2,16 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import { getWeekStart } from "../dashboard/model.js";
 import { isValidMonth } from "./calendarMonth.js";
 
-export const moduleIds = ["flow", "routine", "edu", "lingo", "mindfold", "stock", "contents", "nest", "cafe"];
+export const moduleIds = ["flow", "routine", "edu", "lingo", "mindfold", "stock", "contents", "cafe"];
 export function appBase(path = window.location.pathname) {
   return path
-    .replace(/(?:hub|flow|routine|edu|lingo|mindfold|stock|contents|nest|cafe)\/(?:index\.html)?$/, "")
+    .replace(/(?:hub|flow|routine|edu|lingo|mindfold|stock|contents|cafe)\/(?:index\.html)?$/, "")
     .replace(/index\.html$/, "")
     .replace(/\/?$/, "/");
 }
 export function installedModule(path = window.location.pathname) {
   return (
-    path.match(/\/(flow|routine|edu|lingo|mindfold|stock|contents|nest|cafe)\/(?:index\.html)?$/)?.[1] ||
+    path.match(/\/(flow|routine|edu|lingo|mindfold|stock|contents|cafe)\/(?:index\.html)?$/)?.[1] ||
     null
   );
 }

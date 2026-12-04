@@ -1,3 +1,5 @@
+-- The Nest menu was removed from HUB on 2026-12-04 at the owner's request. This table and its rows are kept as they were
+-- (nothing is dropped); the old code is in git history (commit before the removal).
 -- Nest (housing game): one hero row, one lot row (size, floors, walls) and one row per placed object.
 -- Rows are never deleted by the app; a removed object keeps its row with payload.deletedAt.
 create table public.nest_items (
