@@ -1,0 +1,88 @@
+// Game content for the Cafe idle game. Numbers are in won (원). Each staff/equipment line earns `rate` won per
+// second per unit; the price of the next unit grows by GROWTH. Changing names is safe; never reuse or rename ids
+// (saves refer to them).
+
+export const GROWTH = 1.15;
+export const TAP_BASE = 1000; // one hand-made coffee
+export const STAR_BONUS = 0.02; // each reputation star: +2% to everything
+export const STAR_UNIT = 1e12; // stars = cube root of lifetime sales / STAR_UNIT (first useful move around day 4–6)
+export const OFFLINE_CAP_MS = 12 * 3600 * 1000;
+
+export const STAFF = [
+  { id: "parttimer", name: "알바생", note: "주문 받고 커피를 날라요", cost: 1.5e4, rate: 1e2 },
+  { id: "espresso", name: "에스프레소 머신", note: "한 번에 두 잔씩 뽑아요", cost: 2.7e5, rate: 7e2 },
+  { id: "barista", name: "바리스타", note: "라떼 아트까지 척척", cost: 4.9e6, rate: 4.9e3 },
+  { id: "dessert", name: "디저트 쇼케이스", note: "케이크와 구움과자", cost: 8.7e7, rate: 3.4e4 },
+  { id: "seats", name: "테이블 좌석", note: "앉아서 머무는 손님", cost: 1.6e9, rate: 2.4e5 },
+  { id: "delivery", name: "배달 서비스", note: "동네 곳곳으로 커피를", cost: 2.8e10, rate: 1.7e6 },
+  { id: "roaster", name: "로스팅 머신", note: "원두를 직접 볶아요", cost: 5.1e11, rate: 1.2e7 },
+  { id: "bakery", name: "베이커리 주방", note: "매일 아침 갓 구운 빵", cost: 9.2e12, rate: 8.2e7 },
+  { id: "goods", name: "굿즈 브랜드", note: "머그컵과 원두 선물세트", cost: 1.7e14, rate: 5.8e8 },
+  { id: "branch", name: "프랜차이즈 지점", note: "다른 동네에도 우리 카페", cost: 3e15, rate: 4e9 },
+  { id: "farm", name: "원두 농장", note: "산지에서 직접 들여와요", cost: 5.4e16, rate: 2.8e10 },
+  { id: "global", name: "해외 매장", note: "세계 어디서나 같은 맛", cost: 9.6e17, rate: 2e11 },
+];
+
+// Five ×2 upgrades per line, unlocked by how many units you own.
+const TIER_OWN = [1, 10, 25, 50, 100];
+const TIER_PRICE = [10, 100, 2000, 2e5, 2e7];
+const TIER_NAMES = {
+  parttimer: ["친절 교육", "유니폼 맞춤", "주문 앱 도입", "베테랑 알바", "알바 천국"],
+  espresso: ["그룹헤드 청소", "듀얼 보일러", "압력 프로파일", "3그룹 머신", "커스텀 머신"],
+  barista: ["라떼 아트", "핸드드립 클래스", "센서리 훈련", "대회 출전", "Q그레이더"],
+  dessert: ["시그니처 케이크", "제철 과일 타르트", "마카롱 라인", "디저트 셰프", "디저트 맛집"],
+  seats: ["푹신한 쿠션", "창가 좌석", "콘센트 자리", "루프탑 테라스", "북카페 코너"],
+  delivery: ["보온 포장", "전용 오토바이", "배달 앱 1위", "새벽 배송", "드론 배달"],
+  roaster: ["로스팅 프로파일", "블렌드 개발", "싱글 오리진", "로스터리 견학", "로스팅 대회"],
+  bakery: ["천연 발효종", "크루아상 장인", "오븐 증설", "브런치 메뉴", "빵지순례 성지"],
+  goods: ["로고 머그컵", "드립백 세트", "텀블러 컬렉션", "팝업 스토어", "한정판 콜라보"],
+  branch: ["매뉴얼 정비", "물류 센터", "점주 아카데미", "전국 체인", "상장"],
+  farm: ["공정 무역", "직접 수확", "가공 시설", "품종 개량", "농장 투어"],
+  global: ["도쿄 매장", "뉴욕 매장", "파리 매장", "세계 바리스타 협회", "글로벌 브랜드"],
+};
+
+export const UPGRADES = [
+  ...STAFF.flatMap((line) => TIER_OWN.map((own, tier) => ({
+    id: `${line.id}-${tier + 1}`,
+    name: TIER_NAMES[line.id][tier],
+    note: `${line.name} 매출 ×2`,
+    cost: line.cost * TIER_PRICE[tier],
+    need: { staff: line.id, own },
+    effect: { type: "staff", id: line.id, x: 2 },
+  }))),
+  // Hand-made coffee (tapping).
+  { id: "tap-1", name: "탬핑 연습", note: "직접 내린 커피 ×2", cost: 5e4, need: { sold: 1e4 }, effect: { type: "tap", x: 2 } },
+  { id: "tap-2", name: "우유 스티밍", note: "직접 내린 커피 ×2", cost: 5e5, need: { sold: 2e5 }, effect: { type: "tap", x: 2 } },
+  { id: "tap-3", name: "단골 응대", note: "한 잔마다 초당 매출의 1% 추가", cost: 5e7, need: { sold: 2e7 }, effect: { type: "tapRate", v: 0.01 } },
+  { id: "tap-4", name: "바 테이블 공연", note: "한 잔마다 초당 매출의 1% 추가", cost: 5e9, need: { sold: 2e9 }, effect: { type: "tapRate", v: 0.01 } },
+  { id: "tap-5", name: "사장님 시그니처", note: "한 잔마다 초당 매출의 2% 추가", cost: 5e11, need: { sold: 2e11 }, effect: { type: "tapRate", v: 0.02 } },
+  { id: "tap-6", name: "전설의 한 잔", note: "한 잔마다 초당 매출의 2% 추가", cost: 5e13, need: { sold: 2e13 }, effect: { type: "tapRate", v: 0.02 } },
+  // Menu: everything earns more.
+  ...[
+    ["바닐라 라떼", 1e6, 0.1], ["수제 시럽", 1e7, 0.1], ["계절 한정 메뉴", 1e8, 0.15], ["콜드브루", 1e9, 0.15],
+    ["크로플 세트", 1e10, 0.2], ["스페셜티 원두", 1e11, 0.2], ["브런치 코스", 1e12, 0.25], ["논커피 라인", 1e13, 0.25],
+    ["SNS 맛집", 1e14, 0.3], ["미식 가이드 선정", 1e15, 0.3], ["세계 대회 우승", 1e16, 0.35], ["커피의 전설", 1e17, 0.35],
+  ].map(([name, cost, v], index) => ({
+    id: `menu-${index + 1}`, name, note: `모든 매출 +${Math.round(v * 100)}%`, cost, need: { sold: cost / 2 }, effect: { type: "all", x: 1 + v },
+  })),
+  // Regulars (the golden customer).
+  { id: "regular-1", name: "스탬프 카드", note: "단골 손님이 더 자주 와요", cost: 3e6, need: { regulars: 3 }, effect: { type: "regularOften", x: 0.75 } },
+  { id: "regular-2", name: "단골 이벤트", note: "바쁜 시간이 두 배로 길어요", cost: 3e8, need: { regulars: 10 }, effect: { type: "rushLong", x: 2 } },
+  { id: "regular-3", name: "멤버십", note: "단골 손님이 더 자주 와요", cost: 3e10, need: { regulars: 30 }, effect: { type: "regularOften", x: 0.75 } },
+];
+
+// Names for how the shop looks, from the furthest line you own this run.
+export const STAGES = [
+  { from: null, name: "작은 테이크아웃 가게" },
+  { from: "espresso", name: "동네 카페" },
+  { from: "barista", name: "바리스타 카페" },
+  { from: "dessert", name: "디저트 카페" },
+  { from: "seats", name: "머물고 싶은 카페" },
+  { from: "delivery", name: "동네 맛집" },
+  { from: "roaster", name: "로스터리 카페" },
+  { from: "bakery", name: "베이커리 카페" },
+  { from: "goods", name: "브랜드 카페" },
+  { from: "branch", name: "체인 본점" },
+  { from: "farm", name: "농장 직영 체인" },
+  { from: "global", name: "글로벌 카페 브랜드" },
+];

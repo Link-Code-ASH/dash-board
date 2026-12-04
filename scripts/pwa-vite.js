@@ -12,6 +12,7 @@ export const apps = {
   stock: "Stock",
   contents: "Contents",
   nest: "Nest",
+  cafe: "Cafe",
 };
 
 const entryPattern = new RegExp(`^/(${Object.keys(apps).join("|")})(?:/|/index\\.html)?$`);

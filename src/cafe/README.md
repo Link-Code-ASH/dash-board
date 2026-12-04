@@ -1,0 +1,38 @@
+# Cafe (카페 운영 방치형 게임)
+
+A snack-sized incremental game: tap to brew coffee, buy staff and equipment that sell on their own, buy upgrades,
+and when the shop is big enough, reopen in a new town for permanent reputation stars.
+
+## Play
+- **커피 내리기**: one hand-made coffee (`TAP_BASE` 1,000원, more with tap upgrades and later a % of per-second sales).
+- **직원·설비** (`STAFF` in `data.js`): 12 lines, each earns `rate` 원/s per unit; the next unit costs ×1.15 (`GROWTH`).
+  Buy 1, 10 or as many as you can afford.
+- **업그레이드**: five ×2 tiers per line (own 1/10/25/50/100), tap upgrades, menu upgrades (all sales +x%),
+  and regular-customer upgrades. Only unlocked, unbought ones are offered, cheapest first.
+- **단골 손님**: while the page is visible, every ~100–220 s a regular shows up for 14 s. Serving gives a tip or a
+  45 s rush (all sales ×5).
+- **새 동네에서 다시 열기** (prestige): stars = ⌊∛(lifetime sales / 1조)⌋; each star adds +2% to everything.
+  Resets cash, staff and upgrades; keeps stars, lifetime sales and counters.
+- Time away counts up to 12 hours (`OFFLINE_CAP_MS`); a "자리를 비운 동안" note shows what was earned.
+- Pacing was tuned with a simulated player (4 five-minute sessions a day): ~5 lines on day 1, first useful move to a
+  new town around day 4–6, every line in roughly two weeks.
+
+## Data
+- Supabase `cafe_saves` (`supabase/cafe.sql`): one row per account (`payload` = the save, `revision` checked on every
+  write). Never `hub_user_data`.
+- Local-first in IndexedDB `hub-cafe-v1` (`storage.js`). Actions apply instantly and are written locally ~1 s later;
+  the account row is updated at most every 20 s after an action, on leaving the page, and checked (revision only)
+  on focus and once a minute while visible. Watching the game never writes: money is always derived from `save.at`.
+- A device that has not played yet never writes over the account. When two devices both played, the save that sold
+  more in total wins (`preferred`); the other one is kept in the local `recovery` list (last 5).
+- Never rename ids in `data.js` or change field meanings; add fields and let `validateSave` fill defaults.
+
+## Rendering (`scene.js`, `textures.js`)
+A realistic miniature diorama, loaded only when Cafe opens: a cut-away room on a walnut plinth, from a fixed
+isometric angle (narrow perspective lens). PBR materials with canvas textures (oak planks, plaster, subway tiles,
+marble, slats, chalk menu), RoomEnvironment reflections, a soft sun plus a window spotlight that throws the window
+frame's shadow on the floor, GTAO, a light bloom on bulbs, tilt-shift blur and a gentle grade.
+Staff and guests are original flocked-fur animal figurines (`animal()`: cat, gray cat, bear, rabbit, dog, panda)
+with bead eyes and cloth outfits; they sit on chairs or stand behind the bar on a hidden step.
+`setLevel(staffCounts)` shows each piece once its line reaches a count (see `buildPieces`); `pour()` plays the
+hand-brew moment (an arm lift and a puff of steam).
