@@ -4,7 +4,8 @@ A snack-sized incremental game: tap to brew coffee, buy staff and equipment that
 and when the shop is big enough, reopen in a new town for permanent reputation stars.
 
 ## Play
-- **커피 내리기**: one hand-made coffee (`TAP_BASE` 1,000원, more with tap upgrades and later a % of per-second sales).
+- **커피 내리기**: click or tap anywhere on the room (a press that moves under 6 px) brews one hand-made coffee
+  (`TAP_BASE` 1,000원, more with tap upgrades and later a % of per-second sales). A "+금액" floats up where you pressed.
 - **직원·설비** (`STAFF` in `data.js`): 12 lines, each earns `rate` 원/s per unit; the next unit costs ×1.15 (`GROWTH`).
   Buy 1, 10 or as many as you can afford.
 - **업그레이드**: five ×2 tiers per line (own 1/10/25/50/100), tap upgrades, menu upgrades (all sales +x%),
@@ -27,6 +28,12 @@ and when the shop is big enough, reopen in a new town for permanent reputation s
   more in total wins (`preferred`); the other one is kept in the local `recovery` list (last 5).
 - Never rename ids in `data.js` or change field meanings; add fields and let `validateSave` fill defaults.
 
+## Screen
+The whole menu lives inside the game screen (`.cf-game`): money HUD top-left, reset-view button and regular-customer chip
+top-right, and a glass panel (직원·설비 / 업그레이드 / 새 동네, foldable). On wide screens the panel floats on the right; at
+≤899px it becomes a bottom sheet. The panel's size is passed to the scene (`setInsets`) so the diorama is framed in the
+free area.
+
 ## Rendering (`scene.js`, `textures.js`)
 A realistic miniature diorama, loaded only when Cafe opens: a cut-away room on a walnut plinth, from a fixed
 isometric angle (narrow perspective lens). PBR materials with canvas textures (oak planks, plaster, subway tiles,
@@ -34,5 +41,9 @@ marble, slats, chalk menu), RoomEnvironment reflections, a soft sun plus a windo
 frame's shadow on the floor, GTAO, a light bloom on bulbs, tilt-shift blur and a gentle grade.
 Staff and guests are original flocked-fur animal figurines (`animal()`: cat, gray cat, bear, rabbit, dog, panda)
 with bead eyes and cloth outfits; they sit on chairs or stand behind the bar on a hidden step.
+Camera: drag to orbit, right-drag or shift-drag to pan, wheel or pinch to zoom, double-click or the button to reset
+(`bindControls`, eased in `easeView`). Walls facing the camera hide themselves (`updateWalls`).
+Guests are simulated by `CustomerFlow`: they come in the door, queue at the register, pick up a cup, sit at a free seat,
+stay a while and leave; more lines mean more guests and faster service, and a tap or rush serves the head of the line.
 `setLevel(staffCounts)` shows each piece once its line reaches a count (see `buildPieces`); `pour()` plays the
 hand-brew moment (an arm lift and a puff of steam).

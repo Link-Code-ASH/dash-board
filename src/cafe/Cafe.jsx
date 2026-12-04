@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Coffee, Sparkles, Star, Store, X } from "lucide-react";
+import { ChevronDown, ChevronUp, LocateFixed, Sparkles, Star, Store, X } from "lucide-react";
 import { useHubRuntime } from "../hub/context.jsx";
 import { registerBackupProvider } from "../hub/moduleRegistry.js";
 import { celebrate } from "../hub/celebrate.js";
@@ -73,10 +73,13 @@ function useNow(interval = 100) {
   return now;
 }
 
-function Scene({ save, pourRef }) {
+function Scene({ save, sceneRef, onTap, insets }) {
   const host = useRef(null);
-  const scene = useRef(null);
   const [error, setError] = useState("");
+  const tapRef = useRef(onTap);
+  tapRef.current = onTap;
+  const insetsRef = useRef(insets);
+  insetsRef.current = insets;
   const counts = save?.staff || {};
   const key = JSON.stringify(counts);
   useEffect(() => {
@@ -84,14 +87,17 @@ function Scene({ save, pourRef }) {
     import("./scene.js").then(({ CafeScene }) => {
       if (disposed || !host.current) return;
       try {
-        scene.current = new CafeScene(host.current);
-        scene.current.setLevel(counts);
-        pourRef.current = () => scene.current?.pour();
+        const scene = new CafeScene(host.current);
+        scene.setLevel(counts);
+        scene.setInsets(insetsRef.current);
+        scene.onClick = (point) => tapRef.current?.(point);
+        sceneRef.current = scene;
       } catch { setError("이 기기에서는 3D 화면을 열 수 없습니다."); }
     }).catch(() => setError("가게 모습을 불러오지 못했습니다."));
-    return () => { disposed = true; pourRef.current = null; scene.current?.dispose(); scene.current = null; };
+    return () => { disposed = true; sceneRef.current?.dispose(); sceneRef.current = null; };
   }, []);
-  useEffect(() => { scene.current?.setLevel(counts); }, [key]);
+  useEffect(() => { sceneRef.current?.setLevel(counts); }, [key]);
+  useEffect(() => { sceneRef.current?.setInsets(insets); }, [insets.top, insets.right, insets.bottom, insets.left]);
   return (
     <div className="cf-stage" ref={host}>
       {error && <p className="cf-stage-error">{error}</p>}
@@ -108,9 +114,9 @@ function StaffList({ save, live, onBuy }) {
   const firstLocked = STAFF.findIndex((line) => !owned(save, line.id));
   const shown = STAFF.filter((line, index) => owned(save, line.id) || index <= Math.max(0, firstLocked));
   return (
-    <section className="cf-card cf-staff" aria-label="직원·설비">
-      <header className="cf-card-head">
-        <h2>직원·설비</h2>
+    <section className="cf-pane" aria-label="직원·설비">
+      <header className="cf-pane-head">
+        <span>사면 가게가 알아서 팔아요</span>
         <div className="cf-seg" role="radiogroup" aria-label="한 번에 살 개수">
           {BUY_STEPS.map(([value, label]) => (
             <button key={label} role="radio" aria-checked={step === value} onClick={() => setStep(value)}>{label}</button>
@@ -147,8 +153,7 @@ function StaffList({ save, live, onBuy }) {
 function UpgradeList({ live, onBuy }) {
   const offer = upgradesOnOffer(live).slice(0, 12);
   return (
-    <section className="cf-card cf-upgrades" aria-label="업그레이드">
-      <header className="cf-card-head"><h2>업그레이드</h2></header>
+    <section className="cf-pane" aria-label="업그레이드">
       {offer.length ? (
         <div className="cf-upgrade-grid">
           {offer.map((upgrade) => (
@@ -168,11 +173,7 @@ function TownCard({ live, onMove }) {
   const [asking, setAsking] = useState(false);
   const gain = starsOnOffer(live);
   return (
-    <section className="cf-card cf-town" aria-label="새 동네">
-      <header className="cf-card-head">
-        <h2>새 동네에서 다시 열기</h2>
-        <span className="cf-stars" title="명성 별 하나당 모든 매출 +2%"><Star size={14} />{live.stars}</span>
-      </header>
+    <section className="cf-pane" aria-label="새 동네">
       <p className="cf-town-text">
         가게를 정리하고 새 동네에서 처음부터 다시 열면, 지금까지의 평판이 <b>명성 별</b>로 남아요. 별 하나마다 모든 매출이 {Math.round(STAR_BONUS * 100)}% 늘어요.
       </p>
@@ -195,7 +196,13 @@ function TownCard({ live, onMove }) {
 function CafeGame() {
   const { save, ready, status, welcome, store } = useCafeStore();
   const now = useNow();
-  const pourRef = useRef(null);
+  const sceneRef = useRef(null);
+  const gameRef = useRef(null);
+  const panelRef = useRef(null);
+  const [tab, setTab] = useState("staff");
+  const [open, setOpen] = useState(true);
+  const [pops, setPops] = useState([]);
+  const [insets, setInsets] = useState({ top: 0, right: 0, bottom: 0, left: 0 });
   const [regular, setRegular] = useState(null); // { until }
   const [notice, setNotice] = useState(null);
   const live = useMemo(() => (save ? advance(save, now) : null), [save, now]);
@@ -224,15 +231,38 @@ function CafeGame() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  if (!ready || !live) return <div className="cf-room"><p className="cf-loading">{status}</p></div>;
+  // Keep the diorama framed in the space the panel leaves: beside it on wide screens, above it on phones.
+  useEffect(() => {
+    const game = gameRef.current, panel = panelRef.current;
+    if (!game || !panel) return;
+    const measure = () => {
+      const g = game.getBoundingClientRect(), p = panel.getBoundingClientRect();
+      const side = p.width < g.width * 0.7;
+      setInsets(side ? { top: 70, right: g.right - p.left, bottom: 30, left: 0 } : { top: 92, right: 0, bottom: g.bottom - p.top + 30, left: 0 });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(game); observer.observe(panel);
+    return () => observer.disconnect();
+  }, [ready, open]);
+
+  if (!ready || !live) return <div className="cf-room"><div className="cf-game"><p className="cf-loading">{status}</p></div></div>;
 
   const r = rates(live);
   const rush = rushActive(live, now);
   const stage = stageOf(live);
-  const pour = (event) => {
+  const offerCount = upgradesOnOffer(live).filter((u) => u.cost <= live.cash).length;
+  // A click anywhere on the shop brews a cup: the gain floats up from that spot and a guest gives a little hop.
+  const tapAt = (point) => {
+    const gained = r.perTap * (rush ? live.rush.x : 1);
     store.act((current, t) => tap(current, t));
-    pourRef.current?.();
-    celebrate(event.currentTarget, { point: event.clientX ? event : null, on: false });
+    sceneRef.current?.pour();
+    sceneRef.current?.cheer();
+    const box = gameRef.current?.getBoundingClientRect();
+    if (!box) return;
+    const id = Math.random().toString(36).slice(2);
+    setPops((list) => [...list.slice(-14), { id, x: Math.round(point.clientX - box.left), y: Math.round(point.clientY - box.top), text: won(gained) }]);
+    setTimeout(() => setPops((list) => list.filter((pop) => pop.id !== id)), 900);
   };
   const buy = (id, step, event) => {
     store.act((current, t) => buyStaff(current, id, step, t));
@@ -256,46 +286,64 @@ function CafeGame() {
     setNotice(`새 동네에서 다시 열었어요. 명성 별 ${next.stars - before}개를 얻었어요.`);
   };
   const rushLeft = rush ? Math.ceil((live.rush.until - now) / 1000) : 0;
+  const tabs = [["staff", "직원·설비"], ["upgrades", `업그레이드${offerCount ? ` ${offerCount}` : ""}`], ["town", "새 동네"]];
 
   return (
     <div className="cf-room">
-      <header className="cf-head">
-        <div className="cf-title">
-          <h1>Cafe</h1>
-          <span className="cf-stage-name">{stage.name}{live.towns ? ` · ${live.towns + 1}번째 동네` : ""}</span>
+      <div className="cf-game" ref={gameRef}>
+        <Scene save={live} sceneRef={sceneRef} onTap={tapAt} insets={insets} />
+        <div className="cf-pops" aria-hidden="true">
+          {pops.map((pop) => <span key={pop.id} className="cf-pop" style={{ left: pop.x, top: pop.y }}>+{pop.text}</span>)}
         </div>
-        <div className="cf-money" aria-live="off">
-          <b>{won(live.cash)}<small>원</small></b>
-          <span className={rush ? "is-rush" : ""}>초당 {won(r.perSec * (rush ? live.rush.x : 1))}원{rush ? ` · 바쁜 시간 ×${live.rush.x} ${rushLeft}초` : ""}</span>
+
+        <header className="cf-hud">
+          <div className="cf-hud-name">
+            <b>{stage.name}</b>
+            <span className="cf-stars" title="명성 별 하나당 모든 매출 +2%"><Star size={12} />{live.stars}</span>
+          </div>
+          <div className="cf-hud-money"><b>{won(live.cash)}</b><small>원</small></div>
+          <div className={`cf-hud-rate${rush ? " is-rush" : ""}`}>
+            초당 {won(r.perSec * (rush ? live.rush.x : 1))}원{rush ? ` · 바쁜 시간 ×${live.rush.x} ${rushLeft}초` : ""}
+          </div>
+        </header>
+
+        <div className="cf-corner">
+          {regular && <button className="cf-regular" onClick={serve}><Sparkles size={15} />단골 손님이 왔어요</button>}
+          <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 보던 방향으로" title="처음 보던 방향으로 (더블클릭)"><LocateFixed size={16} /></button>
         </div>
-      </header>
-      <div className="cf-layout">
-        <div className="cf-main">
-          <div className="cf-stage-wrap">
-            <Scene save={live} pourRef={pourRef} />
-            {regular && (
-              <button className="cf-regular" onClick={serve}><Sparkles size={15} />단골 손님이 왔어요</button>
-            )}
+
+        {(welcome || notice) && (
+          <div className="cf-toasts">
             {welcome && (
-              <div className="cf-welcome" role="status">
+              <div className="cf-toast" role="status">
                 <span>자리를 비운 {duration(welcome.away)} 동안 <b>{won(welcome.gained)}원</b>을 벌었어요.</span>
                 <button className="cf-icon" onClick={() => store.dismissWelcome()} aria-label="닫기"><X size={15} /></button>
               </div>
             )}
-            {notice && <p className="cf-notice" role="status">{notice}</p>}
-            <button className="cf-pour" onClick={pour}>
-              <Coffee size={18} />
-              <span>커피 내리기</span>
-              <small>+{won(r.perTap * (rush ? live.rush.x : 1))}원</small>
+            {notice && <div className="cf-toast" role="status"><span>{notice}</span></div>}
+          </div>
+        )}
+
+        <p className="cf-hint">화면을 누르면 커피를 내려요 · 한 잔 +{won(r.perTap * (rush ? live.rush.x : 1))}원 · 드래그로 돌리고 휠로 확대</p>
+
+        <aside className={`cf-panel${open ? "" : " is-folded"}`} ref={panelRef}>
+          <div className="cf-tabs" role="tablist">
+            {tabs.map(([id, label]) => (
+              <button key={id} role="tab" aria-selected={open && tab === id} onClick={() => { if (open && tab === id) setOpen(false); else { setTab(id); setOpen(true); } }}>{label}</button>
+            ))}
+            <button className="cf-fold" onClick={() => setOpen(!open)} aria-label={open ? "패널 접기" : "패널 펴기"} title={open ? "접기" : "펴기"}>
+              {open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
             </button>
           </div>
-          <UpgradeList live={live} onBuy={upgrade} />
-        </div>
-        <div className="cf-side">
-          <StaffList save={live} live={live} onBuy={buy} />
-          <TownCard live={live} onMove={move} />
-          <p className="cf-status">{status} · 지금까지 {won(live.cups)}잔 · 누적 매출 {won(live.allTime)}원</p>
-        </div>
+          {open && (
+            <div className="cf-panel-body">
+              {tab === "staff" && <StaffList save={live} live={live} onBuy={buy} />}
+              {tab === "upgrades" && <UpgradeList live={live} onBuy={upgrade} />}
+              {tab === "town" && <TownCard live={live} onMove={move} />}
+            </div>
+          )}
+          <p className="cf-status">{status} · {won(live.cups)}잔 · 누적 {won(live.allTime)}원</p>
+        </aside>
       </div>
     </div>
   );

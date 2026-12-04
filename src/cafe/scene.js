@@ -519,9 +519,213 @@ export function animal({ kind = "cat", outfit = null, cloth = "#3d5a4c", seed = 
   return g;
 }
 
+// ---------- customers that come and go ----------
+
+const GUEST_LOOKS = [
+  { kind: "panda", outfit: "scarf", cloth: "#b8574a" }, { kind: "rabbit", outfit: "dress", cloth: "#8fa5b8" },
+  { kind: "dog", outfit: "sweater", cloth: "#c9a86a" }, { kind: "cat", outfit: "dress", cloth: "#c98f7a" },
+  { kind: "bear", outfit: "sweater", cloth: "#7e93a6" }, { kind: "rabbit", outfit: "sweater", cloth: "#d8c49a" },
+  { kind: "graycat", outfit: "scarf", cloth: "#8a9a7a" }, { kind: "dog", outfit: "dress", cloth: "#b49ac2" },
+  { kind: "bear", outfit: "scarf", cloth: "#c9a86a" }, { kind: "cat", outfit: "sweater", cloth: "#5f7f6f" },
+];
+const DOOR = new THREE.Vector3(W / 2 - 0.15, 0, 1.15);
+const HALL = new THREE.Vector3(1.0, 0, 0.95);
+const AISLE = new THREE.Vector3(-1.0, 0, 0.45);
+const PICKUP = new THREE.Vector3(-0.95, 0, -0.95);
+const QUEUE = [[0.08, -0.92], [0.22, -0.25], [0.45, 0.38], [0.85, 0.95]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+const WALK_SPEED = 1.05; // metres per second
+
+function setSitting(fig, sit) {
+  const { legs, arms } = fig.userData;
+  legs.forEach((leg) => { leg.rotation.x = sit ? -Math.PI / 2 : 0; });
+  arms.forEach((arm) => { arm.rotation.x = sit ? -0.6 : 0; });
+  fig.userData.body.position.y = sit ? 0.36 : 0;
+  fig.userData.body.rotation.z = 0;
+  fig.userData.sit = sit;
+}
+function heldCup() {
+  const c = cup("#f4f1ea", 0.9);
+  c.position.set(0, -0.24, 0.05);
+  c.visible = false;
+  return c;
+}
+
+export class CustomerFlow {
+  constructor(root, seats) {
+    this.root = root;
+    this.seats = seats; // [{ table: Object3D, pos: Vector3, approach: Vector3, ry, taken }]
+    this.pool = GUEST_LOOKS.map((look, i) => {
+      const fig = animal({ ...look, seed: 101 + i * 13 });
+      fig.visible = false;
+      fig.userData.guest = true;
+      fig.userData.walker = true;
+      fig.userData.cup = heldCup();
+      fig.userData.arms[1].add(fig.userData.cup);
+      root.add(fig);
+      return { fig, state: "idle" };
+    });
+    this.queue = [];
+    this.nextSpawn = 1.5;
+    this.level = { max: 2, serve: 4.5, sitChance: 0.6, spawn: 7 };
+  }
+
+  setLevel(counts) {
+    const lines = Object.values(counts).filter((n) => n > 0).length;
+    const staff = (counts.parttimer || 0) + (counts.barista || 0);
+    this.level = {
+      max: Math.min(this.pool.length, 2 + lines),
+      serve: Math.max(1.4, 4.5 / (1 + staff * 0.04 + lines * 0.12)),
+      sitChance: 0.7,
+      spawn: Math.max(2.2, 7 / (1 + lines * 0.35)),
+    };
+  }
+
+  people() { return this.pool.map((c) => c.fig); }
+
+  // A click brews a cup: the first customer in line is served at once.
+  rush() {
+    const first = this.queue[0];
+    if (first && first.state === "queue" && first.slot === 0) first.wait = 0;
+  }
+
+  spawn() {
+    const free = this.pool.find((c) => c.state === "idle");
+    if (!free || this.pool.filter((c) => c.state !== "idle").length >= this.level.max || this.queue.length >= QUEUE.length) return;
+    const c = free;
+    c.fig.visible = true;
+    c.fig.position.copy(DOOR);
+    c.fig.rotation.y = -Math.PI / 2;
+    c.fig.scale.setScalar(0.001);
+    c.grow = 0;
+    setSitting(c.fig, false);
+    c.fig.userData.cup.visible = false;
+    c.state = "enter";
+    this.queue.push(c);
+    c.slot = this.queue.length - 1;
+    c.path = [HALL.clone(), QUEUE[c.slot].clone()];
+  }
+
+  step(c, dt) {
+    const target = c.path?.[0];
+    if (!target) return true;
+    const pos = c.fig.position;
+    const to = target.clone().sub(pos);
+    to.y = 0;
+    const dist = to.length();
+    if (dist < 0.03) { c.path.shift(); return !c.path.length; }
+    const move = Math.min(dist, WALK_SPEED * dt);
+    pos.addScaledVector(to.normalize(), move);
+    c.face = Math.atan2(to.x, to.z);
+    c.walking = true;
+    return false;
+  }
+
+  update(t, dt) {
+    this.nextSpawn -= dt;
+    if (this.nextSpawn <= 0) { this.spawn(); this.nextSpawn = this.level.spawn * (0.6 + Math.random() * 0.8); }
+    for (const c of this.pool) {
+      if (c.state === "idle") continue;
+      c.walking = false;
+      const fig = c.fig;
+      // Pop in and out like a figure set down on the board.
+      if (c.grow < 1 && c.state !== "exit") { c.grow = Math.min(1, c.grow + dt * 3); fig.scale.setScalar(0.95 * easeOut(c.grow)); }
+      if (c.state === "enter" || c.state === "shuffle") {
+        if (this.step(c, dt)) { c.state = "queue"; c.wait = c.slot === 0 ? this.level.serve : Infinity; c.face = Math.PI; }
+      } else if (c.state === "queue") {
+        if (c.slot === 0) {
+          if (!Number.isFinite(c.wait)) c.wait = this.level.serve;
+          c.wait -= dt;
+          if (c.wait <= 0) {
+            this.queue.shift();
+            this.queue.forEach((other, i) => {
+              other.slot = i;
+              if (other.state === "queue") { other.state = "shuffle"; other.path = [QUEUE[i].clone()]; }
+              else if (other.state === "enter") other.path = [...other.path.slice(0, -1), QUEUE[i].clone()];
+            });
+            c.state = "pickup";
+            c.path = [PICKUP.clone()];
+            c.wait = 1.2 + Math.random();
+          }
+        }
+      } else if (c.state === "pickup") {
+        if (this.step(c, dt)) {
+          c.face = Math.PI;
+          c.wait -= dt;
+          if (c.wait <= 0) {
+            fig.userData.cup.visible = true;
+            const seat = Math.random() < this.level.sitChance ? this.freeSeat() : null;
+            if (seat) {
+              seat.taken = c; c.seat = seat;
+              c.state = "toSeat";
+              c.path = [AISLE.clone(), seat.approach.clone(), seat.pos.clone()];
+            } else {
+              c.state = "leave";
+              c.path = [AISLE.clone(), HALL.clone(), DOOR.clone()];
+            }
+          }
+        }
+      } else if (c.state === "toSeat") {
+        if (this.step(c, dt)) {
+          c.state = "sit";
+          c.face = c.seat.ry;
+          setSitting(fig, true);
+          fig.userData.cup.visible = false;
+          c.wait = 14 + Math.random() * 16;
+        }
+      } else if (c.state === "sit") {
+        c.wait -= dt;
+        if (c.wait <= 0 || !c.seat.table.visible) {
+          setSitting(fig, false);
+          c.seat.taken = null;
+          c.state = "leave";
+          c.path = [c.seat.approach.clone(), AISLE.clone(), HALL.clone(), DOOR.clone()];
+          c.seat = null;
+        }
+      } else if (c.state === "leave") {
+        if (this.step(c, dt)) { c.state = "exit"; c.grow = 1; }
+      } else if (c.state === "exit") {
+        c.grow -= dt * 3;
+        fig.scale.setScalar(0.95 * easeOut(Math.max(0, c.grow)));
+        if (c.grow <= 0) { c.state = "idle"; fig.visible = false; fig.userData.cup.visible = false; }
+      }
+      // Turn smoothly toward where they are heading.
+      if (c.face !== undefined) {
+        let diff = c.face - fig.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        fig.rotation.y += diff * Math.min(1, dt * 10);
+      }
+      // Walk cycle: legs and arms swing, a soft bob; standing still settles back.
+      const { legs, arms, body } = fig.userData;
+      c.phase = (c.phase || 0) + (c.walking ? dt * 9 : 0);
+      const swing = c.walking ? Math.sin(c.phase) : 0;
+      c.blend = THREE.MathUtils.lerp(c.blend || 0, c.walking ? 1 : 0, Math.min(1, dt * 8));
+      if (!fig.userData.sit) {
+        legs[0].rotation.x = swing * 0.55 * c.blend;
+        legs[1].rotation.x = -swing * 0.55 * c.blend;
+        arms[0].rotation.x = -swing * 0.45 * c.blend;
+        arms[1].rotation.x = fig.userData.cup.visible ? -0.9 : swing * 0.45 * c.blend;
+        body.position.y = Math.abs(Math.cos(c.phase)) * 0.035 * c.blend;
+        body.rotation.z = swing * 0.04 * c.blend;
+      }
+      const hopAt = fig.userData.hopAt;
+      if (hopAt !== undefined && t - hopAt < 0.45) body.position.y = (fig.userData.sit ? 0.36 : body.position.y) + Math.sin(((t - hopAt) / 0.45) * Math.PI) * 0.12;
+      else if (fig.userData.sit) body.position.y = 0.36;
+    }
+  }
+
+  freeSeat() {
+    const open = this.seats.filter((seat) => !seat.taken && seat.table.visible);
+    return open.length ? open[Math.floor(Math.random() * open.length)] : null;
+  }
+}
+const easeOut = (k) => 1 - (1 - k) ** 3;
+
 // ---------- room ----------
 
 function buildRoom(root) {
+  // Walls (and what hangs on them) live in their own groups so the one between the camera and the room can step aside.
+  const backG = new THREE.Group(), leftG = new THREE.Group();
+  root.add(backG, leftG);
   const floorTex = woodPlanks({ base: "#8c684a", planks: 10 });
   floorTex.map.repeat.set(3.2, 3.2); floorTex.roughnessMap.repeat.set(3.2, 3.2);
   const floorM = std("#ffffff", 0.5, 0, { map: floorTex.map, roughnessMap: floorTex.roughnessMap });
@@ -549,24 +753,25 @@ function buildRoom(root) {
     m.position.set(-W / 2 - T / 2, (y0 + y1) / 2, (za + zb) / 2);
     return m;
   };
-  root.add(back, leftPart(0, wy0, z0, z1), leftPart(wy1, WALL_H, z0, z1), leftPart(wy0, wy1, z0, wz0), leftPart(wy0, wy1, wz1, z1));
+  backG.add(back);
+  leftG.add(leftPart(0, wy0, z0, z1), leftPart(wy1, WALL_H, z0, z1), leftPart(wy0, wy1, z0, wz0), leftPart(wy0, wy1, wz1, z1));
   // Sage wainscoting with a rail on the left wall and the right half of the back wall.
   const panelM = std("#8fa08a", 0.75);
   const railM = std("#6f8069", 0.6);
-  root.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.9, D), panelM)), -W / 2 + 0.0125, 0.45, 0));
-  root.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, D), railM)), -W / 2 + 0.025, 0.9, 0));
-  root.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.9, 0.025), panelM)), W / 2 - 1.35, 0.45, -D / 2 + 0.0125));
-  root.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.04, 0.05), railM)), W / 2 - 1.35, 0.9, -D / 2 + 0.025));
-  for (let i = 0; i < 9; i++) root.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.7, 0.6), railM)), -W / 2 + 0.03, 0.45, -2.6 + i * 0.65));
+  leftG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.9, D), panelM)), -W / 2 + 0.0125, 0.45, 0));
+  leftG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, D), railM)), -W / 2 + 0.025, 0.9, 0));
+  backG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.9, 0.025), panelM)), W / 2 - 1.35, 0.45, -D / 2 + 0.0125));
+  backG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.04, 0.05), railM)), W / 2 - 1.35, 0.9, -D / 2 + 0.025));
+  for (let i = 0; i < 9; i++) leftG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.7, 0.6), railM)), -W / 2 + 0.03, 0.45, -2.6 + i * 0.65));
   // Wall caps: show the cut, a darker section line.
   const capM = std("#cbbfae", 0.8);
-  root.add(at(new THREE.Mesh(new THREE.BoxGeometry(W + T, 0.02, T + 0.002), capM), -T / 2, WALL_H + 0.01, -D / 2 - T / 2));
-  root.add(at(new THREE.Mesh(new THREE.BoxGeometry(T + 0.002, 0.02, D + T), capM), -W / 2 - T / 2, WALL_H + 0.01, -T / 2));
+  backG.add(at(new THREE.Mesh(new THREE.BoxGeometry(W + T, 0.02, T + 0.002), capM), -T / 2, WALL_H + 0.01, -D / 2 - T / 2));
+  leftG.add(at(new THREE.Mesh(new THREE.BoxGeometry(T + 0.002, 0.02, D + T), capM), -W / 2 - T / 2, WALL_H + 0.01, -T / 2));
 
   // Skirting boards.
   const skirtM = std("#5a3a28", 0.5);
-  root.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 0.03), skirtM)), 0, 0.06, -D / 2 + 0.015));
-  root.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, D), skirtM)), -W / 2 + 0.015, 0.06, 0));
+  backG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 0.03), skirtM)), 0, 0.06, -D / 2 + 0.015));
+  leftG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, D), skirtM)), -W / 2 + 0.015, 0.06, 0));
 
   // Subway tile backsplash behind the bar.
   const tiles = subwayTiles();
@@ -574,24 +779,25 @@ function buildRoom(root) {
   const tileM = std("#ffffff", 0.25, 0, { map: tiles.map, roughnessMap: tiles.roughnessMap });
   const splash = shadowed(new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), tileM), false, true);
   splash.position.set(-1.2, 0.75 + 0.12, -D / 2 + 0.005);
-  root.add(splash);
+  backG.add(splash);
 
   // Window in the left wall: frame, mullions, glass with a soft outside view.
   const frameM = std("#2d2b28", 0.45, 0.4);
   const view = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), new THREE.MeshBasicMaterial({ map: windowView(), toneMapped: true }));
   view.rotation.y = Math.PI / 2; view.position.set(-W / 2 + 0.006, 1.75, 0.9);
-  root.add(view);
+  leftG.add(view);
   const glassM = new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.03, transparent: true, opacity: 0.12, envMapIntensity: 1.5 });
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), glassM);
   glass.rotation.y = Math.PI / 2; glass.position.set(-W / 2 + 0.02, 1.75, 0.9);
-  root.add(glass);
-  const bar = (w, h, d, x, y, z) => root.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frameM)), x, y, z));
+  leftG.add(glass);
+  const bar = (w, h, d, x, y, z) => leftG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frameM)), x, y, z));
   bar(0.06, 0.06, 2.5, -W / 2 + 0.03, 2.58, 0.9);
   bar(0.06, 0.06, 2.5, -W / 2 + 0.03, 0.92, 0.9);
   for (const z of [-0.32, 0.5, 1.3, 2.12]) bar(0.05, 1.7, 0.05, -W / 2 + 0.03, 1.75, z);
   bar(0.04, 0.04, 2.45, -W / 2 + 0.03, 2.05, 0.9);
   // Sill.
-  root.add(at(rbox(0.22, 0.04, 2.6, 0.01, std("#9c6c46", 0.5)), -W / 2 + 0.11, 0.9, 0.9));
+  leftG.add(at(rbox(0.22, 0.04, 2.6, 0.01, std("#9c6c46", 0.5)), -W / 2 + 0.11, 0.9, 0.9));
+  return { back: backG, left: leftG };
 }
 
 function buildBar(root) {
@@ -638,8 +844,13 @@ export class CafeScene {
 
     this.camera = new THREE.PerspectiveCamera(18, 1, 1, 100);
     this.target = new THREE.Vector3(-0.2, 0.9, 0.1);
-    this.azimuth = Math.PI / 4;
     this.distance = 23.5;
+    // The player's view: angle around the room, height, zoom and a pan offset. `view` eases toward `goal`.
+    this.home = { azimuth: Math.PI / 4, elevation: Math.atan2(0.62, 0.78), zoom: 1, panX: 0, panZ: 0 };
+    this.view = { ...this.home };
+    this.goal = { ...this.home };
+    this.insets = { top: 0, right: 0, bottom: 0, left: 0 };
+    this.fit = { distance: 23.5, target: this.target.clone() };
 
     // Light: a big soft key from the open front-right corner and a warm fill bouncing off the floor.
     const hemi = new THREE.HemisphereLight("#fff4e6", "#a88a6c", 0.22);
@@ -661,16 +872,18 @@ export class CafeScene {
     windowLight.shadow.mapSize.set(1024, 1024);
     windowLight.shadow.bias = -0.0005; windowLight.shadow.normalBias = 0.02;
     scene.add(windowLight, windowLight.target);
+    this.windowLight = windowLight;
 
     const root = new THREE.Group();
     scene.add(root);
     this.root = root;
-    buildRoom(root);
+    this.walls = buildRoom(root);
     const barZ = buildBar(root);
     this.pieces = this.buildPieces(barZ);
     this.people = [];
     for (const piece of this.pieces) root.add(piece.object);
-    root.traverse((o) => { if (o.userData?.legs) this.people.push(o); });
+    this.flow = new CustomerFlow(root, this.seats);
+    root.traverse((o) => { if (o.userData?.legs && !o.userData.walker) this.people.push(o); });
 
     this.steam = this.buildSteam();
     root.add(this.steam);
@@ -697,6 +910,7 @@ export class CafeScene {
     this.resize();
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
+    this.bindControls(this.renderer.domElement);
     this.onScreen = true;
     this.visibility = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; });
     this.visibility.observe(host);
@@ -718,12 +932,15 @@ export class CafeScene {
     for (let i = 0; i < 6; i++) shelves.add(at(jar(i), -2.6 + i * 0.32, 1.87, -D / 2 + 0.13));
     const bagColors = ["#c9b08a", "#3f5d4a", "#a8452f", "#2f3b55", "#d8c7a6"];
     for (let i = 0; i < 5; i++) shelves.add(at(coffeeBag(bagColors[i], i), -2.5 + i * 0.36, 2.37, -D / 2 + 0.13));
-    for (let i = 0; i < 6; i++) shelves.add(at(cup(i % 2 ? "#e9e2d6" : "#2f4a3f", 1.1), -2.55 + i * 0.3, BACK_H, -D / 2 + 0.3));
-    add(shelves);
+    const counterCups = new THREE.Group();
+    for (let i = 0; i < 6; i++) counterCups.add(at(cup(i % 2 ? "#e9e2d6" : "#2f4a3f", 1.1), -2.55 + i * 0.3, BACK_H, -D / 2 + 0.3));
+    add(counterCups);
+    add(shelves).userData.wall = "back";
     const board = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.95), std("#ffffff", 0.9, 0, { map: chalkboard().map }));
     const menu = group(at(rbox(1.4, 1.05, 0.04, 0.01, std("#5a3a28", 0.5)), 0, 0, -0.01), at(board, 0, 0, 0.012));
-    add(at(menu, 0.25, 2.2, -D / 2 + 0.03));
-    add(group(...[-2.6, -1.45, -0.3].map((x) => at(pendant(0.95), x, WALL_H, barZ))));
+    add(at(menu, 0.25, 2.2, -D / 2 + 0.03)).userData.wall = "back";
+    // Pendants hang from the (unseen) ceiling near the back wall; they step aside with it.
+    add(group(...[-2.6, -1.45, -0.3].map((x) => at(pendant(0.95), x, WALL_H, barZ)))).userData.wall = "back";
     add(at(plant(1, 1.3), -W / 2 + 0.35, 0, -0.65));
     add(at(plant(2, 0.9, "#b98a6a"), 3.1, 0, -2.4), ["roaster", -1]);
     // The owner (you) is always behind the bar.
@@ -735,36 +952,27 @@ export class CafeScene {
     this.barista = add(at(animal({ kind: "bear", outfit: "apron", cloth: "#2f3b30", seed: 4 }), -2.15, step, behind), ["barista", 1]);
     add(at(animal({ kind: "graycat", outfit: "apron", cloth: "#2f3b30", seed: 8 }), -2.85, step, behind, 0.4), ["barista", 25]);
     add(at(showcase(), 1.15, 0, barZ - 0.02), ["dessert", 1]);
-    // Customers waiting at the counter.
-    add(at(animal({ kind: "panda", outfit: "scarf", cloth: "#b8574a", seed: 11 }), 0.1, 0, barZ + 0.95, Math.PI), ["parttimer", 1]);
-    add(at(animal({ kind: "rabbit", outfit: "dress", cloth: "#8fa5b8", seed: 12 }), 0.35, 0, barZ + 1.8, Math.PI + 0.2), ["espresso", 1]);
-    add(at(animal({ kind: "dog", outfit: "sweater", cloth: "#c9a86a", seed: 19 }), -0.75, 0, barZ + 0.95, Math.PI - 0.15), ["dessert", 10]);
-    // Tables, each with a seated guest once the coffee is good enough.
+    // Tables; guests walk in and sit at them on their own (CustomerFlow).
     const rug = group(rbox(2.2, 0.012, 3.2, 0.005, std("#c9b79c", 0.95)), at(rbox(2.0, 0.014, 3.0, 0.005, std("#b59f80", 0.95)), 0, 0.002, 0));
     add(at(rug, -2.3, 0.006, 1.6), ["seats", 5]);
     const tables = [[-0.35, 2.15, 0.3, 0], [-2.6, 1.0, 0, 5], [-2.6, 2.3, 0, 15], [1.55, 2.2, 0.2, 30]];
-    const guests = [
-      { kind: "cat", outfit: "dress", cloth: "#c98f7a", seed: 13 }, { kind: "bear", outfit: "sweater", cloth: "#7e93a6", seed: 14 },
-      { kind: "rabbit", outfit: "sweater", cloth: "#d8c49a", seed: 15 }, { kind: "graycat", outfit: "scarf", cloth: "#8a9a7a", seed: 16 },
-    ];
+    this.seats = [];
     tables.forEach(([x, z, ry, n], i) => {
       const set = add(at(tableSet(3 + i * 2, 2 - (i % 2)), x, 0, z, ry), ["seats", n]);
-      set.userData.seats.forEach((seat, k) => {
-        const guest = animal({ ...guests[(i + k) % 4], seed: guests[(i + k) % 4].seed + k * 7, sit: true });
-        guest.position.set(seat.x, 0, seat.z);
-        guest.rotation.y = seat.ry;
-        const holder = group(guest);
-        holder.position.copy(set.position); holder.rotation.y = ry;
-        add(holder, k ? ["dessert", Math.max(1, n)] : ["barista", 1]).userData.alsoNeeds = ["seats", n];
-      });
+      for (const seat of set.userData.seats) {
+        const local = new THREE.Vector3(seat.x, 0, seat.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+        const pos = local.clone().add(set.position);
+        const approach = local.clone().setLength(local.length() + 0.5).add(set.position);
+        this.seats.push({ table: set, pos, approach, ry: seat.ry + ry, taken: null });
+      }
     });
     add(at(animal({ kind: "bear", outfit: "sweater", cloth: "#3e4a5a", extra: "rider", seed: 41 }), 2.45, 0, -0.95, -Math.PI / 2 - 0.3), ["delivery", 1]);
     add(at(roaster(), 2.85, 0, -2.45, -0.2), ["roaster", 1]);
     add(at(breadRack(), 1.95, 0, -D / 2 + 0.24), ["bakery", 1]);
     add(at(goodsIsland(), 2.45, 0, 0.45, 0.25), ["goods", 1]);
-    add(at(frames(3), -W / 2 + 0.02, 1.85, -2.45), ["branch", 1]);
+    add(at(frames(3), -W / 2 + 0.02, 1.85, -2.45), ["branch", 1]).userData.wall = "left";
     add(at(sacks(), 2.9, 0, -1.6, 0.3), ["farm", 1]);
-    add(at(worldMap(), 1.95, 2.3, -D / 2 + 0.02), ["global", 1]);
+    add(at(worldMap(), 1.95, 2.3, -D / 2 + 0.02), ["global", 1]).userData.wall = "back";
     return list;
   }
 
@@ -775,7 +983,11 @@ export class CafeScene {
       const [id, n] = need;
       return n < 0 ? !(counts[id] > 0) : (counts[id] || 0) >= n;
     };
-    for (const piece of this.pieces) piece.object.visible = meets(piece.need) && meets(piece.object.userData.alsoNeeds);
+    for (const piece of this.pieces) {
+      piece.shown = meets(piece.need) && meets(piece.object.userData.alsoNeeds);
+      piece.object.visible = piece.shown && !this.hiddenWalls?.[piece.object.userData.wall];
+    }
+    this.flow.setLevel(counts);
   }
 
   // A hand-made coffee: the owner's arm moves and a puff of steam rises.
@@ -804,41 +1016,185 @@ export class CafeScene {
     this.gtao.setSize(w * ratio, h * ratio);
     for (const pass of [this.tiltH, this.tiltV]) pass.uniforms.resolution.value.set(w * ratio, h * ratio);
     this.camera.aspect = w / h;
-    // Frame the whole diorama (plinth corners and wall tops) whatever the shape of the box, with a small margin.
-    const place = (distance) => {
+    // Fit the whole diorama (plinth corners and wall tops) into the part of the screen the panels leave free.
+    const { top, right, bottom, left } = this.insets;
+    const freeW = Math.max(0.3, (w - left - right) / w), freeH = Math.max(0.3, (h - top - bottom) / h);
+    const wantX = (left - right) / w, wantY = (bottom - top) / h;
+    const home = this.home;
+    const place = (target, distance) => {
+      const flat = Math.cos(home.elevation);
       this.camera.position.set(
-        this.target.x + Math.sin(this.azimuth) * distance * 0.78,
-        this.target.y + distance * 0.62,
-        this.target.z + Math.cos(this.azimuth) * distance * 0.78,
+        target.x + Math.sin(home.azimuth) * flat * distance,
+        target.y + Math.sin(home.elevation) * distance,
+        target.z + Math.cos(home.azimuth) * flat * distance,
       );
-      this.camera.lookAt(this.target);
+      this.camera.lookAt(target);
       this.camera.updateProjectionMatrix();
       this.camera.updateMatrixWorld();
     };
-    // Centre the projected diorama (a little above the middle, leaving room for the brew button) and fit it.
     const corners = [];
     for (const x of [-W / 2 - 0.3, W / 2 + 0.3]) for (const z of [-D / 2 - 0.3, D / 2 + 0.3]) for (const y of [-0.55, WALL_H]) corners.push(new THREE.Vector3(x, y, z));
     const aim = new THREE.Vector3(-0.2, 0.9, 0.1);
     let distance = this.distance;
-    for (let pass = 0; pass < 3; pass++) {
-      this.target.copy(aim);
-      place(distance);
+    for (let pass = 0; pass < 4; pass++) {
+      place(aim, distance);
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
       for (const corner of corners) {
         const p = corner.clone().project(this.camera);
         minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
       }
-      const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.position.distanceTo(this.target);
-      const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
-      const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
-      const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2 - 0.04;
-      aim.addScaledVector(right, cx * half * this.camera.aspect).addScaledVector(up, cy * half);
-      const extent = Math.max((maxX - minX) / 2 / 0.96, (maxY - minY) / 2 / 0.93);
-      distance *= extent;
+      const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.position.distanceTo(aim);
+      const rightV = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+      const upV = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+      const cx = (minX + maxX) / 2 - wantX, cy = (minY + maxY) / 2 - wantY;
+      aim.addScaledVector(rightV, cx * half * this.camera.aspect).addScaledVector(upV, cy * half);
+      distance *= Math.max((maxX - minX) / 2 / (0.95 * freeW), (maxY - minY) / 2 / (0.92 * freeH));
     }
-    this.target.copy(aim);
-    place(distance);
-    this.dirty = true;
+    this.fit = { distance, target: aim };
+    this.applyView();
+  }
+
+  // Pixels covered by floating panels; the diorama is framed in what is left.
+  setInsets(insets) {
+    const next = { top: 0, right: 0, bottom: 0, left: 0, ...insets };
+    if (Object.keys(next).every((key) => Math.abs(next[key] - this.insets[key]) < 1)) return;
+    this.insets = next;
+    this.resize();
+  }
+
+  applyView() {
+    const v = this.view;
+    const target = this.fit.target.clone();
+    target.x += v.panX; target.z += v.panZ;
+    const distance = this.fit.distance * v.zoom;
+    const flat = Math.cos(v.elevation);
+    this.camera.position.set(
+      target.x + Math.sin(v.azimuth) * flat * distance,
+      target.y + Math.sin(v.elevation) * distance,
+      target.z + Math.cos(v.azimuth) * flat * distance,
+    );
+    this.camera.lookAt(target);
+    this.camera.updateProjectionMatrix();
+    this.target.copy(target);
+    this.updateWalls();
+  }
+
+  // A wall that stands between the camera and the room steps aside (with what hangs on it).
+  updateWalls() {
+    const dir = this.camera.position.clone().sub(this.target).normalize();
+    const hidden = { back: dir.z < -0.12, left: dir.x < -0.12 };
+    this.walls.back.visible = !hidden.back;
+    this.walls.left.visible = !hidden.left;
+    this.hiddenWalls = hidden;
+    this.windowLight.intensity = hidden.left ? 0 : 160;
+    for (const piece of this.pieces || []) {
+      const wall = piece.object.userData.wall;
+      if (wall) piece.object.visible = piece.shown !== false && !hidden[wall];
+    }
+  }
+
+  resetView() { this.goal = { ...this.home }; }
+
+  // Mouse: drag to turn, right-drag or shift-drag to slide, wheel to zoom, double-click to reset.
+  // Touch: one finger turns, two fingers pinch and slide. A press that barely moves is a click (`onClick`).
+  bindControls(el) {
+    el.style.touchAction = "none";
+    const pointers = new Map();
+    let gesture = null;
+    const clampGoal = () => {
+      const g = this.goal;
+      g.elevation = Math.min(1.3, Math.max(0.22, g.elevation));
+      g.zoom = Math.min(1.35, Math.max(0.28, g.zoom));
+      g.panX = Math.min(W / 2, Math.max(-W / 2, g.panX));
+      g.panZ = Math.min(D / 2, Math.max(-D / 2, g.panZ));
+    };
+    const slide = (dx, dy) => {
+      const scale = (this.fit.distance * this.goal.zoom * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 2) / Math.max(1, el.clientHeight);
+      const a = this.goal.azimuth;
+      // Screen right and screen "up" projected onto the floor.
+      this.goal.panX -= (Math.cos(a) * dx - Math.sin(a) * dy / Math.sin(Math.max(0.3, this.goal.elevation))) * scale;
+      this.goal.panZ -= (-Math.sin(a) * dx - Math.cos(a) * dy / Math.sin(Math.max(0.3, this.goal.elevation))) * scale;
+    };
+    const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const middle = () => { const [a, b] = [...pointers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+    const down = (event) => {
+      el.setPointerCapture?.(event.pointerId);
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointers.size === 1) {
+        gesture = { mode: event.button === 2 || event.shiftKey ? "slide" : "turn", startX: event.clientX, startY: event.clientY, moved: 0, x: event.clientX, y: event.clientY };
+      } else if (pointers.size === 2) {
+        gesture = { mode: "pinch", spread: spread(), mid: middle(), moved: 99 };
+      }
+    };
+    const move = (event) => {
+      if (!pointers.has(event.pointerId) || !gesture) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (gesture.mode === "pinch" && pointers.size === 2) {
+        const next = spread(), mid = middle();
+        if (next > 0 && gesture.spread > 0) this.goal.zoom *= gesture.spread / next;
+        slide(mid.x - gesture.mid.x, mid.y - gesture.mid.y);
+        gesture.spread = next; gesture.mid = mid;
+      } else if (pointers.size === 1) {
+        const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
+        gesture.x = event.clientX; gesture.y = event.clientY;
+        gesture.moved = Math.max(gesture.moved, Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY));
+        if (gesture.moved < 6) return;
+        if (gesture.mode === "slide") slide(dx, dy);
+        else { this.goal.azimuth -= dx * 0.0075; this.goal.elevation += dy * 0.005; }
+      }
+      clampGoal();
+    };
+    const up = (event) => {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.delete(event.pointerId);
+      if (gesture && gesture.mode !== "pinch" && gesture.moved < 6 && pointers.size === 0 && event.type === "pointerup" && event.button !== 2)
+        this.onClick?.({ clientX: event.clientX, clientY: event.clientY });
+      if (pointers.size === 0) gesture = null;
+      else if (pointers.size === 1) {
+        const [p] = [...pointers.values()];
+        gesture = { mode: "turn", startX: p.x, startY: p.y, x: p.x, y: p.y, moved: 99 };
+      }
+    };
+    const wheel = (event) => {
+      event.preventDefault();
+      this.goal.zoom *= Math.exp(event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0015));
+      clampGoal();
+    };
+    const menu = (event) => event.preventDefault();
+    const reset = () => this.resetView();
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("contextmenu", menu);
+    el.addEventListener("dblclick", reset);
+    this.unbind = () => {
+      el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
+      el.removeEventListener("wheel", wheel); el.removeEventListener("contextmenu", menu); el.removeEventListener("dblclick", reset);
+    };
+  }
+
+  // Ease the view toward the goal; returns true while still moving.
+  easeView() {
+    const v = this.view, g = this.goal;
+    let moving = false;
+    for (const key of ["azimuth", "elevation", "zoom", "panX", "panZ"]) {
+      const diff = g[key] - v[key];
+      if (Math.abs(diff) > 1e-4) { v[key] += diff * 0.22; moving = true; } else v[key] = g[key];
+    }
+    if (moving) this.applyView();
+    return moving;
+  }
+
+  // Customers near the counter give a small happy hop.
+  cheer() {
+    const t = this.clock.getElapsedTime();
+    this.flow.rush();
+    const guests = this.flow.people().filter((p) => p.visible);
+    if (!guests.length) return;
+    guests[Math.floor(Math.random() * guests.length)].userData.hopAt = t;
   }
 
   loop(stamp = 0) {
@@ -847,9 +1203,15 @@ export class CafeScene {
     if (!this.onScreen || stamp - (this.lastFrame || 0) < 32) return;
     this.lastFrame = stamp;
     const t = this.clock.getElapsedTime();
+    const dt = Math.min(0.1, t - (this.lastT ?? t));
+    this.lastT = t;
+    this.easeView();
+    this.flow.update(t, dt);
     for (const p of this.people) {
       if (!p.visible && !p.parent?.visible) continue;
-      const { head, arms, phase, sit } = p.userData;
+      const { head, arms, phase, sit, body, hopAt } = p.userData;
+      const hop = hopAt !== undefined && t - hopAt < 0.45 ? Math.sin(((t - hopAt) / 0.45) * Math.PI) : 0;
+      body.position.y = (sit ? 0.36 : 0) + hop * 0.12;
       head.rotation.y = Math.sin(t * 0.4 + phase) * 0.18;
       if (!sit) arms[0].rotation.x = Math.sin(t * 0.8 + phase) * 0.06;
     }
@@ -874,6 +1236,7 @@ export class CafeScene {
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     this.visibility.disconnect();
+    this.unbind?.();
     this.composer.dispose?.();
     this.renderer.dispose();
     this.renderer.domElement.remove();
