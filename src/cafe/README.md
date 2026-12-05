@@ -69,6 +69,16 @@ step down at the bar's end (`DECK_EXIT`) to bring treats to seated guests or wip
 hand-brew moment (an arm lift).
 On the floor and the deck, walkers step round each other, each to their own right (`walkStep`, `MOVERS`).
 
+## Upstairs (gallery)
+An open gallery in the back-right corner at `F2` (1.85 m), reached by a stair of 8 open treads along the right wall
+(`GALLERY`, `STAIR`, `buildGallery`). Like the walls facing the camera it is cut away (railings only), so what stands
+under it (roaster, bread rack, sacks) stays in view; the back wall goes up another storey behind it (`UP_H`).
+Upstairs seats: a table for two (`seats` ≥ 1) and two stools at a counter along the street-side railing; they are
+flagged `up` and picked twice as often. Guests walk to the stair foot with `route()`, then follow `UP_PATH`; their
+height comes from `groundAt` (tread by tread on the stair, the gallery once up), and they leave the same way down.
+Floor staff never take jobs upstairs; the stair and the gallery posts are obstacle circles for people downstairs
+(`this.blocks`, added to `NAV.obstacles`).
+
 ## Street (`city.js`)
 The room is the corner shop of a busy city block, with pavements, a crossing, a
 two-way road with cars that stop at traffic lights (`signalPhase`, 26 s cycle) and queue behind each other, street lamps,

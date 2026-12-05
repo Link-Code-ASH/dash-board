@@ -36,6 +36,22 @@ const BAR_H = 0.8; // bar top (kept low so the staff behind it stay in view)
 const BACK_H = 0.76; // back counter top
 const WIN_Z = 1.5; // centre of the window in the left wall
 
+// Upstairs: an open gallery in the back-right corner, reached by a stair that climbs along the right wall.
+// It is cut away like the walls facing the camera (railings only), so everything under it stays in view.
+const F2 = 1.85; // gallery floor
+const UP_H = F2 + 1.9; // back wall behind the gallery
+const GALLERY = { x0: 2.3, x1: W / 2, z0: -D / 2, z1: -2.5 };
+const STAIR = { x0: 4.05, x1: 4.75, top: GALLERY.z1, bottom: -0.4, steps: 8 };
+const STAIR_X = (STAIR.x0 + STAIR.x1) / 2;
+const TREAD = (STAIR.bottom - STAIR.top) / STAIR.steps, RISE = F2 / STAIR.steps;
+const stairY = (z) => Math.max(0, Math.min(STAIR.steps, Math.ceil((STAIR.bottom - z) / TREAD - 1e-6))) * RISE;
+const onStair = (p) => p.x > STAIR.x0 - 0.1 && p.x < STAIR.x1 + 0.1 && p.z < STAIR.bottom + 0.02 && p.z > STAIR.top - 0.05;
+const onGallery = (p) => p.x > GALLERY.x0 && p.z < GALLERY.z1 + 0.05;
+// What a guest stands on: a tread of the stair, the gallery once they have climbed up, or the floor.
+const groundAt = (p, y) => (onStair(p) ? stairY(p.z) : onGallery(p) && y > F2 * 0.5 ? F2 : 0);
+// Foot of the stair → first tread → top → landing on the gallery.
+const UP_PATH = [[STAIR.bottom + 0.4], [STAIR.bottom - 0.05], [STAIR.top - 0.12], [STAIR.top - 0.45]].map(([z]) => new THREE.Vector3(STAIR_X, 0, z));
+
 const mats = new Map();
 function mat(key, make) {
   if (!mats.has(key)) mats.set(key, make());
@@ -172,7 +188,12 @@ function roaster() {
   g.add(drum);
   g.add(at(cyl(0.29, 0.29, 0.04, black, 32), 0.27, 0.95, 0)).children.at(-1).rotation.z = Math.PI / 2;
   g.add(at(cyl(0.14, 0.05, 0.26, copper, 24), 0, 1.33, 0));
-  g.add(at(cyl(0.05, 0.05, 1.4, steel, 16), -0.22, 1.7, -0.2));
+  // Flue: up, then back into the wall (it stays under the gallery floor).
+  g.add(at(cyl(0.05, 0.05, 0.36, steel, 16), -0.22, 1.45, -0.2));
+  g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), steel), -0.22, 1.63, -0.2));
+  const flue = at(cyl(0.05, 0.05, 0.45, steel, 16), -0.22, 1.63, -0.42);
+  flue.rotation.x = Math.PI / 2;
+  g.add(flue);
   const tray = lathe([[0, 0], [0.36, 0], [0.38, 0.1], [0.36, 0.1], [0, 0.03]], steel, 40);
   tray.position.set(0.15, 0.62, 0.55);
   g.add(tray);
@@ -728,7 +749,10 @@ export class CustomerFlow {
             if (seat) {
               seat.taken = c; c.seat = seat;
               c.state = "toSeat";
-              c.path = route(fig.position, [AISLE, seat.approach, seat.pos]);
+              c.path = seat.up
+                ? [...route(fig.position, [AISLE, UP_PATH[0]]), ...UP_PATH.slice(1).map((p) => p.clone()), seat.approach.clone(), seat.pos.clone()]
+                : route(fig.position, [AISLE, seat.approach, seat.pos]);
+              if (seat.up) c.served = true; // the floor staff only serve downstairs
             } else {
               c.state = "leave";
               c.path = this.exitPath(fig.position);
@@ -760,7 +784,9 @@ export class CustomerFlow {
           setSitting(fig, false);
           c.seat.taken = null;
           c.state = "leave";
-          c.path = [c.seat.approach.clone(), ...this.exitPath(c.seat.approach)];
+          c.path = c.seat.up
+            ? [c.seat.approach.clone(), ...[...UP_PATH].reverse().map((p) => p.clone()), ...this.exitPath(UP_PATH[0])]
+            : [c.seat.approach.clone(), ...this.exitPath(c.seat.approach)];
           c.left = c.seat.table;
           c.seat = null;
         }
@@ -786,8 +812,10 @@ export class CustomerFlow {
     const reachable = (seat) => !obs.some((o) => (seat.approach.x - o.x) ** 2 + (seat.approach.z - o.z) ** 2 < (o.r - 0.05) ** 2
       && Math.hypot(seat.table.position.x - o.x, seat.table.position.z - o.z) > 0.01)
       && Math.abs(seat.approach.x) < W / 2 - 0.15 && Math.abs(seat.approach.z) < D / 2 - 0.15;
-    const open = this.seats.filter((seat) => !seat.taken && seat.table.visible && reachable(seat));
-    return open.length ? open[Math.floor(Math.random() * open.length)] : null;
+    const open = this.seats.filter((seat) => !seat.taken && seat.table.visible && (seat.up || reachable(seat)));
+    // Upstairs seats are picked a little more often: climbing up is fun to watch.
+    const weighted = open.flatMap((seat) => (seat.up ? [seat, seat] : [seat]));
+    return weighted.length ? weighted[Math.floor(Math.random() * weighted.length)] : null;
   }
 }
 const easeOut = (k) => 1 - (1 - k) ** 3;
@@ -1097,7 +1125,7 @@ export class StaffCrew {
 
   // Something to do on the floor: bring a treat to a seated guest, or wipe an empty table.
   floorJob(m) {
-    const guests = this.flow.pool.filter((c) => c.state === "sit" && !c.served && c.wait > 6);
+    const guests = this.flow.pool.filter((c) => c.state === "sit" && !c.served && !c.seat?.up && c.wait > 6);
     if (guests.length && Math.random() < 0.7) {
       const guest = guests[Math.floor(Math.random() * guests.length)];
       guest.served = true;
@@ -1109,7 +1137,7 @@ export class StaffCrew {
       this.goFloor(m, spot, "job");
       return true;
     }
-    const tables = [...new Set(this.flow.seats.map((seat) => seat.table))].filter((table) => table.visible
+    const tables = [...new Set(this.flow.seats.filter((seat) => !seat.up).map((seat) => seat.table))].filter((table) => table.visible
       && !this.flow.seats.some((seat) => seat.table === table && seat.taken)
       && !this.active().some((o) => o.job?.table === table));
     if (tables.length) {
@@ -1307,13 +1335,13 @@ function walkStep(c, dt, speed = WALK_SPEED) {
   to.normalize();
   const step = Math.min(dist, speed * dt);
   const deck = onDeckAt(pos);
-  const inside = Math.abs(pos.x) < W / 2 && Math.abs(pos.z) < D / 2;
+  const inside = Math.abs(pos.x) < W / 2 && Math.abs(pos.z) < D / 2 && pos.y < 0.15 && !onStair(pos);
   // Behind the bar people keep a smaller distance (the lane is narrow); outside on the pavement nobody steers.
   const room = deck ? 0.45 : PERSONAL;
   let px = 0, pz = 0;
   if (inside && dist > 0.2) {
     for (const o of MOVERS) {
-      if (o === c || !o.fig.visible || o.state === "sit" || onDeckAt(o.fig.position) !== deck) continue;
+      if (o === c || !o.fig.visible || o.state === "sit" || onDeckAt(o.fig.position) !== deck || o.fig.position.y > 0.3) continue;
       const ax = pos.x - o.fig.position.x, az = pos.z - o.fig.position.z;
       const d = Math.hypot(ax, az);
       if (d >= room || d < 1e-4) continue;
@@ -1335,6 +1363,8 @@ function walkStep(c, dt, speed = WALK_SPEED) {
     if (clear) { nx = sx2; nz = sz2; }
   }
   pos.x = nx; pos.z = nz;
+  // Guests climb the stair tread by tread (staff keep to the floor and the deck, see animateFigure).
+  if (c.fig.userData.guest) pos.y += (groundAt(pos, pos.y) - pos.y) * Math.min(1, dt * 16);
   c.face = Math.atan2(to.x, to.z);
   c.walking = true;
   return false;
@@ -1391,6 +1421,11 @@ function buildRoom(root) {
   // Wall caps: show the cut, a darker section line.
   const capM = std("#cbbfae", 0.8);
   backG.add(at(new THREE.Mesh(new THREE.BoxGeometry(W + T, 0.02, T + 0.002), capM), -T / 2, WALL_H + 0.01, -D / 2 - T / 2));
+  // Behind the gallery the back wall goes up another storey.
+  const upW = GALLERY.x1 - GALLERY.x0 + T;
+  backG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(upW, UP_H - WALL_H, T), wallM), true, true), GALLERY.x0 + upW / 2, (WALL_H + UP_H) / 2, -D / 2 - T / 2));
+  backG.add(at(new THREE.Mesh(new THREE.BoxGeometry(upW, 0.02, T + 0.002), capM), GALLERY.x0 + upW / 2, UP_H + 0.01, -D / 2 - T / 2));
+  backG.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.02, UP_H - WALL_H, T + 0.002), capM), GALLERY.x0 - 0.01, (WALL_H + UP_H) / 2, -D / 2 - T / 2));
   leftG.add(at(new THREE.Mesh(new THREE.BoxGeometry(T + 0.002, 0.02, D + T), capM), -W / 2 - T / 2, WALL_H + 0.01, -T / 2));
 
   // Skirting boards.
@@ -1453,6 +1488,67 @@ function buildBar(root) {
   backCounter.position.set(-W / 2 + backLen / 2, 0, -D / 2 + 0.29);
   root.add(backCounter);
   return z;
+}
+
+// The gallery upstairs: floor on a beam and two posts, railings on its open sides, and the stair.
+// Returns the circles people downstairs must walk round (the stair and the posts).
+function buildGallery(root) {
+  const g = new THREE.Group();
+  const gw = GALLERY.x1 - GALLERY.x0, gd = GALLERY.z1 - GALLERY.z0;
+  const cx = (GALLERY.x0 + GALLERY.x1) / 2, cz = (GALLERY.z0 + GALLERY.z1) / 2;
+  const planks = woodPlanks({ base: "#94704f", planks: 8 });
+  planks.map.repeat.set(gw / 1.6, gd / 1.6);
+  const top = std("#ffffff", 0.55, 0, { map: planks.map });
+  const wood = mat("gallerywood", () => std("#6e4b33", 0.55));
+  const iron = mat("blackmetal", () => std("#26262a", 0.35, 0.8));
+  g.add(at(shadowed(rbox(gw, 0.12, gd, 0.015, wood), true, true), cx, F2 - 0.065, cz));
+  const floor = shadowed(new THREE.Mesh(new THREE.PlaneGeometry(gw - 0.02, gd - 0.02), top), false, true);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(cx, F2 + 0.001, cz);
+  g.add(floor);
+  // A beam along the open front and two posts under it.
+  g.add(at(shadowed(rbox(gw, 0.16, 0.14, 0.01, wood)), cx, F2 - 0.16, GALLERY.z1 - 0.07));
+  g.add(at(shadowed(rbox(0.14, 0.16, gd, 0.01, wood)), GALLERY.x0 + 0.07, F2 - 0.16, cz));
+  const posts = [[GALLERY.x0 + 0.1, GALLERY.z1 - 0.1], [3.2, GALLERY.z1 - 0.1]];
+  for (const [x, z] of posts) g.add(at(shadowed(rbox(0.12, F2 - 0.2, 0.12, 0.01, wood)), x, (F2 - 0.2) / 2, z));
+  // Railings: slim iron balusters under a wooden handrail.
+  const railing = (x0, z0, x1, z1) => {
+    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(len / 0.3) + 1);
+    const ry = Math.atan2(x1 - x0, z1 - z0);
+    const rail = at(rbox(0.06, 0.04, len + 0.03, 0.012, wood), (x0 + x1) / 2, F2 + 0.6, (z0 + z1) / 2, ry);
+    g.add(shadowed(rail));
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1);
+      g.add(at(cyl(0.012, 0.012, 0.58, iron, 6), x0 + (x1 - x0) * k, F2 + 0.29, z0 + (z1 - z0) * k));
+    }
+  };
+  const e = 0.04;
+  railing(GALLERY.x0 + e, GALLERY.z0 + 0.05, GALLERY.x0 + e, GALLERY.z1 - e);
+  railing(GALLERY.x0 + e, GALLERY.z1 - e, STAIR.x0 - 0.02, GALLERY.z1 - e);
+  railing(STAIR.x1 + 0.02, GALLERY.z1 - e, GALLERY.x1 - e, GALLERY.z1 - e);
+  railing(GALLERY.x1 - e, GALLERY.z1 - e, GALLERY.x1 - e, GALLERY.z0 + 0.05);
+  // The stair: open treads between two sloping stringers, a handrail on each side.
+  const run = STAIR.bottom - STAIR.top, slope = Math.atan2(F2, run), len = Math.hypot(F2, run);
+  for (const x of [STAIR.x0 + 0.03, STAIR.x1 - 0.03]) {
+    const stringer = at(shadowed(rbox(0.05, 0.22, len + 0.1, 0.01, wood)), x, F2 / 2 - 0.02, (STAIR.top + STAIR.bottom) / 2);
+    stringer.rotation.x = slope;
+    g.add(stringer);
+    const hand = at(rbox(0.045, 0.04, len + 0.05, 0.012, wood), x, F2 / 2 + 0.62, (STAIR.top + STAIR.bottom) / 2);
+    hand.rotation.x = slope;
+    g.add(shadowed(hand));
+    for (let i = 0; i <= STAIR.steps; i += 2) {
+      const z = STAIR.bottom - i * TREAD - (i ? 0 : 0.05), y = i * RISE;
+      g.add(at(cyl(0.012, 0.012, 0.6, iron, 6), x, y + 0.3, Math.max(z, STAIR.top + 0.02)));
+    }
+  }
+  const treadM = mat("treadwood", () => std("#9c7352", 0.5));
+  for (let i = 0; i < STAIR.steps; i++) {
+    g.add(at(shadowed(rbox(STAIR.x1 - STAIR.x0 - 0.06, 0.045, TREAD + 0.03, 0.01, treadM)), STAIR_X, (i + 1) * RISE - 0.022, STAIR.bottom - (i + 0.5) * TREAD));
+  }
+  root.add(g);
+  // What people downstairs walk round: the stair (they may stand right at its foot) and the posts.
+  const blocks = posts.map(([x, z]) => ({ x, z, r: 0.18 }));
+  for (let z = STAIR.bottom - 0.32; z > STAIR.top; z -= 0.4) blocks.push({ x: STAIR_X, z, r: 0.42 });
+  return blocks;
 }
 
 // ---------- the scene class ----------
@@ -1526,6 +1622,7 @@ export class CafeScene {
     this.root = root;
     this.walls = buildRoom(root);
     const barZ = buildBar(root);
+    this.blocks = buildGallery(root);
     this.pieces = this.buildPieces(barZ);
     for (const piece of this.pieces) root.add(piece.object);
     this.flow = new CustomerFlow(root, this.seats);
@@ -1536,8 +1633,8 @@ export class CafeScene {
 
     this.bubbles = new Bubbles(host);
     this.flow.talk = (fig, text, options) => this.bubbles.say(fig, text, this.flow.t, options);
-    NAV.obstacles = () => this.pieces.filter((p) => p.shown !== false && p.object.userData.block)
-      .map((p) => ({ x: p.object.position.x, z: p.object.position.z, r: p.object.userData.block }));
+    NAV.obstacles = () => this.pieces.filter((p) => p.shown !== false && p.object.userData.block && !p.object.userData.upstairs)
+      .map((p) => ({ x: p.object.position.x, z: p.object.position.z, r: p.object.userData.block })).concat(this.blocks);
     this.route = route; // for checks in development
     this.crew = new StaffCrew(this.pieces, this.flow);
     // Sounds of the shop (till, machines, cups, door bell) go to whoever listens (`onSound`, set by the page).
@@ -1641,13 +1738,40 @@ export class CafeScene {
         this.seats.push({ table: set, pos, approach, ry: seat.ry + ry, taken: null });
       }
     });
-    block(add(at(animal({ kind: "bear", outfit: "sweater", cloth: "#3e4a5a", extra: "rider", seed: 41 }), W / 2 - 0.85, 0, -1.1, -Math.PI / 2 - 0.3), ["delivery", 1]), 0.38);
+    block(add(at(animal({ kind: "bear", outfit: "sweater", cloth: "#3e4a5a", extra: "rider", seed: 41 }), W / 2 - 0.55, 0, 1.8, -Math.PI / 2 - 0.4), ["delivery", 1]), 0.38);
     block(add(at(roaster(), W / 2 - 0.75, 0, -D / 2 + 0.55, -0.2), ["roaster", 1]), 0.55);
     block(add(at(breadRack(), BAR_R + 2.75, 0, -D / 2 + 0.24), ["bakery", 1]), 0.62);
-    block(add(at(goodsIsland(), 3.45, 0, -2.0, 0.25), ["goods", 1]), 0.7);
+    block(add(at(goodsIsland(), 3.0, 0, -1.6, 0.25), ["goods", 1]), 0.7);
     add(at(frames(3), -W / 2 + 0.02, 1.85, -D / 2 + 1.0), ["branch", 1]).userData.wall = "left";
-    block(add(at(sacks(), W / 2 - 0.65, 0, -2.45, 0.3), ["farm", 1]), 0.55);
-    add(at(worldMap(), BAR_R + 2.75, 2.3, -D / 2 + 0.02), ["global", 1]).userData.wall = "back";
+    block(add(at(sacks(), 3.6, 0, -3.25, 0.3), ["farm", 1]), 0.55);
+    add(at(worldMap(), BAR_R + 2.75, F2 + 1.0, -D / 2 + 0.02), ["global", 1]).userData.wall = "back";
+
+    // Upstairs (see buildGallery): a table for two, and a counter with stools along the railing on the street side.
+    const upTable = add(at(tableSet(41, 2), 3.2, F2, -3.55, Math.PI / 4), ["seats", 1]);
+    upTable.userData.upstairs = true;
+    for (const seat of upTable.userData.seats) {
+      const pos = new THREE.Vector3(seat.x, 0, seat.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4).add(upTable.position);
+      // The chair by the railing is reached from the front, the other one from the aisle.
+      const approach = pos.x < upTable.position.x ? new THREE.Vector3(pos.x, F2, GALLERY.z1 - 0.4) : new THREE.Vector3(pos.x + 0.55, F2, pos.z);
+      this.seats.push({ table: upTable, pos, approach, ry: seat.ry + Math.PI / 4, taken: null, up: true });
+    }
+    const counterTop = mat("tablewood", () => std("#8b6242", 0.45));
+    const metal = mat("blackmetal", () => std("#26262a", 0.35, 0.8));
+    const stoolZ = [-3.95, -3.2];
+    const ledge = group(at(rbox(0.3, 0.04, 1.5, 0.01, counterTop), 0, 0.74, 0));
+    for (const z of [-0.6, 0.6]) ledge.add(at(cyl(0.015, 0.015, 0.72, metal, 8), 0.05, 0.36, z));
+    for (const z of stoolZ) {
+      const stool = group(at(cyl(0.17, 0.16, 0.04, counterTop, 24), 0, 0.45, 0), at(cyl(0.02, 0.025, 0.43, metal, 10), 0, 0.22, 0), at(cyl(0.14, 0.15, 0.02, metal, 24), 0, 0.01, 0));
+      ledge.add(at(stool, -0.32, 0, z - (-3.55)));
+    }
+    ledge.position.set(W / 2 - 0.2, F2, -3.55);
+    ledge.userData.upstairs = true;
+    add(ledge);
+    for (const z of stoolZ) {
+      this.seats.push({ table: ledge, pos: new THREE.Vector3(W / 2 - 0.52, F2, z), approach: new THREE.Vector3(STAIR_X, F2, z), ry: Math.PI / 2, taken: null, up: true });
+    }
+    add(at(plant(7, 0.9), GALLERY.x0 + 0.3, F2, -D / 2 + 0.3));
+    add(group(at(pendant(0.85), 3.2, UP_H, -3.55))).userData.wall = "back";
 
     // Interior pieces (decor). Each is shown once it is bought.
     const decor = (object, id, wall) => { const o = add(object, [`decor:${id}`, 1]); if (wall) o.userData.wall = wall; o.userData.decor = id; return o; };
@@ -1725,6 +1849,7 @@ export class CafeScene {
     };
     const corners = [];
     for (const x of [-W / 2 - 0.3, W / 2 + 1.2]) for (const z of [-D / 2 - 0.3, D / 2 + 1.2]) for (const y of [0, WALL_H]) corners.push(new THREE.Vector3(x, y, z));
+    corners.push(new THREE.Vector3(W / 2, UP_H, -D / 2)); // top of the wall behind the gallery
     const aim = new THREE.Vector3(-0.2, 0.9, 0.1);
     let distance = this.distance;
     for (let pass = 0; pass < 4; pass++) {
