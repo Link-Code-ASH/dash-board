@@ -41,6 +41,13 @@ export const STAFF = [
   { id: "global", name: "해외 매장", note: "세계 어디서나 같은 맛", cost: 9.6e17, rate: 2e11 },
 ];
 
+// Efficiency jumps: owning this many of one line multiplies that line by x, automatically (no purchase).
+// Each [own, x] stacks with the ones before it, so a line at 100 earns 2·2·2·3 = ×24 per unit.
+export const MILESTONES = [
+  [10, 2], [25, 2], [50, 2], [100, 3], [150, 2], [200, 3], [250, 2], [300, 3], [400, 4], [500, 5],
+  [600, 2], [700, 2], [800, 2], [900, 2], [1000, 10],
+];
+
 // Five ×2 upgrades per line, unlocked by how many units you own.
 export const TIER_OWN = [1, 10, 25, 50, 100];
 const TIER_PRICE = [10, 100, 2000, 2e5, 2e7];

@@ -83,3 +83,17 @@ test("kitchen fields survive validation and junk is dropped", () => {
   assert.equal(old.xp, 0);
   assert.deepEqual(old.orders, []);
 });
+
+test("owning 10, 25, 50, 100… of a line multiplies that line automatically", async () => {
+  const { milestoneX, nextMilestone, milestonesCrossed } = await import("../src/cafe/model.js");
+  assert.equal(milestoneX(9), 1);
+  assert.equal(milestoneX(10), 2);
+  assert.equal(milestoneX(25), 4);
+  assert.equal(milestoneX(100), 24);
+  assert.deepEqual(nextMilestone(12), { at: 25, x: 2, from: 10, share: 2 / 15 });
+  assert.deepEqual(milestonesCrossed(8, 26).map((m) => m.at), [10, 25]);
+  const nine = { ...newSave(T0), staff: { parttimer: 9 } };
+  const ten = { ...newSave(T0), staff: { parttimer: 10 } };
+  // Ten units earn as much as twenty would without the jump.
+  assert.ok(Math.abs(rates(ten).perSec - (rates(nine).perSec / 9) * 20) < 1e-6);
+});

@@ -1,7 +1,9 @@
 /* Cafe: the shop fills the screen and the controls float on it like a cosy game HUD.
    One look for everything: warm paper cards with an espresso outline, the shop's own deep green (the striped awning
    that tops the menu and every dialog), matcha for "you can buy / take this", gold for rewards, coral for "!" dots.
-   Things you press have a solid lip underneath; things you only read are flat. Rounded display font (Jua).
+   Everything is a little solid object: cards are slabs with a dark lip, buttons are glossy candy with a highlight on
+   top and a darker base, numbers sit in recessed slots with their icon pinned to the slot's edge, and numbers on
+   coloured buttons carry an outline in the button's dark shade. Rounded display font (Jua).
    The whole UI layer (.cf-ui) is scaled with `zoom` to the size of the game area (set in Cafe.jsx), so every
    length here is in design pixels for a roughly 1280 × 800 game area.
    No left-edge accents, no confetti; numbers never scale. */
@@ -29,6 +31,12 @@ html body #root .hub-app .cf-room {
   --sky: #5ea9d6;
   --soft: rgba(90, 66, 51, 0.08);
   --float: 0 10px 26px rgba(54, 36, 24, 0.24);
+  --lip-dark: #3e2c20;
+  /* A slab: outline, white rim on top, a darker base and a solid edge under it. */
+  --slab: inset 0 2px 0 rgba(255, 255, 255, 0.95), inset 0 -4px 0 rgba(214, 190, 150, 0.55), 0 4px 0 var(--lip-dark), 0 12px 26px rgba(54, 36, 24, 0.26);
+  /* Glossy candy: highlight on top, shade at the bottom; the solid edge comes from --edge. */
+  --candy: inset 0 3px 0 rgba(255, 255, 255, 0.5), inset 0 -4px 0 rgba(0, 0, 0, 0.13);
+  --well: inset 0 3px 0 rgba(60, 40, 28, 0.16), inset 0 0 0 1.5px rgba(60, 40, 28, 0.1);
   color: var(--ink);
   min-width: 0;
   /* HUB forces var(--hub-font-body) on every element; redefining it here gives the game its own font. */
@@ -74,9 +82,14 @@ html body #root .hub-app .cf-room {
 
   /* A floating piece: paper, an espresso outline, a soft shadow. */
   & .cf-hud, & .cf-dock, & .cf-panel, & .cf-toast, & .cf-event, & .cf-levelup, & .cf-dialog {
-    border: 2px solid var(--line);
-    background: var(--paper);
-    box-shadow: var(--float);
+    border: 2.5px solid var(--line);
+    background: linear-gradient(180deg, #fffdf8, #fcf3e2);
+    box-shadow: var(--slab);
+  }
+  /* Numbers on coloured candy get an outline in the candy's dark shade (--stroke). */
+  & :is(.cf-buy, .cf-btn.is-strong, .cf-claim.is-ready, .cf-ico-count, .cf-jump-x, .cf-income, .cf-rush, .cf-fever, .cf-combo, .cf-dot, .cf-best, .cf-oven-take, .cf-count, .cf-step > i) {
+    text-shadow: 0 2px 0 var(--stroke, transparent), 1.4px 0 0 var(--stroke, transparent), -1.4px 0 0 var(--stroke, transparent), 0 -1.4px 0 var(--stroke, transparent),
+      1px 1px 0 var(--stroke, transparent), -1px 1px 0 var(--stroke, transparent), 1px -1px 0 var(--stroke, transparent), -1px -1px 0 var(--stroke, transparent);
   }
 
   /* The shop's striped awning with a scalloped edge: tops the menu and every dialog. */
@@ -119,8 +132,8 @@ html body #root .hub-app .cf-room {
     width: 66px;
     height: 66px;
     border-radius: 999px;
-    background: conic-gradient(var(--gold-dark) calc(var(--p) * 1turn), var(--latte-2) 0);
-    box-shadow: 0 0 0 2px var(--line);
+    background: conic-gradient(#f2b632 calc(var(--p) * 1turn), #e2cfae 0);
+    box-shadow: 0 0 0 2.5px var(--line), 0 4px 0 1px var(--lip-dark), inset 0 0 0 2px rgba(255, 255, 255, 0.35);
   }
   & .cf-level-in {
     display: flex;
@@ -131,11 +144,14 @@ html body #root .hub-app .cf-room {
     width: 52px;
     height: 52px;
     border-radius: 999px;
-    background: radial-gradient(circle at 35% 28%, #fff, var(--paper) 70%);
-    box-shadow: 0 0 0 2px var(--line);
+    background: radial-gradient(circle at 38% 26%, #7fc4ee, #3f8fc6 62%, #2f74a8);
+    box-shadow: 0 0 0 2.5px var(--line), inset 0 3px 0 rgba(255, 255, 255, 0.4), inset 0 -4px 0 rgba(0, 0, 0, 0.16);
     line-height: 1;
-    & small { font-size: 12px; color: var(--muted); }
-    & b { font-size: 23px; color: var(--ink); font-variant-numeric: tabular-nums; }
+    color: #fff;
+    --stroke: #23557c;
+    & small { font-size: 12px; color: #dff1ff; }
+    & b { font-size: 25px; font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 0 var(--stroke), 1.4px 0 0 var(--stroke), -1.4px 0 0 var(--stroke), 0 -1.4px 0 var(--stroke), 1px 1px 0 var(--stroke), -1px 1px 0 var(--stroke), 1px -1px 0 var(--stroke), -1px -1px 0 var(--stroke); }
   }
   & .cf-hud-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   & .cf-hud-top { display: flex; align-items: center; gap: 6px; line-height: 1; min-width: 0; }
@@ -148,15 +164,35 @@ html body #root .hub-app .cf-room {
     height: 22px;
     padding: 0 8px 0 6px;
     border-radius: 999px;
-    background: #fff1c9;
-    color: #8a5a10;
+    border: 2px solid var(--gold-dark);
+    background: linear-gradient(180deg, #fff3c4, #ffd970);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6), 0 2px 0 var(--gold-dark);
+    color: #6a4410;
     font-size: 14px;
     line-height: 1;
-    & svg { fill: var(--gold); color: var(--gold-dark); }
+    & svg { fill: #fff3c4; color: var(--gold-dark); }
   }
   & .cf-sync { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-left: auto; color: #b9a58d; pointer-events: auto; }
-  & .cf-hud-money { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
-  & .cf-hud-money b { font-size: 36px; line-height: 1; color: var(--ink); letter-spacing: 0.01em; white-space: nowrap; }
+  /* Money: a dark recessed slot with the coin pinned over its left end. */
+  & .cf-hud-money { position: relative; display: flex; align-items: center; height: 46px; font-variant-numeric: tabular-nums; }
+  & .cf-hud-money b {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    height: 40px;
+    margin-left: -20px;
+    padding: 2px 14px 0 28px;
+    border-radius: 0 14px 14px 0;
+    background: linear-gradient(180deg, #3a2a20, #4f392b);
+    box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35), 0 2px 0 rgba(255, 255, 255, 0.8);
+    color: #fff4d6;
+    font-size: 31px;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+  }
+  & .cf-hud-money .cf-coin { position: relative; z-index: 1; width: 44px; height: 44px; font-size: 21px; border-width: 2.5px; }
   & .cf-coin {
     display: grid;
     place-items: center;
@@ -165,8 +201,8 @@ html body #root .hub-app .cf-room {
     height: 32px;
     border-radius: 999px;
     border: 2px solid var(--gold-dark);
-    background: radial-gradient(circle at 35% 30%, #ffe9a0, var(--gold) 62%, #e7ad3c);
-    box-shadow: 0 2px 0 var(--gold-dark);
+    background: radial-gradient(circle at 35% 28%, #fff4c0, var(--gold) 58%, #e2a232);
+    box-shadow: inset 0 -3px 0 rgba(160, 100, 20, 0.35), inset 0 0 0 3px rgba(255, 236, 170, 0.6), 0 3px 0 #9a6a14;
     color: #fff;
     font-size: 16px;
     line-height: 1;
@@ -187,30 +223,37 @@ html body #root .hub-app .cf-room {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  & .cf-income { background: var(--shop); }
-  & .cf-rush { background: var(--red); }
-  & .cf-fever { background: #f0902f; }
-  & .cf-combo { background: #8a6fb0; }
+  & .cf-income, & .cf-rush, & .cf-fever, & .cf-combo { border: 2px solid var(--stroke); box-shadow: var(--candy), 0 3px 0 var(--stroke); }
+  & .cf-income { --stroke: #1e4636; background: linear-gradient(180deg, #4f8a6f, var(--shop)); }
+  & .cf-rush { --stroke: #a63e2c; background: linear-gradient(180deg, #ff8e78, var(--red)); }
+  & .cf-fever { --stroke: #b4621a; background: linear-gradient(180deg, #ffb25c, #f0902f); }
+  & .cf-combo { --stroke: #5d4682; background: linear-gradient(180deg, #a98fd0, #8a6fb0); }
   & .cf-goal { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
   & .cf-goal-ico {
+    position: relative;
+    z-index: 1;
     display: grid;
     place-items: center;
     flex: none;
-    width: 24px;
-    height: 24px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--hue) 20%, #fff);
-    color: color-mix(in srgb, var(--hue) 80%, #2a1a10);
+    width: 28px;
+    height: 28px;
+    margin-right: -14px;
+    border-radius: 9px;
+    border: 2px solid color-mix(in srgb, var(--hue) 60%, #2a1a10);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 55%, #fff), var(--hue));
+    box-shadow: var(--candy);
+    color: #fff;
   }
   & .cf-goal-bar {
     position: relative;
     flex: 1;
     min-width: 40px;
-    height: 10px;
-    border-radius: 999px;
-    background: var(--latte-2);
+    height: 16px;
+    border-radius: 0 999px 999px 0;
+    background: #e8d7b8;
+    box-shadow: var(--well);
     overflow: hidden;
-    & i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--green); transition: width 0.3s ease; }
+    & i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(180deg, #8fd6a0, var(--green) 60%, #4f9e68); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45); transition: width 0.3s ease; }
   }
 
   /* Menu tray under the shop card: one row per place to go, with a count when something waits. */
@@ -244,11 +287,14 @@ html body #root .hub-app .cf-room {
     display: grid;
     place-items: center;
     flex: none;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     border-radius: 11px;
-    background: color-mix(in srgb, var(--hue) 20%, #fff);
-    color: color-mix(in srgb, var(--hue) 82%, #2a1a10);
+    border: 2px solid color-mix(in srgb, var(--hue) 62%, #2a1a10);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 52%, #fff), var(--hue));
+    box-shadow: var(--candy), 0 2px 0 color-mix(in srgb, var(--hue) 50%, #2a1a10);
+    color: #fff;
+    & svg { filter: drop-shadow(0 1.5px 0 rgba(40, 24, 14, 0.35)); }
   }
   & .cf-dock-label { font-size: 17px; line-height: 1; color: var(--ink); white-space: nowrap; }
 
@@ -263,12 +309,12 @@ html body #root .hub-app .cf-room {
     padding: 0 12px;
     border-radius: 999px;
     border: 2px solid var(--line);
-    background: var(--paper);
+    background: linear-gradient(180deg, #fffdf8, #fbf0dc);
     color: var(--ink);
     font-size: 15.5px;
     line-height: 1;
     white-space: nowrap;
-    box-shadow: 0 6px 16px rgba(54, 36, 24, 0.18);
+    box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--lip-dark), 0 8px 16px rgba(54, 36, 24, 0.2);
   }
   & .cf-clock svg { color: #e0992a; }
   & .cf-clock.is-dawn svg, & .cf-clock.is-evening svg { color: #e0703a; }
@@ -278,7 +324,7 @@ html body #root .hub-app .cf-room {
   & .cf-weather.is-snow svg { color: #7fb4d8; }
   & .cf-busy { background: #fff1c9; & svg { color: var(--gold-dark); } }
   & .cf-next { color: var(--muted); & svg { color: var(--muted); } }
-  & .cf-boosts > span { height: 32px; padding: 0 13px; font-size: 16.5px; border: 2px solid var(--line); box-shadow: 0 6px 16px rgba(54, 36, 24, 0.18); }
+  & .cf-boosts > span { height: 32px; padding: 0 13px; font-size: 16.5px; }
 
   & .cf-regular {
     display: inline-flex;
@@ -289,11 +335,11 @@ html body #root .hub-app .cf-room {
     padding: 0 20px;
     border: 2px solid var(--line);
     border-radius: 999px;
-    background: linear-gradient(180deg, #ffe08a, var(--gold));
+    background: linear-gradient(180deg, #ffeaa6, var(--gold) 70%, #eeb23e);
     color: var(--ink);
     font-size: 18px;
     line-height: 1;
-    box-shadow: 0 3px 0 var(--line), var(--float);
+    box-shadow: var(--candy), 0 4px 0 var(--lip-dark), var(--float);
     pointer-events: auto;
     animation: cf-breathe 2.2s ease-in-out infinite;
     &:active { box-shadow: 0 0 0 var(--line), var(--float); translate: 0 3px; }
@@ -402,13 +448,13 @@ html body #root .hub-app .cf-room {
     width: 46px;
     height: 46px;
     padding: 0;
-    border: 2px solid var(--line);
+    border: 2.5px solid var(--line);
     border-radius: 15px;
-    background: var(--paper);
+    background: linear-gradient(180deg, #fffdf8, #f6e8cf);
     color: var(--line);
-    box-shadow: 0 3px 0 var(--line), var(--float);
-    &:hover { background: #fff; }
-    &:active { box-shadow: 0 0 0 var(--line), var(--float); translate: 0 3px; }
+    box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 rgba(214, 190, 150, 0.6), 0 4px 0 var(--lip-dark), var(--float);
+    &:hover { filter: brightness(1.03); }
+    &:active { box-shadow: inset 0 2px 0 #fff, 0 0 0 var(--lip-dark), var(--float); translate: 0 4px; }
   }
   /* Floor switch: shows the floor you go to, with how many guests are up there. */
   & .cf-floor {
@@ -501,7 +547,7 @@ html body #root .hub-app .cf-room {
     border-radius: 22px;
     overflow: hidden;
   }
-  & .cf-tabs { display: flex; align-items: center; gap: 4px; padding: 8px 6px 8px 10px; }
+  & .cf-tabs { display: flex; align-items: center; gap: 4px; margin: 8px 8px 8px 10px; padding: 4px; border-radius: 16px; background: #efe0c4; box-shadow: var(--well); }
   & .cf-tabs button[role="tab"] {
     position: relative;
     flex: 1 1 auto;
@@ -518,8 +564,16 @@ html body #root .hub-app .cf-room {
     font-size: 17px;
     line-height: 1;
     white-space: nowrap;
-    &:hover { background: var(--latte); color: var(--ink); }
-    &[aria-selected="true"] { background: var(--shop); color: #fff8ea; }
+    &:hover { background: rgba(255, 255, 255, 0.55); color: var(--ink); }
+    &[aria-selected="true"] {
+      --stroke: #1e4636;
+      border: 2px solid var(--stroke);
+      background: linear-gradient(180deg, #5c9a7d, var(--shop));
+      color: #fff8ea;
+      box-shadow: var(--candy), 0 3px 0 var(--stroke);
+      translate: 0 -2px;
+      text-shadow: 0 2px 0 var(--stroke);
+    }
   }
   & .cf-tabs button[role="tab"] svg { display: none; }
   & .cf-dot {
@@ -532,13 +586,14 @@ html body #root .hub-app .cf-room {
     height: 20px;
     padding: 0 6px;
     border-radius: 999px;
-    background: var(--red);
-    box-shadow: 0 0 0 2px var(--paper);
+    --stroke: #a63e2c;
+    border: 2px solid #fff;
+    background: linear-gradient(180deg, #ff8e78, var(--red));
+    box-shadow: 0 2px 0 var(--stroke), 0 0 0 1px var(--stroke);
     color: #fff;
-    font-size: 12px;
+    font-size: 12.5px;
     font-style: normal;
     line-height: 1;
-    text-shadow: none;
     font-variant-numeric: tabular-nums;
   }
   & .cf-fold {
@@ -557,7 +612,7 @@ html body #root .hub-app .cf-room {
   & .cf-panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 10px 12px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--hair-2) transparent; }
 
   /* Segmented choice (×1 / ×10 / MAX, on / off). */
-  & .cf-seg { display: flex; gap: 3px; margin: 0 10px; padding: 3px; border-radius: 12px; background: var(--latte); }
+  & .cf-seg { display: flex; gap: 3px; margin: 0 10px; padding: 4px; border-radius: 14px; background: #efe0c4; box-shadow: var(--well); }
   & .cf-seg button {
     flex: 1;
     display: inline-flex;
@@ -572,7 +627,7 @@ html body #root .hub-app .cf-room {
     font-size: 15.5px;
     line-height: 1;
   }
-  & .cf-seg button[aria-checked="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(54, 36, 24, 0.2); }
+  & .cf-seg button[aria-checked="true"] { border: 2px solid var(--line); background: linear-gradient(180deg, #fff, #fbf1de); color: var(--ink); box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--lip-dark); translate: 0 -1px; }
   & .cf-seg.is-inline { margin: 0; flex: none; & button { flex: none; min-width: 58px; white-space: nowrap; } }
 
   /* Icon badges: a soft tinted tile with a line icon in the same hue. */
@@ -582,12 +637,38 @@ html body #root .hub-app .cf-room {
     flex: none;
     width: 48px;
     height: 48px;
-    border-radius: 15px;
-    background: color-mix(in srgb, var(--hue) 18%, #fff);
-    color: color-mix(in srgb, var(--hue) 82%, #2a1a10);
-    &.is-locked { background: var(--latte); color: #b9a58d; }
-    &.is-gold { background: radial-gradient(circle at 35% 30%, #fff1b8, #f6cf62 72%); color: #7a4f16; }
+    border-radius: 30%;
+    border: 2px solid color-mix(in srgb, var(--hue) 60%, #2a1a10);
+    background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--hue) 45%, #fff), var(--hue) 70%);
+    box-shadow: var(--candy), 0 3px 0 color-mix(in srgb, var(--hue) 50%, #2a1a10);
+    color: #fff;
+    & svg { filter: drop-shadow(0 1.5px 0 rgba(40, 24, 14, 0.38)); }
+    &.is-locked { border-color: #c9b493; background: linear-gradient(180deg, #f4e8d2, #e6d4b4); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 3px 0 #c9b493; color: #a8927a; & svg { filter: none; } }
+    &.is-gold { --hue: #e7ac35; }
   }
+  /* An icon tile with a count pinned to its corner. */
+  & .cf-ico-wrap { position: relative; flex: none; display: grid; }
+  & .cf-ico-count {
+    --stroke: #2b1d14;
+    position: absolute;
+    right: -7px;
+    bottom: -7px;
+    min-width: 26px;
+    height: 22px;
+    padding: 0 6px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    border: 2px solid #fff;
+    background: linear-gradient(180deg, #6b5040, #3e2c20);
+    box-shadow: 0 2px 0 rgba(40, 24, 14, 0.35);
+    color: #fff;
+    font-size: 13.5px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  & .cf-ico-wrap.is-big .cf-ico { width: 62px; height: 62px; & svg { width: 30px; height: 30px; } }
+  & .cf-ico-wrap.is-big .cf-ico-count { font-size: 15px; height: 26px; min-width: 32px; }
 
   /* Staff and equipment rows. The whole row is the button; the price pill says whether you can buy. */
   & .cf-lines { display: flex; flex-direction: column; gap: 8px; }
@@ -597,17 +678,19 @@ html body #root .hub-app .cf-room {
     position: relative;
     gap: 11px;
     width: 100%;
-    min-height: 68px;
-    padding: 9px 10px;
-    border: 1.5px solid var(--hair);
-    border-radius: 17px;
-    background: #fff;
+    min-height: 74px;
+    padding: 10px 10px 10px 11px;
+    border: 2px solid var(--hair-2);
+    border-radius: 18px;
+    background: linear-gradient(180deg, #fff, #fffaf0);
+    box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--hair-2);
+    margin-bottom: 3px;
     text-align: left;
-    &:hover:not(:disabled) { border-color: var(--hair-2); background: #fffdf8; }
-    &:active:not(:disabled) .cf-buy { box-shadow: 0 0 0 var(--green-dark); translate: 0 3px; }
+    &:hover:not(:disabled) { border-color: #cbb38d; }
+    &:active:not(:disabled) .cf-buy { box-shadow: var(--candy), 0 0 0 var(--stroke); translate: 0 4px; }
     &:disabled { background: #fcf6ea; opacity: 1; }
   }
-  & .cf-line-main { flex: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  & .cf-line-main { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-left: 3px; }
   & .cf-line-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
   & .cf-line-top b { font-size: 18px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   & .cf-lv { flex: none; font-size: 14.5px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -628,10 +711,41 @@ html body #root .hub-app .cf-room {
     line-height: 1;
   }
   & .cf-line-sub { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  & .cf-rate { font-size: 14.5px; color: var(--green-dark); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  & .cf-bar { position: relative; flex: 1; min-width: 20px; max-width: 70px; height: 7px; border-radius: 999px; background: var(--latte-2); overflow: hidden; }
-  & .cf-bar i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--gold); }
-  & .cf-bar-label { flex: none; font-size: 12.5px; line-height: 1; color: #b09b83; font-variant-numeric: tabular-nums; }
+  & .cf-rate { font-size: 15px; color: var(--green-dark); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; & small { font-size: 12px; opacity: 0.8; } }
+  /* The bar toward the next efficiency jump, with the jump's multiplier as a red tag at its end. */
+  & .cf-jump { display: flex; align-items: center; min-width: 0; }
+  & .cf-jump-bar {
+    position: relative;
+    flex: 1;
+    max-width: 150px;
+    height: 17px;
+    border-radius: 999px 0 0 999px;
+    background: #e8d7b8;
+    box-shadow: var(--well);
+    overflow: hidden;
+    & i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #ffe08a, #f2b632 60%, #d9952a); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5); transition: width 0.3s ease; }
+    & span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8); }
+  }
+  & .cf-jump.is-max .cf-jump-bar { border-radius: 999px; }
+  & .cf-jump-x {
+    --stroke: #a63e2c;
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    height: 23px;
+    margin-left: -3px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 2px solid var(--stroke);
+    background: linear-gradient(180deg, #ff9a7e, var(--red));
+    box-shadow: var(--candy), 0 2px 0 var(--stroke);
+    color: #fff;
+    font-size: 14px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    &.is-big { height: 32px; padding: 0 12px; margin: 0; border-radius: 11px; font-size: 19px; box-shadow: var(--candy), 0 3px 0 var(--stroke); }
+  }
 
   /* The price pill: matcha with a lip when you can buy, flat latte when not. */
   & .cf-buy {
@@ -641,26 +755,28 @@ html body #root .hub-app .cf-room {
     justify-content: center;
     gap: 2px;
     flex: none;
-    min-width: 92px;
-    height: 44px;
+    min-width: 96px;
+    height: 48px;
     padding: 0 12px;
-    border: 2px solid transparent;
-    border-radius: 14px;
-    background: var(--latte);
-    color: #9a8570;
-    font-size: 17.5px;
+    border: 2px solid #d6c3a2;
+    border-radius: 15px;
+    background: linear-gradient(180deg, #f6ead4, #ecdcbf);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7);
+    color: #a08a72;
+    font-size: 18px;
     line-height: 1;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     & small { font-size: 12px; line-height: 1; opacity: 0.9; }
   }
   & .is-ready .cf-buy {
-    border-color: var(--green-dark);
-    background: linear-gradient(180deg, #7cc591, var(--green));
+    --stroke: #276b43;
+    border: 2.5px solid var(--stroke);
+    background: radial-gradient(130% 90% at 50% 0%, #a6e5b3, #6cc282 55%, #4fa86a);
     color: #fff;
-    text-shadow: 0 1px 0 rgba(31, 92, 56, 0.55);
-    box-shadow: 0 3px 0 var(--green-dark);
-    margin-bottom: 3px;
+    box-shadow: var(--candy), 0 4px 0 var(--stroke);
+    margin-bottom: 4px;
+    font-size: 19px;
   }
   & .cf-buy.is-done { border-color: transparent; background: #e3f2e4; color: var(--green-dark); box-shadow: none; margin-bottom: 0; }
 
@@ -671,12 +787,14 @@ html body #root .hub-app .cf-room {
     align-items: stretch;
     gap: 9px;
     padding: 10px;
-    border: 1.5px solid var(--hair);
-    border-radius: 17px;
-    background: #fff;
+    border: 2px solid var(--hair-2);
+    border-radius: 18px;
+    background: linear-gradient(180deg, #fff, #fffaf0);
+    box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--hair-2);
+    margin-bottom: 3px;
     text-align: left;
-    &:hover:not(:disabled) { border-color: var(--hair-2); background: #fffdf8; }
-    &:active:not(:disabled) .cf-buy { box-shadow: 0 0 0 var(--green-dark); translate: 0 3px; }
+    &:hover:not(:disabled) { border-color: #cbb38d; }
+    &:active:not(:disabled) .cf-buy { box-shadow: var(--candy), 0 0 0 var(--stroke); translate: 0 4px; }
     &:disabled { background: #fcf6ea; opacity: 1; }
     & b { font-size: 17px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     & .cf-buy { width: 100%; height: 40px; }
@@ -691,14 +809,16 @@ html body #root .hub-app .cf-room {
     height: 26px;
     padding: 0 10px;
     border-radius: 999px;
-    background: #fff1c9;
-    color: #8a5a10;
+    border: 1.5px solid #e9c46c;
+    background: linear-gradient(180deg, #fff6d8, #ffe7a3);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.7);
+    color: #7a4c0c;
     font-size: 14.5px;
     line-height: 1;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     & svg { fill: var(--gold); color: var(--gold-dark); }
-    &.is-green { background: #e3f2e4; color: var(--green-dark); & svg { fill: none; color: var(--green-dark); } }
+    &.is-green { border-color: #a9d6b2; background: linear-gradient(180deg, #f0faf0, #d9efdc); color: var(--green-dark); & svg { fill: none; color: var(--green-dark); } }
     &.is-new { background: color-mix(in srgb, var(--hue) 16%, #fff); color: color-mix(in srgb, var(--hue) 82%, #2a1a10); & svg { fill: none; color: inherit; } }
   }
   & .cf-empty { display: grid; place-items: center; height: 130px; color: var(--latte-2); }
@@ -719,24 +839,25 @@ html body #root .hub-app .cf-room {
     gap: 7px;
     height: 44px;
     padding: 0 20px;
-    border: 2px solid var(--line);
+    border: 2.5px solid var(--line);
     border-radius: 15px;
-    background: var(--latte);
+    background: linear-gradient(180deg, #fffdf8, #f3e4c8);
     color: var(--ink);
     font-size: 17px;
     line-height: 1;
     white-space: nowrap;
-    box-shadow: 0 3px 0 var(--line);
+    box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 rgba(214, 190, 150, 0.6), 0 4px 0 var(--lip-dark);
+    margin-bottom: 4px;
     &:hover:not(:disabled) { filter: brightness(1.03); }
-    &:active:not(:disabled) { box-shadow: 0 0 0 var(--line); translate: 0 3px; }
+    &:active:not(:disabled) { box-shadow: inset 0 2px 0 #fff, 0 0 0 var(--lip-dark); translate: 0 4px; }
     &:disabled { opacity: 0.5; }
     &.is-strong {
-      border-color: var(--green-dark);
-      background: linear-gradient(180deg, #7cc591, var(--green));
+      --stroke: #276b43;
+      border-color: var(--stroke);
+      background: radial-gradient(130% 90% at 50% 0%, #a6e5b3, #6cc282 55%, #4fa86a);
       color: #fff;
-      text-shadow: 0 1px 0 rgba(31, 92, 56, 0.55);
-      box-shadow: 0 3px 0 var(--green-dark);
-      &:active:not(:disabled) { box-shadow: 0 0 0 var(--green-dark); }
+      box-shadow: var(--candy), 0 4px 0 var(--stroke);
+      &:active:not(:disabled) { box-shadow: var(--candy), 0 0 0 var(--stroke); }
     }
   }
 
@@ -780,10 +901,11 @@ html body #root .hub-app .cf-room {
     box-shadow: 0 24px 60px rgba(40, 28, 20, 0.4);
     animation: cf-dialog-in 0.24s cubic-bezier(.3, 1.3, .5, 1) both;
     &.is-wide { width: min(620px, 100%); }
+    &.is-xl { width: min(1010px, 100%); max-height: min(720px, 100%); }
   }
   & .cf-dialog-head { display: flex; align-items: center; justify-content: center; padding: 8px 60px 8px; }
   & .cf-ribbon { display: inline-flex; align-items: center; gap: 9px; font-size: 24px; line-height: 1; color: var(--ink); white-space: nowrap; }
-  & .cf-ribbon-ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--shop); color: #fff8ea; }
+  & .cf-ribbon-ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; border: 2px solid #1e4636; background: linear-gradient(180deg, #5c9a7d, var(--shop)); box-shadow: var(--candy), 0 3px 0 #1e4636; color: #fff8ea; & svg { filter: drop-shadow(0 1.5px 0 rgba(0, 0, 0, 0.3)); } }
   & .cf-close {
     position: absolute;
     top: 30px;
@@ -793,11 +915,14 @@ html body #root .hub-app .cf-room {
     width: 36px;
     height: 36px;
     padding: 0;
-    border: 0;
+    border: 2px solid #a63e2c;
     border-radius: 12px;
-    background: var(--latte);
-    color: var(--muted);
-    &:hover { background: #fbdcd5; color: var(--red-dark); }
+    background: linear-gradient(180deg, #ff9a7e, var(--red));
+    box-shadow: var(--candy), 0 3px 0 #a63e2c;
+    color: #fff;
+    &:hover { filter: brightness(1.05); }
+    &:active { translate: 0 3px; box-shadow: var(--candy); }
+    & svg { filter: drop-shadow(0 1.5px 0 rgba(120, 30, 20, 0.5)); }
   }
   & .cf-dialog-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 18px 18px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--hair-2) transparent; }
 
@@ -805,11 +930,12 @@ html body #root .hub-app .cf-room {
     position: relative;
     display: block;
     width: 100%;
-    height: 16px;
+    height: 18px;
     border-radius: 999px;
-    background: var(--latte-2);
+    background: #e8d7b8;
+    box-shadow: var(--well);
     overflow: hidden;
-    & i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--green); }
+    & i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(180deg, #8fd6a0, var(--green) 60%, #4f9e68); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45); }
     & span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
   }
 
@@ -820,10 +946,11 @@ html body #root .hub-app .cf-room {
     align-items: center;
     gap: 12px;
     padding: 10px;
-    border: 1.5px solid var(--hair);
-    border-radius: 17px;
-    background: #fff;
-    &.is-done { background: #f3f9f1; border-color: #c5e0c8; }
+    border: 2px solid var(--hair-2);
+    border-radius: 18px;
+    background: linear-gradient(180deg, #fff, #fffaf0);
+    box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--hair-2);
+    &.is-done { background: #f3f9f1; border-color: #b9dcbf; box-shadow: 0 3px 0 #b9dcbf; }
   }
   & .cf-mission-main { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; & b { font-size: 17px; line-height: 1.15; } }
   /* The reward button: gold with a lip when it can be taken. */
@@ -836,22 +963,24 @@ html body #root .hub-app .cf-room {
     min-width: 96px;
     height: 44px;
     padding: 0 12px;
-    border: 2px solid transparent;
-    border-radius: 14px;
-    background: var(--latte);
-    color: #9a8570;
-    font-size: 16px;
+    border: 2px solid #d6c3a2;
+    border-radius: 15px;
+    background: linear-gradient(180deg, #f6ead4, #ecdcbf);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7);
+    color: #a08a72;
+    font-size: 16.5px;
     line-height: 1;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     &.is-ready {
-      border-color: var(--gold-dark);
-      background: linear-gradient(180deg, #ffe08a, var(--gold));
-      color: #5f3d0c;
-      box-shadow: 0 3px 0 var(--gold-dark);
-      margin-bottom: 3px;
+      --stroke: #a86a12;
+      border: 2.5px solid var(--stroke);
+      background: radial-gradient(130% 90% at 50% 0%, #fff0b0, #f8cd55 55%, #eaa82e);
+      color: #fff;
+      box-shadow: var(--candy), 0 4px 0 var(--stroke);
+      margin-bottom: 4px;
       animation: cf-breathe 2.2s ease-in-out infinite;
-      &:active { box-shadow: 0 0 0 var(--gold-dark); translate: 0 3px; }
+      &:active { box-shadow: var(--candy), 0 0 0 var(--stroke); translate: 0 4px; }
     }
     &.is-done { background: #e3f2e4; color: var(--green-dark); }
   }
@@ -955,20 +1084,31 @@ html body #root .hub-app .cf-room {
   & .cf-sync-text { font-size: 15px; color: var(--muted); text-align: right; line-height: 1.2; }
 
   /* Level-up banner: centre of the free area, closes on a tap or by itself. */
-  & .cf-levelup {
+  & .cf-banners {
     position: absolute;
     top: 30%;
     left: calc((100% - var(--cf-right, 0px)) / 2);
     translate: -50% 0;
     z-index: 7;
     display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
+    max-width: calc(100% - 28px);
+    pointer-events: none;
+  }
+  & .cf-levelup {
+    position: relative;
+    pointer-events: auto;
+    display: flex;
     align-items: center;
     gap: 14px;
     max-width: calc(100% - 28px);
     padding: 12px 20px 12px 12px;
     border-radius: 26px;
-    background: linear-gradient(180deg, #fffdf6, #fff3d2);
-    box-shadow: 0 18px 44px rgba(54, 36, 24, 0.34);
+    background: linear-gradient(180deg, #fffdf6, #fff0c8);
+    box-shadow: var(--slab), 0 18px 44px rgba(54, 36, 24, 0.3);
     animation: cf-dialog-in 0.3s cubic-bezier(.3, 1.4, .5, 1) both;
     cursor: pointer;
   }
@@ -987,121 +1127,264 @@ html body #root .hub-app .cf-room {
     & svg { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; color: rgba(255, 255, 255, 0.55); fill: rgba(255, 255, 255, 0.35); }
     & b { position: relative; font-size: 27px; line-height: 1; }
   }
-  & .cf-levelup-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; & > b { font-size: 24px; line-height: 1; color: var(--ink); } }
+  & .cf-levelup-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; & > b { font-size: 24px; line-height: 1; color: var(--ink); white-space: nowrap; } }
   & .cf-levelup-row { display: flex; flex-wrap: wrap; gap: 5px; }
 
-  /* Kitchen: oven slots, recipe picker, showcase. */
-  & .cf-ovens { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  /* Bakery: three columns that read left to right (1 bake → 2 showcase → 3 deliver), stacked on phones. */
+  & .cf-bake { display: grid; grid-template-columns: 252px auto 190px auto minmax(0, 1fr); align-items: stretch; gap: 8px; min-height: 0; }
+  & .cf-bake-col {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px;
+    border-radius: 18px;
+    background: #f4e7cf;
+    box-shadow: var(--well);
+    &.is-nudge { animation: cf-nudge 0.45s ease; }
+  }
+  & .cf-flow { display: grid; place-items: center; color: #c9ad85; }
+  & .cf-step {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    min-height: 30px;
+    font-size: 19px;
+    font-weight: 400;
+    line-height: 1;
+    color: var(--ink);
+    white-space: nowrap;
+    & > i {
+      --stroke: #1e4636;
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 2px solid var(--stroke);
+      background: linear-gradient(180deg, #5c9a7d, var(--shop));
+      box-shadow: var(--candy), 0 2px 0 var(--stroke);
+      color: #fff;
+      font-size: 15px;
+      font-style: normal;
+    }
+  }
+  & .cf-step-note { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; & + .cf-step-note { margin-left: 4px; } }
+  & .cf-step-x {
+    --stroke: #a86a12;
+    display: inline-grid;
+    place-items: center;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 2px solid var(--stroke);
+    background: linear-gradient(180deg, #fff0b0, #f2b632);
+    box-shadow: var(--candy), 0 2px 0 var(--stroke);
+    color: #fff;
+    font-size: 14px;
+    text-shadow: 0 1.5px 0 var(--stroke), 1px 0 0 var(--stroke), -1px 0 0 var(--stroke), 0 -1px 0 var(--stroke);
+  }
+
+  & .cf-ovens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   & .cf-oven {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    height: 140px;
-    padding: 10px 8px;
-    border: 1.5px solid var(--hair);
-    border-radius: 18px;
-    background: #fff;
+    gap: 8px;
+    height: 104px;
+    padding: 8px 8px 9px;
+    border: 2px solid var(--hair-2);
+    border-radius: 16px;
+    background: linear-gradient(180deg, #fff, #fffaf0);
+    box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--hair-2);
+    margin-bottom: 3px;
     color: var(--ink);
-    & > b { font-size: 15.5px; line-height: 1.1; white-space: nowrap; }
-    &.is-locked { border-style: dashed; border-color: var(--hair-2); background: transparent; color: #b9a58d; }
-    &.is-empty { border: 2px dashed var(--hair-2); background: #fffdf8; color: #b98a5a; & b { font-size: 26px; line-height: 0.6; } }
+    &.is-locked { border: 2px dashed #d6c3a2; background: transparent; box-shadow: none; color: #b9a58d; gap: 6px; }
+    &.is-empty { border: 2px dashed #c9ad85; background: rgba(255, 255, 255, 0.55); box-shadow: none; color: #b98a5a; & b { font-size: 26px; line-height: 0.6; } }
     &.is-empty:hover, &.is-picking { border-style: solid; border-color: var(--shop); background: #eef6ee; color: var(--shop); }
-    &.is-baking:disabled { opacity: 1; background: linear-gradient(180deg, #fff, #fff6e6); }
-    &.is-done { border: 2px solid var(--gold-dark); background: linear-gradient(180deg, #fff6d6, #ffe59a); box-shadow: 0 3px 0 var(--gold-dark); animation: cf-breathe 2.2s ease-in-out infinite; }
-    &.is-done:active { box-shadow: 0 0 0 var(--gold-dark); translate: 0 3px; }
+    &.is-baking:disabled { opacity: 1; }
+    &.is-done { --stroke: #a86a12; border: 2.5px solid var(--stroke); background: radial-gradient(130% 90% at 50% 0%, #fff6d0, #ffe08a 60%, #f6c95a); box-shadow: var(--candy), 0 4px 0 var(--stroke); animation: cf-breathe 2.2s ease-in-out infinite; }
+    &.is-done:active { box-shadow: var(--candy), 0 0 0 var(--stroke); translate: 0 4px; }
   }
   & .cf-oven-bar {
     position: relative;
     width: 100%;
-    height: 18px;
+    height: 20px;
     border-radius: 999px;
-    background: var(--latte-2);
+    background: #e8d7b8;
+    box-shadow: var(--well);
     overflow: hidden;
-    & i { position: absolute; inset: 0 auto 0 0; background: #f4b25a; }
-    & span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
+    & i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #ffc47a, #f4a24a 60%, #e08a32); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45); }
+    & span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8); }
   }
-  & .cf-oven-take { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--green); color: #fff; font-size: 14.5px; line-height: 1; }
-  & .cf-take-all { width: 100%; margin-top: 10px; margin-bottom: 3px; }
-  & .cf-recipes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding: 10px; border-radius: 18px; background: #eef6ee; border: 2px solid var(--shop); }
+  & .cf-oven-take { --stroke: #276b43; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 11px; border-radius: 999px; border: 2px solid var(--stroke); background: linear-gradient(180deg, #8fd6a0, var(--green)); box-shadow: var(--candy); color: #fff; font-size: 15px; line-height: 1; }
+  & .cf-take-all { width: 100%; }
+  & .cf-next-recipe { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: auto; font-size: 13.5px; color: var(--muted); }
+  /* The recipe picker covers the oven column. */
+  & .cf-recipes {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 18px;
+    border: 2.5px solid var(--shop);
+    background: #eef6ee;
+    box-shadow: 0 10px 24px rgba(40, 28, 20, 0.25);
+    animation: cf-fade 0.15s ease both;
+  }
+  & .cf-recipes-head { display: flex; align-items: center; gap: 6px; color: var(--shop); & b { flex: 1; font-size: 17px; line-height: 1; color: var(--ink); } }
+  & .cf-recipe-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 2px 2px 4px; scrollbar-width: thin; }
   & .cf-recipe {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    padding: 10px 4px 9px;
-    border: 2px solid var(--line);
+    padding: 9px 4px 8px;
+    border: 2.5px solid var(--line);
     border-radius: 15px;
-    background: #fff;
-    box-shadow: 0 3px 0 var(--line);
-    margin-bottom: 3px;
+    background: linear-gradient(180deg, #fff, #fbf1de);
+    box-shadow: inset 0 2px 0 #fff, 0 4px 0 var(--lip-dark);
+    margin-bottom: 4px;
     & > b { font-size: 15px; line-height: 1; white-space: nowrap; }
-    &:active:not(:disabled) { box-shadow: 0 0 0 var(--line); translate: 0 3px; }
-    &.is-locked { border: 1.5px dashed var(--hair-2); box-shadow: none; background: transparent; color: #a8927a; opacity: 1; }
-    & .cf-tag { height: 20px; font-size: 12px; padding: 0 8px; background: var(--latte); color: var(--muted); }
+    &:active:not(:disabled) { box-shadow: inset 0 2px 0 #fff, 0 0 0 var(--lip-dark); translate: 0 4px; }
+    &.is-locked { border: 2px dashed #d6c3a2; box-shadow: none; background: transparent; color: #a8927a; opacity: 1; }
+    & .cf-tag { height: 20px; font-size: 12px; padding: 0 8px; }
+  }
+  & .cf-recipe-want {
+    --stroke: #a63e2c;
+    position: absolute;
+    top: -7px;
+    right: -6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    border: 2px solid #fff;
+    background: linear-gradient(180deg, #ff8e78, var(--red));
+    box-shadow: 0 2px 0 var(--stroke);
+    color: #fff;
+    font-size: 12.5px;
+    line-height: 1;
   }
   & .cf-recipe-meta { display: flex; gap: 6px; font-size: 12.5px; line-height: 1; color: var(--muted); & span { display: inline-flex; align-items: center; gap: 2px; } }
-  & .cf-shelf {
+
+  & .cf-shelf-list { flex: 1; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  & .cf-shelf-item {
     display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 12px;
-    padding: 12px;
-    border-radius: 18px;
-    background: var(--latte);
-    & .cf-btn { align-self: flex-end; height: 40px; font-size: 15.5px; padding: 0 16px; margin-bottom: 3px; background: #fff; }
+    align-items: center;
+    gap: 9px;
+    padding: 6px 8px 6px 6px;
+    border-radius: 14px;
+    background: #fffaf0;
+    border: 2px solid var(--hair-2);
+    box-shadow: 0 2px 0 var(--hair-2);
+    & > b { flex: 1; min-width: 0; font-size: 15.5px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   }
-  & .cf-shelf-title { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; line-height: 1; color: var(--ink); }
-  & .cf-shelf-row { display: flex; flex-wrap: wrap; gap: 8px; min-height: 58px; align-items: center; }
-  & .cf-shelf-empty { color: var(--hair-2); padding-left: 6px; }
+  & .cf-count {
+    --stroke: #2b1d14;
+    display: grid;
+    place-items: center;
+    flex: none;
+    min-width: 30px;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 9px;
+    background: linear-gradient(180deg, #6b5040, #3e2c20);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2);
+    color: #fff;
+    font-size: 15px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  & .cf-shelf-empty { display: grid; place-items: center; flex: 1; min-height: 90px; color: #d6c3a2; }
+  & .cf-sell { width: 100%; padding: 0 10px; font-size: 15.5px; gap: 5px; }
+  & .cf-sell-sum { color: var(--green-dark); }
   & .cf-piece {
     display: inline-flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     & b { font-size: 13.5px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
     &.is-ok b { color: var(--green-dark); }
     &.is-short b { color: var(--red-dark); }
   }
-  & .cf-shelf .cf-ico { background: #fff; }
-  & .cf-next-recipe { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 10px; font-size: 13.5px; color: var(--muted); }
-
-  /* Order board. */
-  & .cf-board-top { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; & .cf-to-kitchen { margin-left: auto; height: 38px; padding: 0 14px; font-size: 15.5px; margin-bottom: 3px; } }
-  & .cf-orders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  & .cf-order {
+  /* A piece an order is missing: pressing it bakes one batch in a free oven. */
+  & .cf-piece-btn {
     position: relative;
-    display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-rows: 1fr auto;
-    gap: 8px 10px;
-    padding: 11px;
-    border: 1.5px solid var(--hair);
-    border-radius: 18px;
-    background: #fff;
-    &.is-ready { background: #fffaea; border-color: #ecd08a; }
-    & .cf-claim { grid-column: 1 / -1; width: 100%; height: 42px; }
-  }
-  & .cf-order-who { display: flex; flex-direction: column; align-items: center; gap: 4px; & small { font-size: 13px; line-height: 1; color: var(--muted); } }
-  & .cf-order-who .cf-ico { border-radius: 999px; }
-  & .cf-order-items { display: flex; flex-wrap: wrap; align-content: center; gap: 8px; min-width: 0; padding-right: 20px; }
-  & .cf-order-prize { display: flex; align-items: center; gap: 10px; & span { display: inline-flex; align-items: center; gap: 4px; } & small { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; opacity: 0.85; } }
-  & .cf-order-skip {
-    position: absolute;
-    top: 7px;
-    right: 7px;
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
+    display: inline-flex;
     padding: 0;
     border: 0;
-    border-radius: 8px;
-    background: var(--latte);
-    color: #b09b83;
-    &:hover { background: #fbdcd5; color: var(--red-dark); }
+    background: none;
+    &:not(:disabled):hover .cf-ico { filter: brightness(1.06); }
+    &:not(:disabled):active { translate: 0 2px; }
+    &:disabled { opacity: 1; }
   }
+  & .cf-piece-go {
+    position: absolute;
+    top: -6px;
+    right: -7px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    border: 2px solid #fff;
+    background: linear-gradient(180deg, #ffb25c, #e0782c);
+    box-shadow: 0 2px 0 #a8541a;
+    color: #fff;
+    &.is-baking { background: linear-gradient(180deg, #c9b493, #a8927a); box-shadow: 0 2px 0 #7a6650; }
+  }
+
+  & .cf-bake-col.is-orders .cf-empty { flex: 1; height: auto; min-height: 120px; color: #d6c3a2; }
+  & .cf-orders { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; padding: 2px 2px 4px; scrollbar-width: thin; }
+  & .cf-order {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px 9px 9px;
+    border: 2px solid var(--hair-2);
+    border-radius: 17px;
+    background: linear-gradient(180deg, #fff, #fffaf0);
+    box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--hair-2);
+    margin-bottom: 3px;
+    &.is-ready { border-color: #e9c46c; background: linear-gradient(180deg, #fffdf2, #fff3cc); box-shadow: inset 0 2px 0 #fff, 0 3px 0 #e9c46c; }
+    & .cf-claim { flex: none; min-width: 112px; height: 46px; }
+  }
+  & .cf-order-who { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 52px; & small { font-size: 12.5px; line-height: 1; color: var(--muted); white-space: nowrap; } }
+  & .cf-order-who .cf-ico { border-radius: 999px; }
+  & .cf-order-items { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+  & .cf-order-prize { display: flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1; & b { font-size: 17px; } & small { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; opacity: 0.9; } }
+  & .cf-order-skip {
+    position: absolute;
+    top: -8px;
+    right: -6px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 999px;
+    background: #cbb69a;
+    color: #fff;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    &:hover { background: var(--red); }
+  }
+  & .cf-order:hover .cf-order-skip, & .cf-order-skip:focus-visible { opacity: 1; }
+  @media (hover: none) { & .cf-order-skip { opacity: 1; } }
 
   /* Welcome back. */
   & .cf-welcome-money { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 4px 0 14px; }
@@ -1137,10 +1420,15 @@ html body #root .hub-app .cf-room {
     & .cf-levelup { top: 36%; }
     & .cf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     & .cf-day { height: 84px; }
+    & .cf-bake { grid-template-columns: minmax(0, 1fr); }
+    & .cf-flow { rotate: 90deg; height: 20px; }
     & .cf-ovens { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    & .cf-oven { height: 126px; }
-    & .cf-recipes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    & .cf-orders { grid-template-columns: minmax(0, 1fr); }
+    & .cf-recipe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    & .cf-recipes { position: fixed; inset: 10px; z-index: 12; }
+    & .cf-shelf-list { flex-direction: row; flex-wrap: wrap; }
+    & .cf-shelf-item { flex: 1 1 140px; }
+    & .cf-order { flex-wrap: wrap; & .cf-claim { min-width: 96px; } }
+    & .cf-dialog.is-xl { max-height: 100%; }
     & .cf-modal { padding: 10px; }
     & .cf-dialog-body { padding: 8px 12px 14px; }
   }
@@ -1179,6 +1467,11 @@ html body #root .hub-app .cf-room {
 @keyframes cf-bubble-pop {
   0% { transform: scale(0.4); }
   100% { transform: scale(1); }
+}
+@keyframes cf-nudge {
+  0%, 100% { translate: 0 0; }
+  25% { translate: -5px 0; }
+  75% { translate: 5px 0; }
 }
 @keyframes cf-event-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 

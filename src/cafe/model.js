@@ -1,7 +1,7 @@
 import {
   ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR, DECOR_BONUS, FEVER_MS, FEVER_X, GROWTH, LOGIN_REWARD_MIN, LOGIN_REWARD_SEC,
   MISSION_REWARD_MIN, MISSION_REWARD_SEC, MISSION_TEMPLATES, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES,
-  GUESTS, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
+  GUESTS, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
 } from "./data.js";
 
 // Pure game rules: every function takes a save and returns a new one, so they can be tested without a browser.
@@ -107,6 +107,23 @@ export function unlocksAt(level) {
   return out;
 }
 
+// ---- efficiency jumps ----
+// The line multiplier from owning `have` units, and the next jump (null after the last one).
+export function milestoneX(have) {
+  let x = 1;
+  for (const [own, mult] of MILESTONES) if (have >= own) x *= mult;
+  return x;
+}
+export function nextMilestone(have) {
+  const index = MILESTONES.findIndex(([own]) => own > have);
+  if (index < 0) return null;
+  const from = index ? MILESTONES[index - 1][0] : 0;
+  const [at, x] = MILESTONES[index];
+  return { at, x, from, share: (have - from) / (at - from) };
+}
+// Jumps reached by going from `before` to `after` units: [{ at, x }].
+export const milestonesCrossed = (before, after) => MILESTONES.filter(([own]) => before < own && after >= own).map(([at, x]) => ({ at, x }));
+
 export function starMultiplier(save) {
   return 1 + save.stars * STAR_BONUS;
 }
@@ -129,7 +146,8 @@ export function rates(save) {
   const lines = {};
   let perSec = 0;
   for (const line of STAFF) {
-    const value = line.rate * owned(save, line.id) * (lineX[line.id] || 1) * all;
+    lineX[line.id] = (lineX[line.id] || 1) * milestoneX(owned(save, line.id));
+    const value = line.rate * owned(save, line.id) * lineX[line.id] * all;
     lines[line.id] = value;
     perSec += value;
   }

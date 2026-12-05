@@ -10,15 +10,15 @@ import { useHubRuntime } from "../hub/context.jsx";
 import { registerBackupProvider } from "../hub/moduleRegistry.js";
 import { celebrate } from "../hub/celebrate.js";
 import {
-  ACHIEVE_BONUS, BEAN_EVERY_MS, BEAN_STAY_MS, DECOR, DECOR_BONUS, FEVER_X, OVEN_LEVELS, RECIPES, STAFF, STAR_BONUS, TIER_OWN,
+  ACHIEVE_BONUS, BEAN_EVERY_MS, BEAN_STAY_MS, DECOR, DECOR_BONUS, FEVER_X, OVEN_LEVELS, RECIPES, STAFF, STAR_BONUS,
 } from "./data.js";
 import {
   COMBO_GAP_MS, REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, catchBean, checkAchievements,
   EVENT_REWARD_MIN, claimEvent, claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
-  owned, price, rates, regularDelay, buyDecor, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
+  owned, price, rates, regularDelay, nextMilestone, milestonesCrossed, buyDecor, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
   upgradesOnOffer, won, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, canFill,
 } from "./model.js";
-import { KitchenDialog, LevelChip, LevelUp, OrdersDialog, WelcomeDialog } from "./Kitchen.jsx";
+import { BakeryDialog, LevelChip, LevelUp, WelcomeDialog } from "./Kitchen.jsx";
 import { createCafeStore } from "./store.js";
 import { clockLabel, nextEvent, worldAt } from "./world.js";
 import { CafeSound } from "./sound.js";
@@ -147,12 +147,11 @@ function Badge({ icon: Icon, color, locked = false }) {
   );
 }
 
-// How far the line is toward its next ×2 upgrade (1, 10, 25, 50, 100 owned).
+// How far the line is toward its next automatic jump (10, 25, 50, 100… owned).
 function milestone(have) {
-  const next = TIER_OWN.find((n) => n > have);
-  if (!next) return { share: 1, label: "MAX" };
-  const prev = [0, ...TIER_OWN].filter((n) => n <= have).at(-1);
-  return { share: (have - prev) / (next - prev), label: `${have}/${next}` };
+  const next = nextMilestone(have);
+  if (!next) return { share: 1, label: "MAX", x: null };
+  return { share: next.share, label: `${next.at}`, x: next.x };
 }
 
 // The game's rounded display font, loaded once when the cafe opens.
@@ -165,6 +164,17 @@ function useGameFont() {
     link.href = "https://fonts.googleapis.com/css2?family=Jua&display=swap";
     document.head.appendChild(link);
   }, []);
+}
+
+// The bar toward the line's next jump: how many owned of how many, and what it multiplies by.
+function Jump({ have }) {
+  const next = milestone(have);
+  return (
+    <span className={`cf-jump${next.x ? "" : " is-max"}`}>
+      <span className="cf-jump-bar"><i style={{ width: `${Math.round(next.share * 100)}%` }} /><span>{next.x ? `${have}/${next.label}` : "MAX"}</span></span>
+      {next.x && <span className="cf-jump-x">×{next.x}</span>}
+    </span>
+  );
 }
 
 function StaffList({ save, live, step, onBuy }) {
@@ -186,16 +196,17 @@ function StaffList({ save, live, step, onBuy }) {
         return (
           <li key={line.id}>
             <button className={`cf-line${can ? " is-ready" : ""}`} disabled={!can} onClick={(event) => onBuy(line.id, step, event)}>
-              <Badge icon={icon} color={color} locked={!have && !can} />
+              <span className="cf-ico-wrap">
+                <Badge icon={icon} color={color} locked={!have && !can} />
+                {have > 0 && <span className="cf-ico-count">{have}</span>}
+              </span>
               <span className="cf-line-main">
                 <span className="cf-line-top">
                   <b>{line.name}</b>
-                  {have > 0 && <span className="cf-lv">×{have}</span>}
                   {line.id === best && <span className="cf-best">추천</span>}
                 </span>
-                {have > 0
-                  ? <span className="cf-line-sub"><span className="cf-rate">+{won(r.lines[line.id] || 0)}/초</span><span className="cf-bar"><i style={{ width: `${Math.round(milestone(have).share * 100)}%` }} /></span><em className="cf-bar-label">{milestone(have).label}</em></span>
-                  : <span className="cf-line-sub"><span className="cf-rate">+{won(line.rate)}/초</span></span>}
+                <span className="cf-line-sub"><span className="cf-rate">+{won(have ? r.lines[line.id] || 0 : line.rate)}<small>/초</small></span></span>
+                <Jump have={have} />
               </span>
               <span className="cf-buy">
                 {count > 1 && <small>×{count}</small>}
@@ -265,6 +276,21 @@ function DecorList({ live, onBuy }) {
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// A line reached 10, 25, 50… units: its icon, the count and the new multiplier.
+function JumpBanner({ jump, onClose }) {
+  const line = STAFF.find((l) => l.id === jump.id);
+  const [icon, color] = LOOK[jump.id] || [Coffee, "#8a5a3c"];
+  return (
+    <div className="cf-levelup is-jump" role="status" onClick={onClose} key={jump.key}>
+      <span className="cf-ico-wrap is-big"><Badge icon={icon} color={color} /><span className="cf-ico-count">{jump.at}</span></span>
+      <span className="cf-levelup-main">
+        <b>{line?.name} {jump.at}!</b>
+        <span className="cf-levelup-row"><span className="cf-jump-x is-big">매출 ×{jump.x}</span></span>
+      </span>
     </div>
   );
 }
@@ -342,6 +368,7 @@ function CafeGame() {
   // What you see: sales up to now, and the orders that have arrived since the last action.
   const live = useMemo(() => (save ? refillOrders(advance(save, now), now) : null), [save, now]);
   const [levelUp, setLevelUp] = useState(null); // { level, gift, unlocks, key }
+  const [jump, setJump] = useState(null); // { id, at, x, key }: a line just reached an efficiency jump
   const setPrefs = (next) => {
     setPrefsState(next);
     soundRef.current?.setPrefs(next);
@@ -430,6 +457,11 @@ function CafeGame() {
     const timer = setTimeout(() => setLevelUp(null), levelUp.unlocks.length ? 5200 : 3400);
     return () => clearTimeout(timer);
   }, [levelUp?.key]);
+  useEffect(() => {
+    if (!jump) return;
+    const timer = setTimeout(() => setJump(null), 3600);
+    return () => clearTimeout(timer);
+  }, [jump?.key]);
   // Coming back after a while: one card with the money made and what is waiting (ovens, orders).
   useEffect(() => {
     if (ready && welcome && !dialog) setDialog("welcome");
@@ -540,7 +572,17 @@ function CafeGame() {
     popAt(point.clientX, point.clientY, `+${won(gained)}`, mult >= FEVER_X ? "fever" : "");
   };
   const celebrateAt = (event) => celebrate(event.currentTarget, { point: event.clientX ? event : null });
-  const buy = (id, step, event) => { play((current, t) => buyStaff(current, id, step, t)); celebrateAt(event); sfx("accept"); };
+  // Buying past 10, 25, 50, 100… units multiplies the line: a banner and a fanfare say so.
+  const buy = (id, step, event) => {
+    const before = owned(live, id);
+    const next = play((current, t) => buyStaff(current, id, step, t));
+    const jumps = milestonesCrossed(before, owned(next, id));
+    celebrateAt(event);
+    if (!jumps.length) { sfx("accept"); return; }
+    setJump({ id, at: jumps.at(-1).at, x: jumps.reduce((product, j) => product * j.x, 1), key: Date.now() });
+    sfx("fanfare");
+    sceneRef.current?.cheer();
+  };
   const decorate = (id, event) => { play((current, t) => buyDecor(current, id, t)); celebrateAt(event); sfx("twinkle"); };
   const upgrade = (id, event) => { play((current, t) => buyUpgrade(current, id, t)); celebrateAt(event); sfx("pluck"); };
   const serve = () => {
@@ -606,8 +648,7 @@ function CafeGame() {
   const ovensIdle = Math.max(0, (OVEN_LEVELS_OPEN(live)) - (live.ovens || []).filter(Boolean).length);
   const fillable = (live.orders || []).filter((order) => canFill(live, order)).length;
   const dock = [
-    { id: "kitchen", label: "주방", icon: ChefHat, color: "#c4703a", dot: ovensReady || (ovensIdle ? true : 0) },
-    { id: "orders", label: "주문", icon: ClipboardList, color: "#3f7fa8", dot: fillable || 0 },
+    { id: "bakery", label: "베이커리", icon: ChefHat, color: "#c4703a", dot: ovensReady + fillable || (ovensIdle ? true : 0) },
     { id: "missions", label: "미션", icon: ScrollText, color: "#d0613f", dot: missions.ready },
     { id: "login", label: "출석", icon: CalendarCheck, color: "#3f7fa8", dot: due },
     { id: "achieve", label: "업적", icon: Medal, color: "#c68f22", dot: 0 },
@@ -684,7 +725,12 @@ function CafeGame() {
           </button>
           <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={21} strokeWidth={2.4} /></button>
         </div>
-        {levelUp && <LevelUp up={levelUp} onClose={() => setLevelUp(null)} />}
+        {(levelUp || jump) && (
+          <div className="cf-banners">
+            {levelUp && <LevelUp up={levelUp} onClose={() => setLevelUp(null)} />}
+            {jump && <JumpBanner jump={jump} onClose={() => setJump(null)} />}
+          </div>
+        )}
 
         <aside className={`cf-panel${open ? "" : " is-folded"}`} ref={panelRef}>
           <i className="cf-awning" aria-hidden="true" />
@@ -718,8 +764,7 @@ function CafeGame() {
 
         {dialog === "welcome" && welcome && <WelcomeDialog welcome={welcome} live={live} now={now}
           onOpen={(id) => { store.dismissWelcome(); sfx("pop"); setDialog(id); }} onClose={() => { store.dismissWelcome(); close(); }} />}
-        {dialog === "kitchen" && <KitchenDialog live={live} now={now} onBake={bakeIt} onCollect={collect} onSell={sell} onClose={close} />}
-        {dialog === "orders" && <OrdersDialog live={live} now={now} onDeliver={deliver} onSkip={skip} onKitchen={() => { sfx("pop"); setDialog("kitchen"); }} onClose={close} />}
+        {dialog === "bakery" && <BakeryDialog live={live} now={now} onBake={bakeIt} onCollect={collect} onSell={sell} onDeliver={deliver} onSkip={skip} onClose={close} />}
         {dialog === "missions" && <MissionsDialog live={live} now={now} onClaim={claim} onClose={close} />}
         {dialog === "login" && <LoginDialog live={live} now={now} due={due} onClaim={attend} onClose={close} />}
         {dialog === "achieve" && <AchievementsDialog live={live} onClose={close} />}

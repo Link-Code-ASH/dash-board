@@ -45,7 +45,7 @@ export function Meter({ value, goal, fmt = count }) {
 export function Dialog({ title, icon: Glyph, onClose, children, wide = false }) {
   return (
     <div className="cf-modal" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className={`cf-dialog${wide ? " is-wide" : ""}`} role="dialog" aria-label={title}>
+      <section className={`cf-dialog${wide === "xl" ? " is-xl" : wide ? " is-wide" : ""}`} role="dialog" aria-label={title}>
         <i className="cf-awning" aria-hidden="true" />
         <header className="cf-dialog-head">
           <span className="cf-ribbon">{Glyph && <span className="cf-ribbon-ico"><Glyph size={19} strokeWidth={2.6} /></span>}{title}</span>

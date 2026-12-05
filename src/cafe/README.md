@@ -173,3 +173,9 @@ order is placed, espresso/grinder/pour when a barista starts brewing, a cup at t
 (`scene.onSound`). Clips in `sounds/*.mp3` are static files found with `import.meta.glob` and cached by the service
 worker on first use; any missing clip, and the machine/cup/till sounds the library lacks, are synthesised in code.
 
+
+## Efficiency jumps and the bakery card (round 12)
+
+- Owning 10, 25, 50, 100, 150, 200, 250, 300, 400, 500 … 1000 of one line multiplies that line automatically (`MILESTONES` in data.js, `milestoneX` in model.js; ×2 mostly, ×3 at 100/200/300, ×4 at 400, ×5 at 500, ×10 at 1000). They stack with the bought ×2 upgrades. Each staff row shows the bar to the next jump and its multiplier; crossing one shows a banner and plays the fanfare.
+- Kitchen and orders are one dialog, `BakeryDialog`, read left to right: 1 굽기 (ovens) → 2 진열장 (showcase) → 3 주문 배달 (orders pay ×ORDER_X). A piece an order is missing has a flame badge: pressing it bakes that recipe in the first free oven. The recipe picker marks recipes the board still needs.
+- Look: cards are slabs (outline, white rim, dark lip), buttons are glossy candy with an outline on their numbers (`--stroke`), numbers sit in recessed wells with their icon pinned to the edge, staff counts are badges on the icon tile.
