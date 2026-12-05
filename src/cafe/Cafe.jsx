@@ -501,7 +501,7 @@ function CafeGame() {
     play((current, time) => tap(current, time, 1, { mult, combo: n }));
     sceneRef.current?.pour();
     sceneRef.current?.cheer();
-    sfx("coin", { rate: 1 + Math.min(n, 60) * 0.005 });
+    sfx("tap", { step: n });
     popAt(point.clientX, point.clientY, `+${won(gained)}`, mult >= FEVER_X ? "fever" : "");
   };
   const celebrateAt = (event) => celebrate(event.currentTarget, { point: event.clientX ? event : null });

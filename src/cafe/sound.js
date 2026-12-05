@@ -17,6 +17,7 @@ const LOOPS = {
 
 // One-shots: [file, volume, minimum gap in seconds]. "shop" sounds come from the room and sit lower in the mix.
 const SHOTS = {
+  tap: [null, 0.75, 0.03], // always made here: a clear glass chime that climbs a scale with the combo
   coin: ["coin", 0.5, 0.04],
   flip: ["coin-flip", 0.7, 0.1],
   pop: ["pop", 0.55, 0.05],
@@ -32,6 +33,8 @@ const SHOTS = {
   pour: ["pour", 0.14, 3],
   cup: ["cup", 0.22, 1],
 };
+
+const RING = new Set(["tap", "coin", "flip", "accept", "pluck", "twinkle", "fanfare", "bell", "till", "cup"]);
 
 export class CafeSound {
   constructor(prefs = {}) {
@@ -66,6 +69,12 @@ export class CafeSound {
       gain.connect(this.master);
       this.bus[name] = gain;
     }
+    // A small, bright room reverb that the chimes ring into.
+    this.verb = ctx.createConvolver();
+    this.verb.buffer = impulse(ctx, 1.8, 3);
+    this.verbSend = ctx.createGain();
+    this.verbSend.gain.value = 0.28;
+    this.verbSend.connect(this.verb).connect(this.bus.sfx);
     for (const [id, loop] of Object.entries(LOOPS)) {
       const gain = ctx.createGain();
       gain.gain.value = 0;
@@ -87,7 +96,7 @@ export class CafeSound {
         this.applyMix(0.8);
       });
     }
-    for (const [file] of Object.values(SHOTS)) this.load(file);
+    for (const [file] of Object.values(SHOTS)) if (file) this.load(file);
   }
 
   load(file) {
@@ -120,7 +129,7 @@ export class CafeSound {
     this.mix.street = (night ? (hasNight ? 0 : 0.18) : dusk ? 0.3 : 0.42) * (snow ? 0.55 : 1) * (world.event ? 1.15 : 1);
     this.mix.night = night ? 0.4 : dusk ? 0.15 : 0;
     this.mix.rain = world.weather.id === "rain" ? 0.55 : 0;
-    this.mix.bgm = night ? 0.4 : 0.5;
+    this.mix.bgm = night ? 0.85 : 1;
     this.applyMix(2);
   }
 
@@ -130,7 +139,7 @@ export class CafeSound {
   }
 
   // A one-shot. `rate` shifts the pitch (combos climb a little).
-  play(name, { rate = 1, volume = 1 } = {}) {
+  play(name, { rate = 1, volume = 1, step = 0 } = {}) {
     const ctx = this.ctx;
     const shot = SHOTS[name];
     if (!ctx || !shot || ctx.state !== "running" || !this.prefs.sfx) return;
@@ -141,7 +150,9 @@ export class CafeSound {
     const out = ctx.createGain();
     out.gain.value = level * volume;
     out.connect(this.bus.sfx);
-    const buffer = this.buffers.get(file);
+    // Game sounds (not the room's machines) ring a little into the reverb so they sit together.
+    if (RING.has(name)) out.connect(this.verbSend);
+    const buffer = file && this.buffers.get(file);
     if (buffer && !(buffer instanceof Promise)) {
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -151,7 +162,7 @@ export class CafeSound {
       source.onended = () => out.disconnect();
       return;
     }
-    (SYNTH[name] || SYNTH.pop)(ctx, out, now, rate);
+    (SYNTH[name] || SYNTH.pop)(ctx, out, now, rate, step);
     setTimeout(() => out.disconnect(), 3500);
   }
 
@@ -170,6 +181,37 @@ function audibleRange(buffer) {
   while (a < edge && Math.abs(data[a]) < 1e-4) a++;
   while (b > data.length - edge && Math.abs(data[b]) < 1e-4) b--;
   return [a / rate, (b + 1) / rate];
+}
+
+// A stereo room impulse: noise that dies away over `seconds`.
+function impulse(ctx, seconds, decay) {
+  const n = Math.round(ctx.sampleRate * seconds), buffer = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buffer.getChannelData(ch);
+    for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n) ** decay;
+  }
+  return buffer;
+}
+
+// A glass chime: a few bell partials, each fading at its own pace, over a tiny bright tick.
+function chime(ctx, out, at, freq, vol = 0.22) {
+  for (const [ratio, amp, decay] of [[1, 1, 1.3], [2, 0.32, 0.7], [3.01, 0.1, 0.35], [5.43, 0.05, 0.14]]) {
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.frequency.value = freq * ratio;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(vol * amp, at + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+    osc.connect(gain).connect(out);
+    osc.start(at);
+    osc.stop(at + decay + 0.05);
+  }
+  noise(ctx, out, at, { dur: 0.018, filter: "highpass", freq: 7000, vol: vol * 0.25, attack: 0.001, release: 0.012 });
+}
+// Major pentatonic from C6 up to G7 and back down: each tap of a combo plays the next note.
+const PENTA = [0, 2, 4, 7, 9];
+function tapNote(step) {
+  const i = Math.max(0, step - 1) % 14, k = i < 8 ? i : 14 - i; // 0…7…1
+  return 1046.5 * 2 ** ((PENTA[k % 5] + 12 * Math.floor(k / 5)) / 12);
 }
 
 // ---- small sounds made in code ----
@@ -222,6 +264,7 @@ function noise(ctx, out, at, { dur = 0.5, filter = "bandpass", freq = 1000, q = 
 }
 
 const SYNTH = {
+  tap: (ctx, out, at, rate, step) => chime(ctx, out, at, tapNote(step)),
   coin: (ctx, out, at, rate) => { tone(ctx, out, at, { freq: 1320 * rate, dur: 0.09, vol: 0.18 }); tone(ctx, out, at + 0.06, { freq: 1980 * rate, dur: 0.22, vol: 0.16 }); },
   flip: (ctx, out, at) => { tone(ctx, out, at, { freq: 2400, dur: 0.12, vol: 0.12 }); tone(ctx, out, at + 0.1, { freq: 3100, dur: 0.3, vol: 0.12 }); },
   pop: (ctx, out, at) => tone(ctx, out, at, { freq: 520, to: 880, dur: 0.08, vol: 0.2 }),
@@ -231,12 +274,13 @@ const SYNTH = {
   twinkle: (ctx, out, at) => [1568, 1976, 2349, 3136].forEach((f, i) => tone(ctx, out, at + i * 0.06, { freq: f, dur: 0.3, vol: 0.12 })),
   fanfare: (ctx, out, at) => [523, 659, 784, 1047].forEach((f, i) => tone(ctx, out, at + i * 0.1, { freq: f, dur: i === 3 ? 0.6 : 0.18, vol: 0.16, type: "triangle" })),
   bell: (ctx, out, at) => { tone(ctx, out, at, { freq: 2093, dur: 0.9, vol: 0.12 }); tone(ctx, out, at, { freq: 2637, dur: 0.6, vol: 0.06 }); tone(ctx, out, at + 0.14, { freq: 2093, dur: 0.7, vol: 0.08 }); },
-  till: (ctx, out, at) => { noise(ctx, out, at, { dur: 0.05, freq: 3000, vol: 0.3, attack: 0.002, release: 0.04 }); tone(ctx, out, at + 0.05, { freq: 1760, dur: 0.45, vol: 0.14 }); },
+  till: (ctx, out, at) => { chime(ctx, out, at, 1568, 0.12); chime(ctx, out, at + 0.09, 2093, 0.1); },
   espresso: (ctx, out, at) => {
-    tone(ctx, out, at, { freq: 58, type: "sawtooth", dur: 1.9, vol: 0.12, attack: 0.08 });
-    noise(ctx, out, at + 0.2, { dur: 1.6, filter: "lowpass", freq: 700, vol: 0.18, attack: 0.3, release: 0.5, wobble: 9 });
+    // A soft pump hum, then the hiss of the shot running.
+    tone(ctx, out, at, { freq: 110, dur: 1.6, vol: 0.06, attack: 0.15 });
+    noise(ctx, out, at + 0.25, { dur: 1.5, filter: "bandpass", freq: 2400, q: 0.7, vol: 0.07, attack: 0.35, release: 0.6 });
   },
-  grind: (ctx, out, at) => noise(ctx, out, at, { dur: 1.1, freq: 1400, q: 2, vol: 0.25, attack: 0.05, release: 0.15, wobble: 38 }),
+  grind: (ctx, out, at) => noise(ctx, out, at, { dur: 0.9, freq: 1800, q: 1.2, vol: 0.12, attack: 0.08, release: 0.3, wobble: 24 }),
   pour: (ctx, out, at) => noise(ctx, out, at, { dur: 1.3, filter: "lowpass", freq: 900, vol: 0.12, attack: 0.2, release: 0.5, wobble: 6 }),
-  cup: (ctx, out, at) => { tone(ctx, out, at, { freq: 2950, dur: 0.18, vol: 0.12 }); tone(ctx, out, at + 0.005, { freq: 4170, dur: 0.12, vol: 0.06 }); },
+  cup: (ctx, out, at) => chime(ctx, out, at, 2349, 0.1),
 };
