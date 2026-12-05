@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  ArrowBigUpDash, BarChart3, Bean, CalendarCheck, Check, Coffee, Gift, Heart, Lock, Medal, MessageCircle, MonitorSmartphone,
+  ArrowBigUpDash, BarChart3, Bean, CalendarCheck, Check, ChefHat, ClipboardList, PartyPopper, Coffee, Gift, Heart, Lock, Medal, MessageCircle, MonitorSmartphone,
   ScrollText, Settings, Sofa, Volume2, Music, Building2, Sparkles, Star, Store, TrendingUp, Users, X, Zap, Cloud, CloudOff, Hand, Timer,
 } from "lucide-react";
 import { ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR } from "./data.js";
@@ -14,10 +14,12 @@ import {
 const MISSION_LOOK = {
   brew: [Coffee, "#8a5a3c"], hire: [Users, "#5f8a6e"], upgrade: [ArrowBigUpDash, "#d0613f"],
   regular: [Sparkles, "#c9a25a"], bean: [Bean, "#c68f22"], combo: [Zap, "#8a6fb0"],
+  bake: [ChefHat, "#c4703a"], order: [ClipboardList, "#3f7fa8"],
 };
 const ACHIEVE_LOOK = {
   cups: [Coffee, "#8a5a3c"], allTime: [TrendingUp, "#3b7f3a"], regulars: [Heart, "#d77a8f"], towns: [Store, "#5a7a9a"],
   decor: [Sofa, "#a07850"], beans: [Bean, "#c68f22"], combo: [Zap, "#8a6fb0"], staffRun: [Users, "#5f8a6e"],
+  level: [Star, "#3f93c8"], bakes: [ChefHat, "#c4703a"], orders: [ClipboardList, "#3f7fa8"], events: [PartyPopper, "#e0a13a"],
 };
 const count = (n) => Math.floor(n).toLocaleString("ko-KR");
 const short = (stat, n) => (stat === "allTime" ? `${won(n)}원` : count(n));
@@ -44,9 +46,10 @@ export function Dialog({ title, icon: Glyph, onClose, children, wide = false }) 
   return (
     <div className="cf-modal" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className={`cf-dialog${wide ? " is-wide" : ""}`} role="dialog" aria-label={title}>
+        <i className="cf-awning" aria-hidden="true" />
         <header className="cf-dialog-head">
-          <span className="cf-ribbon">{Glyph && <Glyph size={22} strokeWidth={2.6} />}{title}</span>
-          <button className="cf-close" onClick={onClose} aria-label="닫기"><X size={22} strokeWidth={3} /></button>
+          <span className="cf-ribbon">{Glyph && <span className="cf-ribbon-ico"><Glyph size={19} strokeWidth={2.6} /></span>}{title}</span>
+          <button className="cf-close" onClick={onClose} aria-label="닫기"><X size={19} strokeWidth={3} /></button>
         </header>
         <div className="cf-dialog-body">{children}</div>
       </section>
@@ -259,7 +262,7 @@ export function Dock({ items, onOpen }) {
     <nav className="cf-dock" aria-label="메뉴">
       {items.map(({ id, label, icon: Glyph, color, dot }) => (
         <button key={id} className="cf-dock-btn" onClick={() => onOpen(id)} aria-label={label} style={{ "--hue": color }}>
-          <span className="cf-dock-ico"><Glyph size={24} strokeWidth={2.5} /></span>
+          <span className="cf-dock-ico"><Glyph size={19} strokeWidth={2.5} /></span>
           <span className="cf-dock-label">{label}</span>
           {dot ? <i className="cf-dot">{dot === true ? "!" : dot}</i> : null}
         </button>

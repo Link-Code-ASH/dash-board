@@ -146,12 +146,12 @@ export function OrdersDialog({ live, now, onDeliver, onSkip, onKitchen, onClose 
 }
 
 // ---- level ----
+// The level medal in the HUD: the number inside a ring that fills with XP.
 export function LevelChip({ xp }) {
   const info = levelInfo(xp);
   return (
-    <span className="cf-level" title={`${Math.floor(info.into)}/${info.need} XP`}>
-      <b>Lv {info.level}</b>
-      <span className="cf-xp"><i style={{ width: `${Math.round(info.share * 100)}%` }} /></span>
+    <span className="cf-level" style={{ "--p": info.share }} title={`${Math.floor(info.into)}/${info.need} XP`}>
+      <span className="cf-level-in"><small>Lv</small><b>{info.level}</b></span>
     </span>
   );
 }

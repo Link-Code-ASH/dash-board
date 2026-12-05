@@ -190,11 +190,11 @@ function StaffList({ save, live, step, onBuy }) {
               <span className="cf-line-main">
                 <span className="cf-line-top">
                   <b>{line.name}</b>
-                  {have > 0 && <span className="cf-lv">{have}</span>}
+                  {have > 0 && <span className="cf-lv">×{have}</span>}
                   {line.id === best && <span className="cf-best">추천</span>}
                 </span>
                 {have > 0
-                  ? <span className="cf-line-sub"><span className="cf-bar"><i style={{ width: `${Math.round(milestone(have).share * 100)}%` }} /><span>{milestone(have).label}</span></span><span className="cf-rate">+{won(r.lines[line.id] || 0)}/초</span></span>
+                  ? <span className="cf-line-sub"><span className="cf-rate">+{won(r.lines[line.id] || 0)}/초</span><span className="cf-bar"><i style={{ width: `${Math.round(milestone(have).share * 100)}%` }} /></span><em className="cf-bar-label">{milestone(have).label}</em></span>
                   : <span className="cf-line-sub"><span className="cf-rate">+{won(line.rate)}/초</span></span>}
               </span>
               <span className="cf-buy">
@@ -321,6 +321,10 @@ function CafeGame() {
   const [open, setOpen] = useState(true);
   const [pops, setPops] = useState([]);
   const [insets, setInsets] = useState({ top: 0, right: 0, bottom: 0, left: 0 });
+  // The whole UI layer is scaled to the size of the game area, so it reads the same on a laptop and a big monitor.
+  const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(1);
+  zoomRef.current = zoom;
   const [regular, setRegular] = useState(null); // { until }
   const [bean, setBean] = useState(null); // { x, y, until } in pixels of the game area
   const [fever, setFever] = useState(null); // { until }
@@ -399,9 +403,10 @@ function CafeGame() {
         const box = gameRef.current?.getBoundingClientRect();
         const pad = insetsRef.current;
         if (box && document.visibilityState === "visible") {
-          const x0 = pad.left + (box.width - pad.left - pad.right) * 0.3, x1 = box.width - pad.right - 70;
-          const y0 = pad.top + 90, y1 = box.height - pad.bottom - 90;
-          if (x1 > x0 && y1 > y0) setBean({ x: Math.round(between([x0, x1])), y: Math.round(between([y0, y1])), until: Date.now() + BEAN_STAY_MS });
+          const z = zoomRef.current;
+          const x0 = pad.left + (box.width - pad.left - pad.right) * 0.35, x1 = box.width - pad.right - 70 * z;
+          const y0 = pad.top + 110 * z, y1 = box.height - pad.bottom - 100 * z;
+          if (x1 > x0 && y1 > y0) setBean({ x: Math.round(between([x0, x1]) / z), y: Math.round(between([y0, y1]) / z), until: Date.now() + BEAN_STAY_MS });
         }
         plan(between(BEAN_EVERY_MS));
       }, delay);
@@ -473,6 +478,9 @@ function CafeGame() {
     const measure = () => {
       const g = game.getBoundingClientRect(), p = panel.getBoundingClientRect();
       const side = p.width < g.width * 0.7;
+      const narrow = window.matchMedia("(max-width: 899px)").matches;
+      const fit = narrow ? Math.min(1.25, Math.max(0.92, g.width / 372)) : Math.min(1.6, Math.max(0.9, Math.min(g.width / 1240, g.height / 790)));
+      setZoom(Math.round(fit * 50) / 50);
       setInsets(side ? { top: 70, right: g.right - p.left, bottom: 30, left: 0 } : { top: 92, right: 0, bottom: g.bottom - p.top + 30, left: 0 });
     };
     measure();
@@ -498,7 +506,7 @@ function CafeGame() {
     const box = gameRef.current?.getBoundingClientRect();
     if (!box) return;
     const id = Math.random().toString(36).slice(2);
-    setPops((list) => [...list.slice(-14), { id, kind, x: Math.round(clientX - box.left), y: Math.round(clientY - box.top), text }]);
+    setPops((list) => [...list.slice(-14), { id, kind, x: Math.round((clientX - box.left) / zoomRef.current), y: Math.round((clientY - box.top) / zoomRef.current), text }]);
     setTimeout(() => setPops((list) => list.filter((pop) => pop.id !== id)), 900);
   };
   // A click anywhere on the shop brews a cup. Quick clicks build a combo; a fever multiplies hand-made cups.
@@ -612,64 +620,74 @@ function CafeGame() {
     <div className="cf-room">
       <div className="cf-game" ref={gameRef}>
         <Scene save={live} sceneRef={sceneRef} soundRef={soundRef} onTap={tapAt} insets={insets} prefs={prefs} />
+        <div className="cf-ui" style={{ zoom, "--cf-right": `${Math.round(insets.right / zoom)}px`, "--cf-bottom": `${Math.round(insets.bottom / zoom)}px` }}>
         <div className="cf-pops" aria-hidden="true">
           {pops.map((pop) => <span key={pop.id} className={`cf-pop${pop.kind ? ` is-${pop.kind}` : ""}`} style={{ left: pop.x, top: pop.y }}>{pop.text}</span>)}
         </div>
         {bean && <GoldenBean bean={bean} onCatch={grabBean} />}
 
-        <div className="cf-left">
-          <header className="cf-hud">
-            <div className="cf-hud-top">
+        <div className="cf-top">
+          <div className="cf-left">
+            <header className="cf-hud">
               <LevelChip xp={live.xp} />
-              <span className="cf-stage-name">{stage.name}</span>
-              <span className="cf-stars" title="명성 별"><Star size={15} strokeWidth={2.4} />{live.stars}</span>
-              <span className="cf-sync" title={status}>{synced ? <Cloud size={15} /> : <CloudOff size={15} />}</span>
-            </div>
-            <div className="cf-hud-money"><span className="cf-coin" aria-hidden="true">₩</span><b>{won(live.cash)}</b></div>
-            <div className="cf-hud-rate">
-              <span className="cf-income"><TrendingUp size={16} strokeWidth={2.6} />{won(r.perSec * (rush ? live.rush.x : 1))}/초</span>
-              {rush && <span className="cf-rush"><Zap size={15} strokeWidth={2.6} />×{live.rush.x} {rushLeft}초</span>}
-              {feverOn && <span className="cf-fever"><Flame size={15} strokeWidth={2.6} />×{FEVER_X} {Math.ceil((fever.until - now) / 1000)}초</span>}
-              {comboOn && <span className="cf-combo">콤보 {combo.n} ×{comboMultiplier(combo.n).toFixed(1)}</span>}
-              <WorldPills world={world} now={now} />
-            </div>
-            {goal && (
-              <div className="cf-goal" title={goal.line.name}>
-                <span className="cf-goal-ico" style={{ "--hue": goal.color }}><goal.icon size={16} strokeWidth={2.6} /></span>
-                <span className="cf-goal-bar"><i style={{ width: `${Math.round(goal.share * 100)}%` }} /></span>
+              <div className="cf-hud-main">
+                <div className="cf-hud-top">
+                  <span className="cf-stage-name">{stage.name}</span>
+                  <span className="cf-stars" title="명성 별"><Star size={14} strokeWidth={2.4} />{live.stars}</span>
+                  <span className="cf-sync" title={status}>{synced ? <Cloud size={15} /> : <CloudOff size={15} />}</span>
+                </div>
+                <div className="cf-hud-money"><span className="cf-coin" aria-hidden="true">₩</span><b>{won(live.cash)}</b></div>
+              </div>
+              <div className="cf-hud-foot">
+                <span className="cf-income"><TrendingUp size={15} strokeWidth={2.8} />{won(r.perSec * (rush ? live.rush.x : 1))}/초</span>
+                {goal && (
+                  <span className="cf-goal" title={goal.line.name}>
+                    <span className="cf-goal-ico" style={{ "--hue": goal.color }}><goal.icon size={14} strokeWidth={2.6} /></span>
+                    <span className="cf-goal-bar"><i style={{ width: `${Math.round(goal.share * 100)}%` }} /></span>
+                  </span>
+                )}
+              </div>
+            </header>
+            <Dock items={dock} onOpen={(id) => { sfx("pop"); setDialog(id); }} />
+          </div>
+          <div className="cf-mid">
+            <div className="cf-world"><WorldPills world={world} now={now} /></div>
+            {(rush || feverOn || comboOn) && (
+              <div className="cf-boosts">
+                {rush && <span className="cf-rush"><Zap size={15} strokeWidth={2.6} />×{live.rush.x} {rushLeft}초</span>}
+                {feverOn && <span className="cf-fever"><Flame size={15} strokeWidth={2.6} />×{FEVER_X} {Math.ceil((fever.until - now) / 1000)}초</span>}
+                {comboOn && <span className="cf-combo">콤보 {combo.n} ×{comboMultiplier(combo.n).toFixed(1)}</span>}
               </div>
             )}
-          </header>
-          <Dock items={dock} onOpen={(id) => { sfx("pop"); setDialog(id); }} />
+            {regular && <button className="cf-regular" onClick={serve}><Sparkles size={20} strokeWidth={2.4} />단골 손님!</button>}
+            {notices.length > 0 && (
+              <div className="cf-toasts">
+                {notices.map((n) => (
+                  <div key={n.id} className={`cf-toast${n.kind ? ` is-${n.kind}` : ""}`} role="status">
+                    <span>{n.kind === "award" && <Medal size={18} strokeWidth={2.6} />}{n.kind === "award" ? `업적 · ${n.text}` : n.text}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {world.event && (
           <EventCard event={world.event} now={now} done={live.eventDone === world.event.key} cups={eventCups.key === world.event.key ? eventCups.n : 0}
-            reward={world.event.goal ? Math.max(EVENT_REWARD_MIN, r.perSec * world.event.rewardSec) : 0}
-            style={{ left: `calc((100% - ${insets.right}px) / 2)`, bottom: insets.bottom ? insets.bottom - 14 : 16 }} />
+            reward={world.event.goal ? Math.max(EVENT_REWARD_MIN, r.perSec * world.event.rewardSec) : 0} />
         )}
         <div className="cf-corner">
-          {regular && <button className="cf-regular" onClick={serve}><Sparkles size={20} strokeWidth={2.4} />단골 손님!</button>}
           <button className="cf-round cf-floor" onClick={() => { const next = floor === 1 ? 2 : 1; setFloor(next); sceneRef.current?.setFloor(next); sfx("click"); }}
             aria-label={floor === 1 ? "2층 보기" : "1층 보기"} title={floor === 1 ? "2층 보기" : "1층 보기"}>
-            <b>{floor === 1 ? "2F" : "1F"}</b>{floor === 1 ? <ArrowUp size={15} strokeWidth={3} /> : <ArrowDown size={15} strokeWidth={3} />}
+            <b>{floor === 1 ? "2F" : "1F"}</b>{floor === 1 ? <ArrowUp size={14} strokeWidth={3} /> : <ArrowDown size={14} strokeWidth={3} />}
             {floor === 1 && upCount > 0 && <i className="cf-dot">{upCount}</i>}
           </button>
-          <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={22} strokeWidth={2.4} /></button>
+          <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={21} strokeWidth={2.4} /></button>
         </div>
-
-        {levelUp && <LevelUp up={levelUp} style={insets.right ? { left: `calc((100% - ${insets.right}px) / 2)` } : undefined} onClose={() => setLevelUp(null)} />}
-        {notices.length > 0 && (
-          <div className="cf-toasts">
-            {notices.map((n) => (
-              <div key={n.id} className={`cf-toast${n.kind ? ` is-${n.kind}` : ""}`} role="status">
-                <span>{n.kind === "award" && <Medal size={18} strokeWidth={2.6} />}{n.kind === "award" ? `업적 · ${n.text}` : n.text}</span>
-              </div>
-            ))}
-          </div>
-        )}
+        {levelUp && <LevelUp up={levelUp} onClose={() => setLevelUp(null)} />}
 
         <aside className={`cf-panel${open ? "" : " is-folded"}`} ref={panelRef}>
+          <i className="cf-awning" aria-hidden="true" />
           <div className="cf-tabs" role="tablist">
             {tabs.map(([id, label, Icon, count]) => (
               <button key={id} role="tab" aria-selected={open && tab === id} onClick={() => { sfx("click"); if (open && tab === id) setOpen(false); else { setTab(id); setOpen(true); } }}>
@@ -707,6 +725,7 @@ function CafeGame() {
         {dialog === "achieve" && <AchievementsDialog live={live} onClose={close} />}
         {dialog === "stats" && <StatsDialog live={live} now={now} onClose={close} />}
         {dialog === "settings" && <SettingsDialog prefs={prefs} setPrefs={setPrefs} status={status} synced={synced} onClose={close} />}
+        </div>
       </div>
     </div>
   );

@@ -50,15 +50,21 @@ and when the shop is big enough, reopen in a new town for permanent reputation s
 - Never rename ids in `data.js` or change field meanings; add fields and let `validateSave` fill defaults.
 
 ## Screen
-The whole menu lives inside the game screen (`.cf-game`) and is game-styled with no explanatory sentences
-(chunky outlined pieces, the rounded Google font Jua loaded when Cafe opens, set through `--hub-font-body` because HUB
-forces that variable on every element): money HUD
-top-left (₩ coin, income per second, rush badge, a cloud icon whose tooltip is the sync status), reset-view button and
-regular-customer chip top-right, and a cream panel (직원 / 업그레이드 / 이사 tabs, ×1/×10/MAX, rows with an icon badge,
-owned count, a bar toward the next ×2 tier and a green price pill when affordable; foldable). Under the money a green
-bar fills toward the next line you can unlock. On wide screens the panel floats on the right; at
-≤899px it becomes a bottom sheet. The panel's size is passed to the scene (`setInsets`) so the diorama is framed in the
-free area.
+The whole game UI is one layer over the shop (`.cf-ui`) and is game-styled with no explanatory sentences. It is scaled
+with CSS `zoom` to the size of the game area (`setZoom` in `Cafe.jsx`: 0.9 on a small laptop up to 1.6 on a big
+monitor; about 1 on phones), so lengths in `cafe.css` are design pixels and positions handed in from JavaScript are
+divided by the zoom. The scene and its speech bubbles stay outside the scaled layer.
+Look (round 11, 애쉬: "명확하고 예쁘게, 화면 크기에 맞게"): warm paper cards with an espresso outline and a soft shadow; the
+shop's deep green and its striped, scalloped awning (`.cf-awning`) top the menu and every dialog; matcha = you can buy
+or take it, gold = a reward, coral = a waiting "!" count. Only pressable things have a solid lip underneath. Rounded
+Google font Jua, set through `--hub-font-body` because HUB forces that variable on every element.
+Layout: top-left shop card (level medal whose ring fills with XP, shop name, stars, money, income, bar toward the next
+line to unlock) with the menu tray under it (주방, 주문, 미션, 출석, 업적, 기록, 설정; counts when something waits);
+top-centre town strip (clock, weather, busy hour, next street event) with boosts (rush, fever, combo), the regular
+customer button and notices stacked under it; right the shop menu (직원 / 업그레이드 / 인테리어 / 이사, foldable);
+bottom-right of the free area the floor and reset-view buttons; bottom-centre the street event card. At ≤899px
+everything stacks at the top (tray = one row of icons) and the menu becomes a bottom sheet. The menu's size is passed
+to the scene (`setInsets`) so the diorama is framed in the free area.
 
 ## Rendering (`scene.js`, `textures.js`)
 A realistic miniature diorama, loaded only when Cafe opens: a cut-away room on a walnut plinth, from a fixed
