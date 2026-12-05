@@ -4,7 +4,7 @@ import {
   Flame, Gift, Globe, Hand, Heart, Lock, LocateFixed, Sparkles, Sprout, Star, Store, Timer, TrendingUp, UserRound, Users, X, Zap,
   BookOpen, Cat, Check, Clock, Disc3, Fish, Flower2, Frame, Gem, LampFloor, Lightbulb, Sofa, Trophy,
   BarChart3, CalendarCheck, Medal, ScrollText, Settings,
-  Camera, CloudRain, CloudSnow, CloudSun, Moon, Music, PartyPopper, Sun, Sunrise, Sunset,
+  Camera, CloudRain, CloudSnow, CloudSun, Moon, Music, PartyPopper, Sun, Sunrise, Sunset, ArrowUp, ArrowDown,
 } from "lucide-react";
 import { useHubRuntime } from "../hub/context.jsx";
 import { registerBackupProvider } from "../hub/moduleRegistry.js";
@@ -324,6 +324,7 @@ function CafeGame() {
   const [notices, setNotices] = useState([]);
   const [dialog, setDialog] = useState(null);
   const [prefs, setPrefsState] = useState(loadPrefs);
+  const [floor, setFloor] = useState(1);
   const soundRef = useRef(null);
   const sfx = (name, options) => soundRef.current?.play(name, options);
   const [eventCups, setEventCups] = useState({ key: null, n: 0 }); // hand-made cups during the current street event
@@ -539,6 +540,7 @@ function CafeGame() {
     say(`새 동네 오픈! 별 +${next.stars - before}`);
     sfx("fanfare");
   };
+  const upCount = sceneRef.current?.upstairsCount?.() || 0;
   const rushLeft = rush ? Math.ceil((live.rush.until - now) / 1000) : 0;
   // The next thing to unlock, shown as a bar under the money.
   const nextLine = STAFF.find((line) => !owned(live, line.id));
@@ -598,6 +600,11 @@ function CafeGame() {
         )}
         <div className="cf-corner">
           {regular && <button className="cf-regular" onClick={serve}><Sparkles size={20} strokeWidth={2.4} />단골 손님!</button>}
+          <button className="cf-round cf-floor" onClick={() => { const next = floor === 1 ? 2 : 1; setFloor(next); sceneRef.current?.setFloor(next); sfx("click"); }}
+            aria-label={floor === 1 ? "2층 보기" : "1층 보기"} title={floor === 1 ? "2층 보기" : "1층 보기"}>
+            <b>{floor === 1 ? "2F" : "1F"}</b>{floor === 1 ? <ArrowUp size={15} strokeWidth={3} /> : <ArrowDown size={15} strokeWidth={3} />}
+            {floor === 1 && upCount > 0 && <i className="cf-dot">{upCount}</i>}
+          </button>
           <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={22} strokeWidth={2.4} /></button>
         </div>
 

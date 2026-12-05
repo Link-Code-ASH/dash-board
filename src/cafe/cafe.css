@@ -275,6 +275,17 @@ html body #root .hub-app .cf-room {
     &:hover { background: #fff; }
     &:active { box-shadow: 0 1px 0 var(--outline); }
   }
+  /* Floor switch: shows the floor you go to, with how many guests are up there. */
+  & .cf-floor {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0;
+    line-height: 1;
+    & b { font-size: 17px; font-weight: 400; letter-spacing: 0.02em; }
+    & svg { margin-top: 1px; }
+    & .cf-dot { top: -7px; right: -7px; }
+  }
   & .cf-regular {
     display: inline-flex;
     align-items: center;
@@ -959,12 +970,13 @@ html body #root .hub-app .cf-room {
     /* The dock moves to the right edge, under the view button. */
     & .cf-dock { position: absolute; top: 0; right: 0; }
     & .cf-left { right: 10px; max-width: none; }
-    & .cf-dock { top: 60px; gap: 8px; }
+    & .cf-dock { top: 116px; gap: 8px; }
     & .cf-dock-btn { width: 46px; & .cf-dot { top: -7px; right: -6px; } }
     & .cf-dock-ico { width: 44px; height: 44px; border-radius: 14px; & svg { width: 21px; height: 21px; } }
     & .cf-dock-label { display: none; }
     & .cf-corner { top: 10px; right: 10px; }
     & .cf-corner .cf-round { width: 46px; height: 46px; }
+    & .cf-corner .cf-floor { position: absolute; top: 56px; right: 0; }
     & .cf-panel { top: auto; left: 8px; right: 8px; bottom: 10px; width: auto; max-height: 48%; }
     & .cf-tabs button[role="tab"] { font-size: 16.5px; padding: 0 4px; }
     & .cf-toasts { top: auto; left: 50%; bottom: calc(48% + 22px); }

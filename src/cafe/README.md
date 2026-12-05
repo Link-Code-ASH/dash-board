@@ -69,15 +69,17 @@ step down at the bar's end (`DECK_EXIT`) to bring treats to seated guests or wip
 hand-brew moment (an arm lift).
 On the floor and the deck, walkers step round each other, each to their own right (`walkStep`, `MOVERS`).
 
-## Upstairs (gallery)
-An open gallery in the back-right corner at `F2` (1.85 m), reached by a stair of 8 open treads along the right wall
-(`GALLERY`, `STAIR`, `buildGallery`). Like the walls facing the camera it is cut away (railings only), so what stands
-under it (roaster, bread rack, sacks) stays in view; the back wall goes up another storey behind it (`UP_H`).
-Upstairs seats: a table for two (`seats` ≥ 1) and two stools at a counter along the street-side railing; they are
-flagged `up` and picked twice as often. Guests walk to the stair foot with `route()`, then follow `UP_PATH`; their
-height comes from `groundAt` (tread by tread on the stair, the gallery once up), and they leave the same way down.
-Floor staff never take jobs upstairs; the stair and the gallery posts are obstacle circles for people downstairs
-(`this.blocks`, added to `NAV.obstacles`).
+## Upstairs (second floor)
+A whole second floor on top of the shop (`buildUpstairs`): a slab at `F2` over the full footprint with a stairwell,
+walls with windows on the two far sides, low parapets on the camera sides, a railing round the stairwell, and a
+14-tread open stair along the right wall from the ground floor (`STAIR`). The view shows one floor at a time
+(`setFloor`, the 2F/1F button with the number of guests upstairs): on the ground floor the upper floor is lifted off
+like a dollhouse lid; on the upper floor the camera rises by `F2` (`view.lift`). Guests who climb up move to three.js
+layer 1 (`sortFloors`), drawn and casting shadows only with the upper floor; speech bubbles follow the floor in view.
+Upstairs tables (`userData.floor = 2`, children of the upper group): four from the start, six more with `seats`
+20–150, plus a rug, bookshelf, plants and pendants. Seats upstairs are flagged `up` and picked twice as often. Guests
+walk to the stair foot with `route()`, follow `UP_PATH`, then `route(…, NAV.upstairs())` among the upstairs tables;
+their height comes from `groundAt` (tread by tread on the stair). Floor staff never take jobs upstairs.
 
 ## Street (`city.js`)
 The room is the corner shop of a busy city block, with pavements, a crossing, a
