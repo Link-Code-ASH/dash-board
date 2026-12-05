@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EDU_VERSION, GRADE_OPTIONS, seoulDateKey, seoulYear, countingAge, currentGrade, gradeLabel,
-  normalizeEdu, reconcilePromotions, pendingTransitions, applyEduAction, plannedNextSchools, NEXT_SCHOOL_OPTIONS,
+  normalizeEdu, reconcilePromotions, pendingTransitions, applyEduAction, plannedNextSchools, NEXT_SCHOOL_OPTIONS, schoolOptionsFor,
 } from '../src/edu/model.js';
 
 const NOW = new Date('2026-10-11T00:00:00Z');
 const options = { now: NOW, actor: 'account-1' };
-const values = { name: '김원생', birthYear: 2011, school: '서울중학교', grade: 9, studentPhone: '010-1234-5678', guardianPhone: '010-2222-3333' };
+const values = { name: '김원생', birthYear: 2011, school: '김천중', grade: 9, studentPhone: '010-1234-5678', guardianPhone: '010-2222-3333' };
 const create = (overrides = {}, now = NOW) => applyEduAction(normalizeEdu(), { type: 'student.save', values: { ...values, ...overrides } }, { now, actor: 'account-1' });
 const saveProfile = (edu, patch, now = NOW) => {
   const student = edu.students[0];
@@ -107,11 +107,11 @@ test('only middle-school to high-school creates an alert and confirmation preser
   assert.equal(pendingTransitions(edu, id).length, 1);
   const onlyMiddle = reconcilePromotions(create({ grade: 6 }), new Date('2027-10-11T00:00:00Z'));
   assert.equal(pendingTransitions(onlyMiddle, onlyMiddle.students[0].id).length, 0);
-  const onlyGraduation = reconcilePromotions(create({ grade: 12 }), future);
+  const onlyGraduation = reconcilePromotions(create({ grade: 12, school: '김천고' }), future);
   assert.equal(pendingTransitions(onlyGraduation, onlyGraduation.students[0].id).length, 0);
   const confirmed = applyEduAction(edu, { type: 'promotion.confirm', studentId: id }, { now: future });
   assert.equal(pendingTransitions(confirmed, id).length, 0);
-  assert.equal(confirmed.students[0].school, '서울중학교');
+  assert.equal(confirmed.students[0].school, '김천중');
   assert.deepEqual(confirmed.events.at(-1).promotionIds, pendingTransitions(edu, id).map((item) => item.id));
   assert.strictEqual(applyEduAction(confirmed, { type: 'promotion.confirm', studentId: id }, { now: future }), confirmed);
   assert.equal(pendingTransitions(normalizeEdu(JSON.parse(JSON.stringify(confirmed))), id).length, 0);
@@ -136,11 +136,11 @@ test('profile edits log exact changed values and resetting grade creates a fresh
   const initial = create();
   const future = new Date('2028-10-11T00:00:00Z');
   const promoted = reconcilePromotions(initial, future);
-  const renamed = saveProfile(promoted, { name: '김학생', school: '서울고등학교' }, future);
+  const renamed = saveProfile(promoted, { name: '김학생', school: '김천고' }, future);
   assert.strictEqual(renamed.students[0].academic, initial.students[0].academic);
   assert.equal(renamed.students[0].id, initial.students[0].id);
   assert.deepEqual(renamed.events.at(-1).changes, [
-    { field: 'name', before: '김원생', after: '김학생' }, { field: 'school', before: '서울중학교', after: '서울고등학교' },
+    { field: 'name', before: '김원생', after: '김학생' }, { field: 'school', before: '김천중', after: '김천고' },
   ]);
   const corrected = saveProfile(renamed, { grade: 10 }, future);
   assert.equal(corrected.students[0].academic.referenceYear, 2028);
@@ -336,4 +336,21 @@ test('records saved before next schools existed still load and save unchanged', 
   const legacy = JSON.parse(JSON.stringify(edu));
   assert.doesNotThrow(() => normalizeEdu(legacy));
   assert.equal(saveProfile(legacy, {}), legacy, 'an unchanged save adds no event');
+});
+
+test('middle and high school students pick their school from the list; others type it', () => {
+  assert.equal(schoolOptionsFor(9).length, 9);
+  assert.equal(schoolOptionsFor(10)[0], '김천고');
+  assert.equal(schoolOptionsFor(3), null);
+  assert.equal(schoolOptionsFor(13), null);
+  assert.throws(() => create({ school: '서울중학교' }), /목록에서 선택/);
+  assert.throws(() => create({ school: '김천중', grade: 10 }), /목록에서 선택/);
+  assert.equal(create({ school: '김천고', grade: 10 }).students[0].school, '김천고');
+  assert.equal(create({ school: '푸른초등학교', grade: 4, birthYear: 2016 }).students[0].school, '푸른초등학교');
+  // A school typed before the list existed keeps working on later saves.
+  const edu = create();
+  const legacy = { ...edu, students: [{ ...edu.students[0], school: '김천중학교' }] };
+  const renamed = saveProfile(legacy, { name: '새이름' });
+  assert.equal(renamed.students[0].school, '김천중학교');
+  assert.equal(saveProfile(legacy, { school: '김천중' }).students[0].school, '김천중');
 });

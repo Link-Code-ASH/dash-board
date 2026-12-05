@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CalendarDays, Check, ChevronLeft, ChevronRight, GraduationCap, History, Plus, RotateCcw, Search, Trash2, UserMinus, Users, X } from "lucide-react";
 import { useEdu } from "../../edu/EduProvider.jsx";
 import Admissions from "../../edu/Admissions.jsx";
-import { GRADE_OPTIONS, NEXT_SCHOOL_OPTIONS, NEXT_SCHOOL_STATUS, countingAge, currentGrade, gradeLabel, pendingTransitions, plannedNextSchools } from "../../edu/model.js";
+import { GRADE_OPTIONS, NEXT_SCHOOL_OPTIONS, schoolOptionsFor, NEXT_SCHOOL_STATUS, countingAge, currentGrade, gradeLabel, pendingTransitions, plannedNextSchools } from "../../edu/model.js";
 import "../../edu/edu.css";
 
+const MIDDLE_LIST = schoolOptionsFor(9);
 const STATUSES = { scheduled: "예약", completed: "완료", cancelled: "취소" };
 const EVENT_TITLES = {
   "student.created": "원생 등록", "student.updated": "기본정보 수정", "memo.updated": "메모 수정",
@@ -66,6 +67,14 @@ function StudentForm({ student, today, year, busy, save, onSaved, onCancel }) {
   useEffect(() => { setValues((draft) => rebaseDraft(studentValues(student, now), draft, touched.current)); }, [student, now]);
   const setField = (field, value) => { touched.current.add(field); setValues((previous) => ({ ...previous, [field]: value })); setDirty(true); setSaved(false); };
   const change = (field) => (event) => setField(field, event.currentTarget.value);
+  // Moving between elementary, middle and high school clears a school from the other list.
+  const changeGrade = (event) => {
+    const grade = event.currentTarget.value;
+    setField("grade", grade);
+    const list = schoolOptionsFor(grade);
+    if (values.school && values.school !== student?.school && list && !list.includes(values.school)) setField("school", "");
+    if (values.school && !list && (MIDDLE_LIST.includes(values.school) || NEXT_SCHOOL_OPTIONS.includes(values.school)) && values.school !== student?.school) setField("school", "");
+  };
   const chooseNextSchool = (event) => {
     const value = event.currentTarget.value;
     setField("nextSchool", value);
@@ -85,13 +94,16 @@ function StudentForm({ student, today, year, busy, save, onSaved, onCancel }) {
   const age = countingAge(Number(values.birthYear), now);
   // Middle-school grade 3 students get a next-school field; once set it stays editable after promotion.
   const showNextSchool = Number(values.grade) === 9 || Boolean(values.nextSchool || student?.nextSchool);
+  const schoolList = schoolOptionsFor(values.grade);
+  // A school typed before the list existed stays selectable for that student.
+  const currentSchools = schoolList && values.school && !schoolList.includes(values.school) ? [...schoolList, values.school] : schoolList;
   const schoolOptions = values.nextSchool && !NEXT_SCHOOL_OPTIONS.includes(values.nextSchool) ? [...NEXT_SCHOOL_OPTIONS, values.nextSchool] : NEXT_SCHOOL_OPTIONS;
   return <form className="edu-form" onSubmit={submit}>
     <div className="edu-form-grid">
       <Field label="이름 *"><input value={values.name} onChange={change("name")} required maxLength={100} autoFocus={!student} autoComplete="off" placeholder="원생 이름" disabled={busy} /></Field>
       <Field label="출생년도 *" hint={values.birthYear && age ? `올해 ${age}세 · 세는 나이` : "나이는 출생년도로 자동 계산합니다."}><input type="number" inputMode="numeric" value={values.birthYear} onChange={change("birthYear")} min="1900" max={year} required placeholder="예: 2012" disabled={busy} /></Field>
-      <Field label="학교 *"><input value={values.school} onChange={change("school")} required maxLength={150} placeholder="현재 학교 이름" disabled={busy} /></Field>
-      <Field label="학년 *" hint="매년 1월 1일 자동으로 올라갑니다."><select value={values.grade} onChange={change("grade")} disabled={busy}>{GRADE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
+      <Field label="학년 *" hint="매년 1월 1일 자동으로 올라갑니다."><select value={values.grade} onChange={changeGrade} disabled={busy}>{GRADE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
+      <Field label="학교 *" hint={schoolList ? undefined : "초등학생·졸업생은 학교 이름을 직접 입력하세요."}>{currentSchools ? <select value={values.school} onChange={change("school")} required disabled={busy}><option value="">학교 선택</option>{currentSchools.map((name) => <option key={name} value={name}>{name}</option>)}</select> : <input value={values.school} onChange={change("school")} required maxLength={150} placeholder="현재 학교 이름" disabled={busy} />}</Field>
       {showNextSchool && <>
         <Field label="진학 예정학교" hint="고등학교를 목록에서 선택하세요."><select value={values.nextSchool} onChange={chooseNextSchool} disabled={busy}><option value="">선택 안 함</option>{schoolOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></Field>
         <div className="edu-field"><span id="edu-next-status-label">진학 상태</span><div className="edu-segment" role="group" aria-labelledby="edu-next-status-label">{Object.entries(NEXT_SCHOOL_STATUS).map(([value, label]) => <button type="button" key={value} aria-pressed={values.nextSchoolStatus === value} className={values.nextSchoolStatus === value ? "active" : ""} disabled={busy || !values.nextSchool} onClick={() => setField("nextSchoolStatus", value)}>{label}</button>)}</div><small>{!values.nextSchool ? "학교를 고르면 예정 상태로 시작합니다." : values.nextSchoolStatus === "confirmed" ? "확정된 학교입니다." : "예정인 동안 원생 관리에 알림이 표시됩니다."}</small></div>

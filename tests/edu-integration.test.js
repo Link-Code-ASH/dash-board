@@ -11,7 +11,7 @@ const at = new Date("2026-10-11T02:00:00Z");
 function fixture() {
   return applyEduAction(createFallbackState().edu, {
     type: "student.save",
-    values: { name: "김하늘", birthYear: 2011, school: "푸른중학교", grade: 9, studentPhone: "010-1111-2222", guardianPhone: "010-3333-4444" },
+    values: { name: "김하늘", birthYear: 2011, school: "김천중", grade: 9, studentPhone: "010-1111-2222", guardianPhone: "010-3333-4444" },
   }, { now: at, actor: "alice" });
 }
 function memoryStorage() {

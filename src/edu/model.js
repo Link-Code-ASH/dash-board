@@ -5,8 +5,18 @@ export const GRADE_OPTIONS = Object.freeze(Array.from({ length: 13 }, (_, index)
   label: index < 6 ? `초${index + 1}` : index < 9 ? `중${index - 5}` : index < 12 ? `고${index - 8}` : '졸업',
 })));
 
-// High schools a middle-school grade 3 student can be heading to (owner's list).
-export const NEXT_SCHOOL_OPTIONS = Object.freeze(['김천고', '성의고', '김천여고', '한일고', '김천중앙고', '율곡고']);
+// Schools the owner picks from (Gimcheon area). Elementary and graduates stay free text.
+export const HIGH_SCHOOL_OPTIONS = Object.freeze(['김천고', '성의고', '김천여고', '한일고', '김천중앙고', '율곡고']);
+export const MIDDLE_SCHOOL_OPTIONS = Object.freeze(['김천중', '김천중앙중', '한일여중', '성의중', '문성중', '김천여중', '김천석천중', '율곡중', '운남중']);
+// High schools a middle-school grade 3 student can be heading to.
+export const NEXT_SCHOOL_OPTIONS = HIGH_SCHOOL_OPTIONS;
+/** School list for a grade (7–9 middle, 10–12 high), or null when the school is typed in. */
+export function schoolOptionsFor(grade) {
+  const value = Number(grade);
+  if (value >= 7 && value <= 9) return MIDDLE_SCHOOL_OPTIONS;
+  if (value >= 10 && value <= 12) return HIGH_SCHOOL_OPTIONS;
+  return null;
+}
 export const NEXT_SCHOOL_STATUS = Object.freeze({ planned: '예정', confirmed: '확정' });
 const STATUSES = new Set(['scheduled', 'completed', 'cancelled']);
 const NOTES_REQUIRED = '상담을 완료하려면 상담 내용을 입력해 주세요.';
@@ -228,6 +238,10 @@ function profileInput(values, now, previous) {
   // Callers that do not send the next-school fields keep what is stored.
   const keep = values.nextSchool === undefined;
   const nextSchool = inputText(keep ? previous?.nextSchool : values.nextSchool, '진학 예정학교', { max: 200 });
+  const school = inputText(values.school, '학교', { required: true, max: 200 });
+  // Middle and high schools come from the list; a school saved earlier stays valid as it is.
+  const schoolList = schoolOptionsFor(grade);
+  if (schoolList && !schoolList.includes(school) && school !== previous?.school) throw new TypeError('학교를 목록에서 선택해 주세요.');
   // Picked from the list; a value saved earlier stays valid even if the list changes later.
   if (nextSchool && !NEXT_SCHOOL_OPTIONS.includes(nextSchool) && nextSchool !== previous?.nextSchool) throw new TypeError('진학 예정학교를 목록에서 선택해 주세요.');
   const statusInput = keep ? previous?.nextSchoolStatus : values.nextSchoolStatus;
@@ -235,7 +249,7 @@ function profileInput(values, now, previous) {
   return {
     nextSchool, nextSchoolStatus,
     name: inputText(values.name, '이름', { required: true, max: 100 }), birthYear,
-    school: inputText(values.school, '학교', { required: true, max: 200 }), grade,
+    school, grade,
     studentPhone: inputText(values.studentPhone, '본인 연락처', { max: 100 }),
     guardianPhone: inputText(values.guardianPhone, '보호자 연락처', { max: 100 }),
   };
