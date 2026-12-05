@@ -7,7 +7,10 @@ import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { chalkboard, flock, marble, plaster, seeded, slats, softDot, subwayTiles, windowView, woodPlanks } from "./textures.js";
+import { chalkboard, marble, plaster, seeded, slats, softDot, subwayTiles, windowView, woodPlanks } from "./textures.js";
+import { figure, loadFigures } from "./figures.js";
+
+export { loadFigures };
 
 // A realistic miniature (tilt-shift diorama) of the cafe: a cut-away room on a wooden plinth, seen from a fixed
 // isometric angle. Everything is built from code (no downloads); `setLevel` shows the pieces the player has bought.
@@ -392,155 +395,21 @@ function coffeeBag(color, seed) {
   return g;
 }
 
-// Animal figurines: soft flocked fur (sheen + fine bump), glossy bead eyes, cloth outfits.
-const SPECIES = {
-  cat: { fur: "#e9dcc8", muzzle: "#f7f1e8", ear: "cat" },
-  graycat: { fur: "#a3a3a6", muzzle: "#e9e7e3", ear: "cat" },
-  bear: { fur: "#9a6c4a", muzzle: "#d9bd9c", ear: "round" },
-  rabbit: { fur: "#f2ece3", muzzle: "#fbf8f3", ear: "long" },
-  dog: { fur: "#d2a878", muzzle: "#f3e4cf", ear: "floppy" },
-  panda: { fur: "#f2efe9", muzzle: "#fbf9f5", ear: "round", earColor: "#2b2725", patch: "#2b2725" },
-};
-let flockMap = null;
-function furMat(color) {
-  return mat(`fur-${color}`, () => {
-    flockMap ||= flock();
-    const sheen = new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.45);
-    return new THREE.MeshPhysicalMaterial({ color, roughness: 0.95, sheen: 1, sheenColor: sheen, sheenRoughness: 0.45, bumpMap: flockMap, bumpScale: 0.6 });
-  });
-}
+// Animal figurines: one sculpted, rigged base figure with small variations (see figures.js).
 function ellipsoid(rx, ry, rz, material, seg = 24) {
   const m = shadowed(new THREE.Mesh(new THREE.SphereGeometry(1, seg, Math.round(seg * 0.75)), material));
   m.scale.set(rx, ry, rz);
   return m;
 }
-// Point on the head's surface in direction (x, y, z), for eyes and the nose.
-function onHead(r, x, y, z, lift = 0) {
-  const v = new THREE.Vector3(x, y, z).normalize();
-  return new THREE.Vector3(v.x * (r[0] + lift), v.y * (r[1] + lift), v.z * (r[2] + lift));
-}
-
-export function animal({ kind = "cat", outfit = null, cloth = "#3d5a4c", seed = 1, sit = false, extra = null } = {}) {
-  const sp = SPECIES[kind] || SPECIES.cat;
-  const rand = seeded(seed);
-  const fur = furMat(sp.fur);
-  const light = furMat(sp.muzzle);
-  const clothM = mat(`cloth-${cloth}`, () => std(cloth, 0.88));
-  const bead = mat("bead", () => new THREE.MeshPhysicalMaterial({ color: "#16110e", roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 }));
-  const g = new THREE.Group();
-  const body = new THREE.Group();
-  g.add(body);
-  // Legs: short and round, paws a little lighter.
-  const legs = [];
-  for (const x of [-0.105, 0.105]) {
-    const leg = new THREE.Group();
-    leg.position.set(x, 0.2, 0);
-    leg.add(at(ellipsoid(0.085, 0.12, 0.09, fur), 0, -0.08, 0));
-    leg.add(at(ellipsoid(0.08, 0.05, 0.11, light), 0, -0.17, 0.035));
-    if (sit) leg.rotation.x = -Math.PI / 2;
-    body.add(leg); legs.push(leg);
+export function animal(options = {}) {
+  const fig = figure(options);
+  if (options.extra === "rider") {
+    // The delivery box rides on the back.
+    const box = rbox(0.36, 0.36, 0.26, 0.04, mat("deliverybox", () => std("#d0613f", 0.55)));
+    box.position.set(0, 0.52, -0.27);
+    fig.userData.rig.attach(box, "chest");
   }
-  // Pear-shaped body with a lighter tummy.
-  const torso = lathe([[0, 0], [0.17, 0.01], [0.235, 0.1], [0.245, 0.24], [0.215, 0.38], [0.15, 0.48], [0.07, 0.53], [0, 0.54]], fur, 32);
-  torso.scale.z = 0.86; torso.position.y = 0.12;
-  body.add(torso);
-  body.add(at(ellipsoid(0.16, 0.18, 0.08, light), 0, 0.33, 0.14));
-  if (sp.patch) {
-    const patch = furMat(sp.patch);
-    for (const leg of legs) leg.children[0].material = patch;
-  }
-  // Outfits.
-  if (outfit === "apron") {
-    const apron = lathe([[0.01, 0], [0.25, 0], [0.255, 0.12], [0.24, 0.26], [0.2, 0.36], [0.01, 0.36]], clothM, 32, 0, Math.PI * 0.62);
-    apron.rotation.y = Math.PI * 0.19; apron.scale.set(1.04, 1, 0.92);
-    apron.position.y = 0.1;
-    body.add(apron);
-    body.add(at(rbox(0.2, 0.16, 0.03, 0.01, clothM), 0, 0.47, 0.17)).children.at(-1).rotation.x = -0.25;
-  } else if (outfit === "dress") {
-    // A short A-line dress that hugs the body and ends above the legs (no flat hem disc around the feet).
-    const skirt = lathe([[0, 0.42], [0.2, 0.42], [0.245, 0.32], [0.262, 0.2], [0.262, 0.17], [0.25, 0.16]], mat(`cloth2-${cloth}`, () => std(cloth, 0.88, 0, { side: THREE.DoubleSide })), 40);
-    skirt.scale.z = 0.88; skirt.position.y = 0.1;
-    body.add(skirt);
-    body.add(at(ellipsoid(0.17, 0.1, 0.15, clothM), 0, 0.5, 0));
-  } else if (outfit === "sweater") {
-    const top = lathe([[0, 0.18], [0.243, 0.18], [0.25, 0.24], [0.222, 0.38], [0.155, 0.48], [0.09, 0.52], [0, 0.52]], clothM, 32);
-    top.scale.z = 0.88; top.position.y = 0.12;
-    body.add(top);
-  } else if (outfit === "scarf") {
-    body.add(at(shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 10, 24), clothM)), 0, 0.62, 0)).children.at(-1).rotation.x = Math.PI / 2;
-    body.add(at(rbox(0.07, 0.2, 0.03, 0.012, clothM), 0.06, 0.52, 0.13));
-  }
-  // Arms.
-  const arms = [];
-  for (const side of [-1, 1]) {
-    const arm = new THREE.Group();
-    arm.position.set(side * 0.2, 0.55, 0.02);
-    const sleeve = outfit === "sweater" || outfit === "dress" ? clothM : fur;
-    arm.add(at(shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.16, 6, 14), sleeve)), 0, -0.1, 0));
-    arm.add(at(ellipsoid(0.058, 0.06, 0.058, light), 0, -0.21, 0));
-    arm.rotation.z = side * 0.38;
-    if (sit) arm.rotation.x = -0.6;
-    body.add(arm); arms.push(arm);
-  }
-  // Head: big and round, muzzle, bead eyes, nose, ears.
-  const head = new THREE.Group();
-  head.position.y = 0.88;
-  const r = [0.255, 0.235, 0.23];
-  head.add(ellipsoid(...r, fur, 32));
-  if (sp.patch) {
-    const patch = furMat(sp.patch);
-    for (const sx of [-1, 1]) head.add(at(ellipsoid(0.06, 0.05, 0.02, patch), ...onHead(r, sx * 0.4, 0.12, 0.9, -0.012).toArray())).children.at(-1).lookAt(0, 0, 0);
-  }
-  const muzzle = ellipsoid(0.115, 0.075, 0.08, light);
-  muzzle.position.copy(onHead(r, 0, -0.38, 0.92, -0.05));
-  head.add(muzzle);
-  for (const sx of [-1, 1]) head.add(at(ellipsoid(0.03, 0.036, 0.022, bead, 16), ...onHead(r, sx * 0.4, 0.12, 0.9, -0.006).toArray()));
-  const nose = ellipsoid(0.028, 0.02, 0.02, mat(`nose-${kind}`, () => std(kind === "rabbit" || kind === "cat" ? "#c98b86" : "#2a211d", 0.35)), 14);
-  nose.position.copy(onHead(r, 0, -0.2, 1, 0.01));
-  head.add(nose);
-  const earM = sp.earColor ? furMat(sp.earColor) : fur;
-  const inner = mat("earinner", () => std("#e7b9ae", 0.8));
-  for (const sx of [-1, 1]) {
-    const ear = new THREE.Group();
-    if (sp.ear === "cat") {
-      ear.add(shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.15, 18), earM)));
-      ear.add(at(shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.09, 14), inner)), 0, -0.015, 0.028));
-      ear.position.set(sx * 0.15, 0.2, -0.01); ear.rotation.z = -sx * 0.32;
-    } else if (sp.ear === "round") {
-      ear.add(ellipsoid(0.075, 0.075, 0.035, earM));
-      ear.add(at(ellipsoid(0.045, 0.045, 0.02, sp.earColor ? earM : light), 0, 0, 0.018));
-      ear.position.set(sx * 0.18, 0.18, -0.02); ear.rotation.z = -sx * 0.4;
-    } else if (sp.ear === "long") {
-      ear.add(at(ellipsoid(0.055, 0.17, 0.03, earM), 0, 0.14, 0));
-      ear.add(at(ellipsoid(0.03, 0.13, 0.012, inner), 0, 0.14, 0.022));
-      ear.position.set(sx * 0.09, 0.18, -0.03); ear.rotation.z = -sx * 0.15; ear.rotation.x = -0.15;
-    } else {
-      ear.add(at(ellipsoid(0.06, 0.13, 0.03, furMat(new THREE.Color(sp.fur).offsetHSL(0, 0, -0.12).getStyle())), 0, -0.09, 0));
-      ear.position.set(sx * 0.22, 0.12, -0.02); ear.rotation.z = sx * 0.35;
-    }
-    head.add(ear);
-  }
-  if (extra === "cap") {
-    const capM = mat("capcloth", () => std("#3d5a4c", 0.8));
-    head.add(at(shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), capM)), 0, 0.1, -0.02));
-  }
-  if (extra === "rider") {
-    const helmetM = mat("helmet", () => std("#e8e4dc", 0.25, 0.1));
-    head.add(at(shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.275, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), helmetM)), 0, 0.03, -0.02));
-    body.add(at(rbox(0.38, 0.4, 0.28, 0.04, mat("deliverybox", () => std("#d0613f", 0.55))), 0, 0.42, -0.3));
-  }
-  // Tail.
-  const tail = kind === "rabbit" || kind === "bear" || kind === "panda"
-    ? at(ellipsoid(0.07, 0.07, 0.07, kind === "rabbit" ? light : fur), 0, 0.2, -0.22)
-    : at(shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.28, 6, 10), fur)), 0, 0.3, -0.26);
-  if (kind === "cat" || kind === "graycat" || kind === "dog") tail.rotation.x = -0.9;
-  body.add(tail);
-  head.rotation.z = (rand() - 0.5) * 0.12;
-  body.add(head);
-  g.scale.setScalar(0.95);
-  if (sit) body.position.y = 0.36;
-  g.userData = { legs, arms, head, body, phase: rand() * 10, sit };
-  return g;
+  return fig;
 }
 
 // ---------- customers that come and go ----------
@@ -604,6 +473,7 @@ class Bubbles {
     el.appendChild(inner);
     this.layer.appendChild(el);
     this.list.push({ fig, el, start: t + delay, end: t + delay + 2.8, width: 0 });
+    fig.userData.rig?.say(t + delay, 2.6);
     this.lastAt = t + delay;
     return true;
   }
@@ -654,14 +524,7 @@ const PICKUP = new THREE.Vector3(BAR_X + 0.5, 0, BAR_Z + 0.8);
 const QUEUE = [[0.08, 0.83], [0.25, 1.5], [0.5, 2.15], [0.95, 2.75]].map(([x, z]) => new THREE.Vector3(BAR_R - 0.35 + x, 0, BAR_Z + z));
 const WALK_SPEED = 1.05; // metres per second
 
-function setSitting(fig, sit) {
-  const { legs, arms } = fig.userData;
-  legs.forEach((leg) => { leg.rotation.x = sit ? -Math.PI / 2 : 0; });
-  arms.forEach((arm) => { arm.rotation.x = sit ? -0.6 : 0; });
-  fig.userData.body.position.y = sit ? 0.36 : 0;
-  fig.userData.body.rotation.z = 0;
-  fig.userData.sit = sit;
-}
+function setSitting(fig, sit) { fig.userData.rig.sit = sit; }
 function heldCup() {
   const c = cup("#f4f1ea", 0.9);
   c.position.set(0, -0.24, 0.05);
@@ -678,11 +541,12 @@ export class CustomerFlow {
       fig.visible = false;
       fig.userData.guest = true;
       fig.userData.walker = true;
-      fig.userData.cup = heldCup();
-      fig.userData.arms[1].add(fig.userData.cup);
+      fig.userData.cup = fig.userData.rig.hold(heldCup());
       root.add(fig);
       return { fig, state: "idle" };
     });
+    MOVERS.length = 0;
+    MOVERS.push(...this.pool);
     this.queue = [];
     this.nextSpawn = 1.5;
     this.t = 0;
@@ -744,7 +608,7 @@ export class CustomerFlow {
       c.walking = false;
       const fig = c.fig;
       // Pop in and out like a figure set down on the board.
-      if (c.grow < 1 && c.state !== "exit") { c.grow = Math.min(1, c.grow + dt * 3); fig.scale.setScalar(0.95 * easeOut(c.grow)); }
+      if (c.grow < 1 && c.state !== "exit") { c.grow = Math.min(1, c.grow + dt * 3); fig.scale.setScalar(fig.userData.size * easeOut(c.grow)); }
       if (c.state === "enter" || c.state === "shuffle") {
         if (c.state === "enter" && !c.greeted && c.grow >= 1) { c.greeted = true; if (Math.random() < 0.6) this.talk(this.staff(), pick(LINES.greet), { kind: "staff" }); }
         if (this.step(c, dt)) { c.state = "queue"; c.wait = c.slot === 0 ? this.level.serve : Infinity; c.face = Math.PI; }
@@ -767,7 +631,10 @@ export class CustomerFlow {
               else if (other.state === "enter") other.path = [...other.path.slice(0, -1), QUEUE[i].clone()];
             });
             c.state = "pickup";
-            c.path = route(fig.position, [PICKUP]);
+            // Each waiting guest gets a spot of their own along the bar.
+            const used = this.pool.filter((o) => o !== c && o.state === "pickup").map((o) => o.spot);
+            c.spot = [0, 1, 2, 3].find((n) => !used.includes(n)) ?? 0;
+            c.path = route(fig.position, [new THREE.Vector3(PICKUP.x - c.spot * 0.6, 0, PICKUP.z)]);
             c.wait = 1.2 + Math.random();
           }
         }
@@ -824,7 +691,7 @@ export class CustomerFlow {
         if (this.step(c, dt)) { c.state = "exit"; c.grow = 1; }
       } else if (c.state === "exit") {
         c.grow -= dt * 3;
-        fig.scale.setScalar(0.95 * easeOut(Math.max(0, c.grow)));
+        fig.scale.setScalar(fig.userData.size * easeOut(Math.max(0, c.grow)));
         if (c.grow <= 0) { c.state = "idle"; fig.visible = false; fig.userData.cup.visible = false; }
       }
       // Turn smoothly toward where they are heading.
@@ -833,22 +700,6 @@ export class CustomerFlow {
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         fig.rotation.y += diff * Math.min(1, dt * 10);
       }
-      // Walk cycle: legs and arms swing, a soft bob; standing still settles back.
-      const { legs, arms, body } = fig.userData;
-      c.phase = (c.phase || 0) + (c.walking ? dt * 9 : 0);
-      const swing = c.walking ? Math.sin(c.phase) : 0;
-      c.blend = THREE.MathUtils.lerp(c.blend || 0, c.walking ? 1 : 0, Math.min(1, dt * 8));
-      if (!fig.userData.sit) {
-        legs[0].rotation.x = swing * 0.55 * c.blend;
-        legs[1].rotation.x = -swing * 0.55 * c.blend;
-        arms[0].rotation.x = -swing * 0.45 * c.blend;
-        arms[1].rotation.x = fig.userData.cup.visible ? -0.9 : swing * 0.45 * c.blend;
-        body.position.y = Math.abs(Math.cos(c.phase)) * 0.035 * c.blend;
-        body.rotation.z = swing * 0.04 * c.blend;
-      }
-      const hopAt = fig.userData.hopAt;
-      if (hopAt !== undefined && t - hopAt < 0.45) body.position.y = (fig.userData.sit ? 0.36 : body.position.y) + Math.sin(((t - hopAt) / 0.45) * Math.PI) * 0.12;
-      else if (fig.userData.sit) body.position.y = 0.36;
     }
   }
 
@@ -1091,12 +942,12 @@ function trophy() {
 // ---------- staff who move about and work ----------
 
 // Places behind the bar: x along the deck, which way to face, and what the hands do there.
+// They are far enough apart that neighbours do not touch; the deck is one lane, so nobody passes anybody (see `canReach`).
 const STATIONS = [
   { x: BAR_X - 1.4, face: Math.PI, work: "reach" }, // back counter: cups and beans
   { x: BAR_X - 0.75, face: 0, work: "brew" },
   { x: BAR_X - 0.15, face: 0, work: "brew" }, // espresso machine
   { x: BAR_X + 0.5, face: 0, work: "brew" }, // grinder
-  { x: BAR_X + 0.95, face: Math.PI, work: "reach" },
   { x: BAR_R - 0.35, face: 0, work: "till", register: true },
 ];
 const DECK_EXIT = [new THREE.Vector3(BAR_R + 0.3, 0, STAFF_Z), new THREE.Vector3(BAR_R + 0.3, 0, BAR_Z + 0.6)];
@@ -1111,18 +962,26 @@ export class StaffCrew {
       const fig = p.object;
       const m = { fig, role: fig.userData.role, home: fig.position.clone(), face: fig.rotation.y, state: "rest", wait: 1 + Math.random() * 3, path: [], station: null, was: false };
       if (m.role !== "bar") {
-        m.cup = heldCup();
-        fig.userData.arms[1].add(m.cup);
+        m.cup = fig.userData.rig.hold(heldCup());
       }
       m.station = m.role === "floor" ? null : STATIONS.reduce((best, st) => (Math.abs(st.x - fig.position.x) < Math.abs(best.x - fig.position.x) ? st : best));
       return m;
     });
+    MOVERS.push(...this.members);
   }
 
   onDeck(m) { return m.fig.position.x <= PLATFORM.x1 + 0.05 && m.fig.position.z <= PLATFORM.z1 + 0.05; }
   active() { return this.members.filter((m) => m.fig.visible); }
   atRegister() { return this.active().find((m) => m.station?.register && m.state === "work" && this.onDeck(m)) || null; }
   speaker() { return this.atRegister()?.fig || this.active().find((m) => m.role === "cashier")?.fig || this.active()[0]?.fig || null; }
+
+  // The deck is a single lane: a station is reachable only if nobody stands (or is heading) between here and there.
+  canReach(m, station) {
+    const from = this.onDeck(m) ? m.fig.position.x : PLATFORM.x1 + 0.6; // off the deck: coming in from its right end
+    const lo = Math.min(from, station.x) - 0.45, hi = Math.max(from, station.x) + 0.45;
+    return !this.active().some((o) => o !== m && (
+      (this.onDeck(o) && o.fig.position.x > lo && o.fig.position.x < hi) || (o.station && o.station.x > lo && o.station.x < hi)));
+  }
 
   // Walk along the deck to a station (leaving the floor first if needed).
   goStation(m, station) {
@@ -1149,7 +1008,7 @@ export class StaffCrew {
 
   freeStation(m, wantRegister = false) {
     const taken = new Set(this.active().filter((o) => o !== m && o.station).map((o) => o.station));
-    const open = STATIONS.filter((st) => !taken.has(st) && (wantRegister ? st.register : !st.register));
+    const open = STATIONS.filter((st) => !taken.has(st) && (wantRegister ? st.register : !st.register) && this.canReach(m, st));
     return open.length ? open[Math.floor(Math.random() * open.length)] : null;
   }
 
@@ -1201,16 +1060,17 @@ export class StaffCrew {
     // Someone always heads for the register when guests are waiting.
     if (queue && !register && m.role !== "floor") {
       const station = STATIONS.find((st) => st.register);
-      if (m.role === "cashier" || !this.active().some((o) => o.role === "cashier")) { this.goStation(m, station); return; }
+      if ((m.role === "cashier" || !this.active().some((o) => o.role === "cashier")) && this.canReach(m, station)) { this.goStation(m, station); return; }
     }
     if (m.role === "cashier" && m.station?.register && queue) { m.state = "work"; m.wait = 2; return; }
     if (m.role === "floor" || (m.role === "cashier" && !queue && Math.random() < 0.3)) {
       if (this.floorJob(m)) return;
       if (m.role === "floor") { this.goFloor(m, FLOOR_HOME.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 0, (Math.random() - 0.5) * 1.2)), "rest"); return; }
     }
-    const station = this.freeStation(m);
+    const station = this.freeStation(m) || (this.onDeck(m) ? null : this.freeStation(m, true));
     if (station && station !== m.station) this.goStation(m, station);
-    else { m.state = "work"; m.wait = 2 + Math.random() * 3; }
+    else if (m.station) { m.state = "work"; m.wait = 2 + Math.random() * 3; }
+    else { m.state = "rest"; m.wait = 1.5; }
   }
 
   update(t, dt) {
@@ -1319,23 +1179,49 @@ function detour(a, b, obs, depth) {
 }
 
 // Walk toward the next point of `c.path`; returns true when the path is done.
+// Everyone who walks; two walkers who meet on the floor step round each other instead of passing through.
+const MOVERS = [];
+const PERSONAL = 0.8;
 function walkStep(c, dt, speed = WALK_SPEED) {
   const target = c.path?.[0];
   if (!target) return true;
   const pos = c.fig.position;
   const to = new THREE.Vector3(target.x - pos.x, 0, target.z - pos.z);
   const dist = to.length();
-  if (dist < 0.03) { c.path.shift(); return !c.path.length; }
-  pos.addScaledVector(to.normalize(), Math.min(dist, speed * dt));
+  if (dist < (c.path.length > 1 ? 0.12 : 0.03)) { c.path.shift(); return !c.path.length; } // corners are rounded, the last point is exact
+  to.normalize();
+  const step = Math.min(dist, speed * dt);
+  let px = 0, pz = 0;
+  if (pos.z > BAR_Z && dist > 0.2) { // not on the staff deck, and not while settling onto a spot
+    for (const o of MOVERS) {
+      if (o === c || !o.fig.visible || o.state === "sit" || o.fig.position.z < BAR_Z) continue;
+      const ax = pos.x - o.fig.position.x, az = pos.z - o.fig.position.z;
+      const d = Math.hypot(ax, az);
+      if (d >= PERSONAL || d < 1e-4) continue;
+      if (ax * to.x + az * to.z > 0.25 * d) continue; // already past them
+      const k = ((PERSONAL - d) / PERSONAL) * Math.min(1, dist / 0.6) * 2.2;
+      // Away from the other, leaning to one's own right so that both pick the same side.
+      px += (ax / d * 0.6 - to.z) * k;
+      pz += (az / d * 0.6 + to.x) * k;
+    }
+  }
+  let nx = pos.x + to.x * step, nz = pos.z + to.z * step;
+  if (px || pz) {
+    const size = Math.hypot(px, pz), push = speed * dt * Math.min(1.25, size) / size;
+    const sx2 = nx + px * push, sz2 = nz + pz * push;
+    const clear = Math.abs(sx2) < W / 2 - 0.2 && Math.abs(sz2) < D / 2 - 0.2 && sz2 > BAR_Z + 0.45
+      && !NAV.obstacles().some((q) => (sx2 - q.x) ** 2 + (sz2 - q.z) ** 2 < q.r * q.r);
+    if (clear) { nx = sx2; nz = sz2; }
+  }
+  pos.x = nx; pos.z = nz;
   c.face = Math.atan2(to.x, to.z);
   c.walking = true;
   return false;
 }
 
-// Staff pose: turn, walk cycle, feet on the deck or the floor, and hands at work.
+// Staff: turn toward where they go, keep the feet on the deck or the floor, and say what the hands are doing.
 function animateFigure(m, t, dt) {
   const fig = m.fig;
-  const { legs, arms, body, head, phase } = fig.userData;
   if (m.face !== undefined) {
     let diff = m.face - fig.rotation.y;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -1343,25 +1229,7 @@ function animateFigure(m, t, dt) {
   }
   const ground = floorY(fig.position.x, fig.position.z);
   fig.position.y += (ground - fig.position.y) * Math.min(1, dt * 14);
-  m.phase = (m.phase || 0) + (m.walking ? dt * 9 : 0);
-  const swing = m.walking ? Math.sin(m.phase) : 0;
-  m.blend = THREE.MathUtils.lerp(m.blend || 0, m.walking ? 1 : 0, Math.min(1, dt * 8));
-  legs[0].rotation.x = swing * 0.55 * m.blend;
-  legs[1].rotation.x = -swing * 0.55 * m.blend;
-  body.position.y = Math.abs(Math.cos(m.phase)) * 0.035 * m.blend;
-  body.rotation.z = swing * 0.04 * m.blend;
-  head.rotation.y = m.walking ? 0 : Math.sin(t * 0.4 + phase) * 0.18;
-  let a0 = -swing * 0.45 * m.blend, a1 = swing * 0.45 * m.blend, z1 = 0.38;
-  const w = m.working;
-  if (w === "brew") { a0 = -0.75 + Math.sin(t * 5 + phase) * 0.12; a1 = -0.85 + Math.sin(t * 5 + phase + 1.4) * 0.12; }
-  else if (w === "reach") { a0 = -0.4; a1 = -1.0 + Math.sin(t * 2.4 + phase) * 0.35; }
-  else if (w === "till") { a0 = -0.55; a1 = -0.6 + Math.max(0, Math.sin(t * 7 + phase)) * 0.25; }
-  else if (w === "wipe") { a0 = -0.2; a1 = -0.95; z1 = 0.38 + Math.sin(t * 6 + phase) * 0.35; body.rotation.z = Math.sin(t * 6 + phase) * 0.03; }
-  else if (w === "serve") { a0 = -0.2; a1 = -1.15; }
-  if (m.cup?.visible && !w) a1 = -0.9;
-  arms[0].rotation.x = a0;
-  arms[1].rotation.x = a1;
-  arms[1].rotation.z = z1;
+  fig.userData.rig.work = m.working || null; // the rig does the walking, the hands at work and the cup
 }
 
 // ---------- room ----------
@@ -1533,10 +1401,11 @@ export class CafeScene {
     this.walls = buildRoom(root);
     const barZ = buildBar(root);
     this.pieces = this.buildPieces(barZ);
-    this.people = [];
     for (const piece of this.pieces) root.add(piece.object);
     this.flow = new CustomerFlow(root, this.seats);
-    root.traverse((o) => { if (o.userData?.legs && !o.userData.walker) this.people.push(o); });
+    // Every figure in the room; their rigs are moved once a frame.
+    this.figures = [];
+    root.traverse((o) => { if (o.userData?.rig) this.figures.push(o); });
 
     this.bubbles = new Bubbles(host);
     this.flow.talk = (fig, text, options) => this.bubbles.say(fig, text, this.flow.t, options);
@@ -1691,7 +1560,7 @@ export class CafeScene {
 
   // A hand-made coffee: the owner lifts an arm for a moment.
   pour() {
-    this.pourAt = this.clock.getElapsedTime();
+    this.owner.userData.rig.pourAt = this.clock.getElapsedTime();
   }
 
   resize() {
@@ -1914,7 +1783,7 @@ export class CafeScene {
     this.flow.rush();
     const guests = this.flow.people().filter((p) => p.visible);
     if (!guests.length) return;
-    guests[Math.floor(Math.random() * guests.length)].userData.hopAt = t;
+    guests[Math.floor(Math.random() * guests.length)].userData.rig.hopAt = t;
   }
 
   loop(stamp = 0) {
@@ -1929,18 +1798,10 @@ export class CafeScene {
     this.easeView(dt);
     this.flow.update(t, dt);
     this.crew.update(t, dt);
-    for (const p of this.people) {
-      if (!p.visible && !p.parent?.visible) continue;
-      const { head, arms, phase, sit, body, hopAt } = p.userData;
-      const hop = hopAt !== undefined && t - hopAt < 0.45 ? Math.sin(((t - hopAt) / 0.45) * Math.PI) : 0;
-      body.position.y = (sit ? 0.36 : 0) + hop * 0.12;
-      head.rotation.y = Math.sin(t * 0.4 + phase) * 0.18;
-      if (!sit) arms[0].rotation.x = Math.sin(t * 0.8 + phase) * 0.06;
+    for (const fig of this.figures) {
+      if (!fig.visible || fig.parent?.visible === false) continue;
+      fig.userData.rig.update(t, dt);
     }
-    // Pouring: the owner lifts an arm for a moment.
-    const since = t - (this.pourAt ?? -10);
-    const pour = since < 0.9 ? Math.sin(Math.min(1, since / 0.9) * Math.PI) : 0;
-    if (pour > 0) this.owner.userData.arms[1].rotation.x = -pour * 0.9;
     this.animateDecor(t);
     this.composer.render();
     this.bubbles.update(t, this.camera, this.size.w, this.size.h);

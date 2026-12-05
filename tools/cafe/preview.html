@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- Dev only: a close look at the figurines. Open /tools/cafe/preview.html?pose=stand|walk|sit|carry|brew|reach|till|wipe|serve|hop|talk&view=front|side|back|three with the dev server running. -->
+<html>
+<head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#ebe5dc;overflow:hidden}canvas{display:block}</style></head>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { loadFigures, figure } from "/src/cafe/figures.js";
+
+const params = new URLSearchParams(location.search);
+const pose = params.get("pose") || "stand";
+const view = params.get("view") || "three";
+const only = params.get("kind");
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#ebe5dc");
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.25;
+scene.add(new THREE.HemisphereLight("#fff4e6", "#b9a48c", 1.0));
+const sun = new THREE.DirectionalLight("#fff1dc", 3.2);
+sun.position.set(-3, 6, 4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 4, bottom: -2, near: 1, far: 20 });
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
+scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: "#c9a57e", roughness: 0.8 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+scene.add(floor);
+const camera = new THREE.PerspectiveCamera(18, innerWidth / innerHeight, 0.5, 100);
+
+await loadFigures();
+const looks = [
+  { kind: "cat", outfit: "apron", cloth: "#6b4a33" }, { kind: "rabbit", outfit: "dress", cloth: "#8fa5b8" },
+  { kind: "bear", outfit: "sweater", cloth: "#7e93a6" }, { kind: "dog", outfit: "apron", cloth: "#3d5a4c", extra: "cap" },
+  { kind: "panda", outfit: "scarf", cloth: "#b8574a" }, { kind: "graycat" },
+].filter((look) => !only || look.kind === only);
+const figs = looks.map((look, i) => {
+  const fig = figure({ ...look, seed: 3 + i * 7 });
+  fig.position.set((i - (looks.length - 1) / 2) * 0.72, 0, 0);
+  scene.add(fig);
+  const rig = fig.userData.rig;
+  if (pose === "sit") {
+    rig.sit = true;
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42), new THREE.MeshStandardMaterial({ color: "#6b4a33" }));
+    seat.position.set(fig.position.x, 0.45, 0); seat.castShadow = true; scene.add(seat);
+  }
+  if (pose === "carry") {
+    rig.carry = true;
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.075, 20), new THREE.MeshStandardMaterial({ color: "#f4f1ea", roughness: 0.3 }));
+    cup.geometry.translate(0, 0.0375, 0); cup.castShadow = true;
+    rig.hold(cup);
+  }
+  if (["brew", "reach", "till", "wipe", "serve"].includes(pose)) rig.work = pose;
+  return fig;
+});
+const yaw = { front: 0, three: 0.6, side: Math.PI / 2, back: Math.PI, top: 0.6 }[view] ?? 0.6;
+const elev = view === "top" ? 0.62 : 0.2;
+const dist = Number(params.get("dist")) || (only ? 6.5 : 14);
+const target = new THREE.Vector3(0, 0.6, 0);
+camera.position.set(Math.sin(yaw) * Math.cos(elev) * dist, 0.6 + Math.sin(elev) * dist, Math.cos(yaw) * Math.cos(elev) * dist);
+camera.lookAt(target);
+const clock = new THREE.Clock();
+let t = Number(params.get("t")) || 0;
+const fixed = params.has("t");
+window.__step = (dt = 1 / 60, n = 1) => {
+  for (let i = 0; i < n; i++) {
+    t += dt;
+    figs.forEach((fig, j) => {
+      const rig = fig.userData.rig;
+      if (pose === "walk") fig.position.z = ((t * 1.05 + j * 0.13) % 3) - 1.5;
+      if (pose === "hop" && t - rig.hopAt > 1.2) rig.hopAt = t;
+      if (pose === "talk" && t > rig.talkUntil) rig.say(t, 3);
+      rig.update(t, dt);
+    });
+  }
+  if (pose === "walk" && only) { const z = figs[0].position.z; camera.position.z += z - target.z; target.z = z; }
+  renderer.render(scene, camera);
+};
+window.__step(1 / 60, 90);
+window.__ready = true;
+if (!params.has("still")) (function loop() { requestAnimationFrame(loop); window.__step(Math.min(0.05, clock.getDelta())); })();
+</script>
+</body>
+</html>

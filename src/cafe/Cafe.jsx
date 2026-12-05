@@ -97,7 +97,7 @@ function Scene({ save, sceneRef, onTap, insets, prefs }) {
   const key = JSON.stringify(counts);
   useEffect(() => {
     let disposed = false;
-    import("./scene.js").then(({ CafeScene }) => {
+    import("./scene.js").then(async (module) => { await module.loadFigures(); return module; }).then(({ CafeScene }) => {
       if (disposed || !host.current) return;
       try {
         const scene = new CafeScene(host.current);

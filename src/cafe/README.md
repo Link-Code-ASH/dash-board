@@ -49,8 +49,8 @@ marble, slats, chalk menu), RoomEnvironment reflections, a soft sun plus a windo
 frame's shadow on the floor, soft contact patches under figures, tables and plants, a light bloom on bulbs, tilt-shift
 blur, a gentle grade and SMAA, rendered at 1.5–2× pixel ratio. No screen-space AO or film grain: both crawled
 ("자글거림") when the camera moved.
-Staff and guests are original flocked-fur animal figurines (`animal()`: cat, gray cat, bear, rabbit, dog, panda)
-with bead eyes and cloth outfits; they sit on chairs or stand behind the bar on a hidden step.
+Staff and guests are original flocked-fur animal figurines (cat, gray cat, bear, rabbit, dog, panda) with bead eyes
+and cloth outfits. They are all the same sculpted, rigged body: see "Figures" below.
 The room is 9 × 7.4 m (`W`, `D`); free-standing things keep their old place in proportion (`sx`, `sz`).
 Camera: drag to orbit (a drag across the stage is a full turn), right-drag or shift-drag to pan, wheel or pinch to zoom, the button to reset (no double-click).
 Dragging moves the view directly with the pointer; only wheel zoom and reset ease (`easeView`). While the view moves
@@ -65,6 +65,30 @@ when guests queue, and orders are taken only while someone stands there. The cas
 server (parttimer 10) step down through the gap at the bar's end to bring treats to seated guests or wipe empty tables.
 `setLevel(staffCounts)` shows each piece once its line reaches a count (see `buildPieces`); `pour()` plays the
 hand-brew moment (an arm lift).
+The deck is one lane, so staff only move to a station nobody stands in front of (`canReach`) and never pass
+through each other. On the floor, walkers step round each other, each to their own right (`walkStep`, `MOVERS`), and
+guests waiting for their cup each get a spot of their own along the bar.
+
+## Figures (`figures.js`, `figures.glb`, `tools/cafe/`)
+One base figure made in Blender, with small variations on top (애쉬's request, 2026-12-05).
+- `tools/cafe/figure_model.py` builds `src/cafe/figures.glb` (about 1.2 MB, a static file of the site, nothing in
+  Supabase). Run it with Blender's Python module: `pip install bpy`, then `python tools/cafe/figure_model.py`
+  (about a minute). It sculpts the body, four heads (cat, bear, rabbit, dog; ears fused in), eyes, noses, mouths,
+  three tails and the clothes (sweater, dress, apron, scarf, cap, helmet), and skins everything to one 35-bone
+  skeleton (spine, neck, head, arms, legs, tail, ears, eyes). The file is packed small (16-bit positions, 8-bit
+  normals and weights). Vertex colours are masks, not colours: R = lighter fur, G = pattern, B = pink inner ear.
+- `figures.js` loads the file once (`loadFigures`, awaited before the scene is built) and `figure({ kind, outfit,
+  cloth, extra, seed })` joins the parts a look needs into three skinned meshes (fur, glossy face parts, cloth) on
+  its own copy of the skeleton. A look is data in `SPECIES`: which head and tail, fur colours, how the masks are
+  used (panda patches, dog ears), tummy width, head size. To add an animal that fits an existing head, add a row
+  there; a new head shape, tail or outfit is a new mesh in the Blender script.
+- `Rig` moves the skeleton. Poses are written in the figure's own axes as if the arms hung straight down, a few
+  numbers per pose that ease into each other. Walking is driven by how far the figure really moved (no sliding
+  feet); on top come breathing, looking around, blinking, ear flicks and tail sway. The game only sets
+  `rig.sit`, `rig.work` (`brew`, `reach`, `till`, `wipe`, `serve`), `rig.hopAt`, `rig.pourAt`, `rig.say()` and
+  `rig.hold(object)` (a cup kept upright in the left hand, which also switches to the carrying pose).
+- `tools/cafe/preview.html` (dev server only: `/tools/cafe/preview.html?pose=walk&view=three`) shows the six looks
+  in any pose and view for checking changes to the model or the motion.
 
 ## Daily play (round 6)
 - Golden bean (`GoldenBean`, `catchBean`): floats into the free part of the room every 70–160 s for 11 s. Catching it
