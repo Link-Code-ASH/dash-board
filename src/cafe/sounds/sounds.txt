@@ -1,0 +1,15 @@
+﻿cafe-chatter.mp3	(loop 40 s, crossfade 3 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle4of5\Sonic Bat - Bars & Restaurants Ambience\SBbra_Bar E 001.wav	274 s - 317 s
+city-street.mp3	(loop 40 s, crossfade 3 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle4of5\Sonik Sound Library - Urban Life\AMBUrbn_Ambience, City, Madrid, Spain, Soft Traffic and Human Activity, Some Birds-Surround_KSL_KS016.wav	87 s - 130 s
+city-night.mp3	(loop 30 s, crossfade 3 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle2of5\Epic Stock Media - Public Spaces - Urban Life Exteriors\AMBUrbn_City Nightlife Ext Street In Reutersplatz German Walla Traffic 01_ESM_CPS.wav	2 s - 35 s
+rain.mp3	(loop 27 s, crossfade 3 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle3of5\Jake Fielding - Interior Wind Rain and Storms\RAINInt_Heavy Rain on Window,  Constant _JF_INT Storm.wav	0.3 s - 30.3 s
+musicbox.mp3	(music-box phrases A,B,C with pauses + light echo)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle4of5\Sonic Bat - Music Boxes\SBmb_Music Box A 013.wav ; C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle4of5\Sonic Bat - Music Boxes\SBmb_Music Box B 028.wav ; C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle4of5\Sonic Bat - Music Boxes\SBmb_Music Box C 059.wav	whole files
+coin.mp3	(one-shot 1.1 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle2of5\Cinematic Sound Design - UI Interaction Elements\Ting Coins.wav	0 s - 1.5 s
+coin-flip.mp3	(one-shot 0.94 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle2of5\Cinematic Sound Design - Hybrid Game & UI Elements\Foley Coin Flip Single Fast.wav	0 s - 1.5 s
+pop.mp3	(one-shot 0.65 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle2of5\Cinematic Sound Design - Interface & Infographics\Interface Pop High Short.wav	0 s - 1.5 s
+accept.mp3	(one-shot 0.44 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle2of5\Cinematic Sound Design - Interface & Infographics\Interface Accept Glassy Snap.wav	0 s - 1.5 s
+pluck.mp3	(one-shot 0.85 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle2of5\Cinematic Sound Design - User Interface\Interface Plucks Happy.wav	0 s - 1.5 s
+twinkle.mp3	(one-shot 1.81 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle2of5\Cinematic Sound Design - User Interface\Button Arp Twinkle.wav	0 s - 2 s
+fanfare.mp3	(one-shot 0.88 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle2of5\Cinematic Sound Design - Hybrid Game & UI Elements\Game Entry Happy Short.wav	0 s - 2.5 s
+bell.mp3	(one-shot 1.45 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle1of5\344 Audio - Christmas Vol. 1\MAGMisc_Magic Christmas Bells 2_344 Audio_Christmas.wav	2.15 s - 3.6 s
+click.mp3	(one-shot 0.17 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle2of5\Epic Stock Media - Board Game - Sound Set Kit for Tabletop and Digital Games\UIClick_UI Button Analog Vintage Double Click Neutral Dry Press 11_ESM_BG.wav	0 s - 1 s
+deny.mp3	(one-shot 0.8 s)	C:\Users\geniu\Music\Sonniss.com-GDC2026-GameAudioBundle2of5\Cinematic Sound Design - UI Interaction Elements\Deny Muted.wav	0 s - 1.2 s
