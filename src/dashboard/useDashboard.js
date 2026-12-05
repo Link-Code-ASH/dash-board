@@ -1462,11 +1462,17 @@ export function useDashboard(selectedDate, setSelectedDate) {
   };
 
   // groupKey puts the new category at the end of that group.
-  const addCategory = (groupKey = "") => {
+  // afterKey: put the new category right below that one, in the same group.
+  const addCategory = (groupKey = "", afterKey = "") => {
     saveData((draft) => {
       const category = { key: createKey("cat"), label: `New Category ${draft.categories.length + 1}`, yScore: 5, nScore: -2 };
       const groups = weeklyGroupsOf(draft);
-      if (groupKey && groups.groups.some((group) => group.key === groupKey)) {
+      const after = afterKey ? draft.categories.findIndex((item) => item.key === afterKey) : -1;
+      if (after >= 0) {
+        const group = groups.members[afterKey];
+        if (group && groups.groups.some((item) => item.key === group)) groups.members[category.key] = group;
+        draft.categories.splice(after + 1, 0, category);
+      } else if (groupKey && groups.groups.some((group) => group.key === groupKey)) {
         groups.members[category.key] = groupKey;
         const last = draft.categories.map((item) => groups.members[item.key]).lastIndexOf(groupKey);
         draft.categories.splice(last < 0 ? draft.categories.length : last + 1, 0, category);

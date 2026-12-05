@@ -1145,3 +1145,20 @@ html.is-col-resizing, html.is-col-resizing * { cursor: col-resize !important; us
 html body #root .hub-app.hub-app.hub-mobile .hub-memo-columns.is-split { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
 html body #root .hub-app.hub-app.hub-mobile .hub-memo-resizer { display: none; }
 html body #root .hub-app.hub-app.hub-mobile .hub-memo-columns.is-split .hub-memo-cell.hub-memo-single .memo-rich-editor { height: 280px !important; min-height: 280px !important; }
+/* Weekly: "+" under a category's delete button adds a new category right
+   below it (same group). Phones show it as a small pill under the days. */
+html body #root .hub-app.hub-app .wk-insert-below { display: grid; place-items: center; width: 26px; min-width: 26px; height: 30px; min-height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: #98a4b3; line-height: 0; }
+html body #root .hub-app.hub-app .wk-insert-below:hover { background: #ffffffcc; color: var(--fp-accent); }
+html body #root .hub-app.hub-app .wk-insert-below > span { display: none; }
+@container routine-panel (min-width: 761px) {
+  html body #root .hub-app.hub-app:not(.hub-mobile) .wk-editor .wk-cat-row > .wk-cat-scores { grid-column: 2 / 4; }
+  html body #root .hub-app.hub-app:not(.hub-mobile) .wk-editor .wk-cat-row > .wk-insert-below { grid-column: 4; grid-row: 2; align-self: center; justify-self: center; }
+}
+@container routine-panel (max-width: 760px) {
+  html body #root .hub-app.hub-app .wk-editor .wk-cat { position: relative; padding-bottom: 46px; }
+  html body #root .hub-app.hub-app .wk-editor .wk-insert-below { position: absolute; left: 50%; bottom: 10px; display: inline-flex; align-items: center; gap: 4px; width: auto; height: 28px; min-height: 28px; padding: 0 12px 0 9px; border: 1px dashed var(--fp-line); border-radius: 999px; transform: translateX(-50%); color: var(--fp-muted); font-size: 12px; font-weight: 700; line-height: 1; }
+  html body #root .hub-app.hub-app .wk-editor .wk-insert-below > span { display: inline; }
+}
+html body #root .hub-app.hub-app.hub-mobile .wk-editor .wk-cat { position: relative; padding-bottom: 46px; }
+html body #root .hub-app.hub-app.hub-mobile .wk-editor .wk-insert-below { position: absolute; left: 50%; bottom: 10px; display: inline-flex; align-items: center; gap: 4px; width: auto; height: 28px; min-height: 28px; padding: 0 12px 0 9px; border: 1px dashed var(--fp-line); border-radius: 999px; transform: translateX(-50%); color: var(--fp-muted); font-size: 12px; font-weight: 700; line-height: 1; }
+html body #root .hub-app.hub-app.hub-mobile .wk-editor .wk-insert-below > span { display: inline; }

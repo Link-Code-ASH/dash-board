@@ -359,6 +359,7 @@ function WeeklyEditor({ kind, heading, toggle }) {
                 <ScoreInput choice="N" label={row.label} value={row.nScore} onChange={(value) => d.updateCategory(row.key, "nScore", value)} />
               </div>
               <button type="button" className="routine-delete-button" disabled={all.length <= 1} aria-label={`${row.label} ${noun} 삭제`} onClick={() => d.removeCategory(row.key)}><Trash2 size={18} /></button>
+              <button type="button" className="wk-insert-below" aria-label={`${row.label} 바로 아래에 ${noun} 추가`} title={`바로 아래에 ${noun} 추가`} onClick={() => d.addCategory("", row.key)}><Plus size={16} /><span>아래에 추가</span></button>
             </header>
             <div className="wk-days">
               {weekDays.map((day) => <WeeklyDay key={day.key} day={day} label={row.label} today={selectedWeekday === day.key} selectedDate={d.selectedDate}
