@@ -2,14 +2,15 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncEx
 import {
   ArrowBigUpDash, Armchair, Bike, Building2, Cake, ChevronDown, ChevronUp, Cloud, CloudOff, Coffee, Croissant, CupSoda,
   Flame, Gift, Globe, Hand, Heart, Lock, LocateFixed, Sparkles, Sprout, Star, Store, Timer, TrendingUp, UserRound, Users, X, Zap,
+  BookOpen, Cat, Check, Clock, Disc3, Fish, Flower2, Frame, Gem, LampFloor, Lightbulb, Sofa, Trophy,
 } from "lucide-react";
 import { useHubRuntime } from "../hub/context.jsx";
 import { registerBackupProvider } from "../hub/moduleRegistry.js";
 import { celebrate } from "../hub/celebrate.js";
-import { STAFF, STAR_BONUS, TIER_OWN } from "./data.js";
+import { DECOR, DECOR_BONUS, STAFF, STAR_BONUS, TIER_OWN } from "./data.js";
 import {
   REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, duration, openNewTown, owned, price, rates, regularDelay,
-  rushActive, serveRegular, stageOf, starsOnOffer, tap, upgradesOnOffer, won,
+  buyDecor, placed, rushActive, serveRegular, stageOf, starsOnOffer, tap, upgradesOnOffer, won,
 } from "./model.js";
 import { createCafeStore } from "./store.js";
 import { cafeLock, localCafeStorage } from "./storage.js";
@@ -83,7 +84,8 @@ function Scene({ save, sceneRef, onTap, insets }) {
   tapRef.current = onTap;
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
-  const counts = save?.staff || {};
+  // What the room shows: staff/equipment counts plus "decor:<id>" for each interior piece you own.
+  const counts = { ...(save?.staff || {}), ...Object.fromEntries((save?.decor || []).map((id) => [`decor:${id}`, 1])) };
   const key = JSON.stringify(counts);
   useEffect(() => {
     let disposed = false;
@@ -215,6 +217,35 @@ function UpgradeList({ live, onBuy }) {
   );
 }
 
+const DECOR_LOOK = {
+  "sill-plants": [Sprout, "#5f9a5a"], "floor-lamp": [LampFloor, "#c9a25a"], "table-flowers": [Flower2, "#d77a8f"],
+  "wall-clock": [Clock, "#8a5a3c"], "record-player": [Disc3, "#3b2a1e"], bookshelf: [BookOpen, "#a8452f"],
+  "neon-sign": [Lightbulb, "#f08a2c"], aquarium: [Fish, "#3f7fa8"], painting: [Frame, "#c9a25a"],
+  "cat-tower": [Cat, "#8a7a6a"], chandelier: [Gem, "#b89252"], trophy: [Trophy, "#d9a23c"],
+};
+
+// Interior pieces: everything you own, then the next few to buy (cheapest first).
+function DecorList({ live, onBuy }) {
+  const mine = DECOR.filter((item) => placed(live, item.id));
+  const next = DECOR.filter((item) => !placed(live, item.id)).slice(0, 4);
+  return (
+    <div className="cf-upgrade-grid" aria-label="인테리어">
+      {[...next, ...mine].map((item) => {
+        const [icon, color] = DECOR_LOOK[item.id] || [Sofa, "#8a5a3c"];
+        const done = placed(live, item.id);
+        const can = !done && live.cash >= item.cost;
+        return (
+          <button key={item.id} className={`cf-upgrade${can ? " is-ready" : ""}${done ? " is-done" : ""}`} disabled={!can} onClick={(event) => onBuy(item.id, event)}>
+            <span className="cf-upgrade-top"><Badge icon={icon} color={color} /><span className="cf-tag">+{Math.round(DECOR_BONUS * 100)}%</span></span>
+            <b>{item.name}</b>
+            {done ? <span className="cf-buy is-done"><Check size={18} strokeWidth={3} /></span> : <span className="cf-buy">{won(item.cost)}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function TownCard({ live, onMove }) {
   const [asking, setAsking] = useState(false);
   const gain = starsOnOffer(live);
@@ -318,6 +349,10 @@ function CafeGame() {
     store.act((current, t) => buyStaff(current, id, step, t));
     celebrate(event.currentTarget, { point: event.clientX ? event : null });
   };
+  const decorate = (id, event) => {
+    store.act((current, t) => buyDecor(current, id, t));
+    celebrate(event.currentTarget, { point: event.clientX ? event : null });
+  };
   const upgrade = (id, event) => {
     store.act((current, t) => buyUpgrade(current, id, t));
     celebrate(event.currentTarget, { point: event.clientX ? event : null });
@@ -339,7 +374,8 @@ function CafeGame() {
   // The next thing to unlock, shown as a bar under the money.
   const nextLine = STAFF.find((line) => !owned(live, line.id));
   const goal = nextLine ? { line: nextLine, icon: LOOK[nextLine.id][0], color: LOOK[nextLine.id][1], share: Math.min(1, live.cash / price(nextLine, 0, 1)) } : null;
-  const tabs = [["staff", "직원", Users, 0], ["upgrades", "업그레이드", ArrowBigUpDash, offerCount], ["town", "이사", Store, 0]];
+  const decorCount = DECOR.filter((item) => !placed(live, item.id) && item.cost <= live.cash).length;
+  const tabs = [["staff", "직원", Users, 0], ["upgrades", "업그레이드", ArrowBigUpDash, offerCount], ["decor", "인테리어", Sofa, decorCount], ["town", "이사", Store, 0]];
   const synced = !/실패|필요|이 기기에 저장/.test(status || "");
 
   return (
@@ -409,6 +445,7 @@ function CafeGame() {
             <div className="cf-panel-body">
               {tab === "staff" && <StaffList save={live} live={live} step={step} onBuy={buy} />}
               {tab === "upgrades" && <UpgradeList live={live} onBuy={upgrade} />}
+              {tab === "decor" && <DecorList live={live} onBuy={decorate} />}
               {tab === "town" && <TownCard live={live} onMove={move} />}
             </div>
           )}

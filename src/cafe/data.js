@@ -8,6 +8,24 @@ export const STAR_BONUS = 0.02; // each reputation star: +2% to everything
 export const STAR_UNIT = 1e12; // stars = cube root of lifetime sales / STAR_UNIT (first useful move around day 4–6)
 export const OFFLINE_CAP_MS = 12 * 3600 * 1000;
 
+// Interior pieces bought once with money. Each one appears in the room and adds DECOR_BONUS to all sales.
+// They are furniture you own, so they move with you to a new town.
+export const DECOR_BONUS = 0.03;
+export const DECOR = [
+  { id: "sill-plants", name: "창가 화분", cost: 3e4 },
+  { id: "floor-lamp", name: "스탠드 조명", cost: 4e5 },
+  { id: "table-flowers", name: "테이블 꽃병", cost: 5e6 },
+  { id: "wall-clock", name: "벽시계", cost: 6e7 },
+  { id: "record-player", name: "레코드 플레이어", cost: 8e8 },
+  { id: "bookshelf", name: "책장", cost: 1e10 },
+  { id: "neon-sign", name: "네온 사인", cost: 1.5e11 },
+  { id: "aquarium", name: "어항", cost: 2e12 },
+  { id: "painting", name: "명화 액자", cost: 3e13 },
+  { id: "cat-tower", name: "고양이 타워", cost: 5e14 },
+  { id: "chandelier", name: "샹들리에", cost: 8e15 },
+  { id: "trophy", name: "황금 원두 트로피", cost: 1.2e17 },
+];
+
 export const STAFF = [
   { id: "parttimer", name: "알바생", note: "주문 받고 커피를 날라요", cost: 1.5e4, rate: 1e2 },
   { id: "espresso", name: "에스프레소 머신", note: "한 번에 두 잔씩 뽑아요", cost: 2.7e5, rate: 7e2 },

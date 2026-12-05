@@ -857,6 +857,230 @@ export class CustomerFlow {
 }
 const easeOut = (k) => 1 - (1 - k) ** 3;
 
+
+// ---------- interior pieces (bought in the 인테리어 tab) ----------
+
+// A canvas drawn once and used as a texture.
+function paint(w, h, draw) {
+  const el = document.createElement("canvas");
+  el.width = w; el.height = h;
+  draw(el.getContext("2d"), w, h);
+  const texture = new THREE.CanvasTexture(el);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+function smallPot(seed, color) {
+  const rand = seeded(seed);
+  const pot = lathe([[0, 0], [0.06, 0], [0.075, 0.11], [0.08, 0.12], [0, 0.11]], mat(`spot-${color}`, () => std(color, 0.8)), 24);
+  const leaf = mat("leaf", () => std("#4f7a45", 0.55, 0, { side: THREE.DoubleSide }));
+  const g = group(pot);
+  for (let i = 0; i < 9; i++) {
+    const a = rand() * Math.PI * 2;
+    g.add(at(shadowed(new THREE.Mesh(new THREE.SphereGeometry(1, 8, 5), leaf)), Math.cos(a) * 0.04, 0.14 + rand() * 0.12, Math.sin(a) * 0.04, -a));
+    g.children.at(-1).scale.set(0.05, 0.008, 0.025);
+    g.children.at(-1).rotation.z = -0.6 - rand() * 0.6;
+  }
+  return g;
+}
+
+function sillPlants() {
+  const g = group(...[[-0.8, "#d7cbb8", 1], [0, "#b98a6a", 2], [0.8, "#e9e3d8", 3]].map(([z, c, seed]) => at(smallPot(seed, c), 0, 0, z / 1.6)));
+  g.scale.setScalar(1.6);
+  return g;
+}
+
+function floorLamp() {
+  const brass = mat("brass", () => std("#b89252", 0.3, 0.9));
+  const shade = lathe([[0.12, 0], [0.2, -0.3], [0.205, -0.3], [0.125, 0.005]], mat("lampshade", () => std("#f1e4cc", 0.9, 0, { side: THREE.DoubleSide, emissive: "#ffcf8a", emissiveIntensity: 0.35 })), 32);
+  shade.position.y = 1.62;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), mat("bulb", () => new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: "#ffd79a", emissiveIntensity: 6 })));
+  bulb.position.y = 1.42;
+  const light = new THREE.PointLight("#ffcf8a", 1.2, 3, 1.6);
+  light.position.y = 1.35;
+  return group(at(cyl(0.16, 0.18, 0.03, brass), 0, 0.015, 0), at(cyl(0.012, 0.012, 1.45, brass, 10), 0, 0.74, 0), shade, bulb, light);
+}
+
+function vase(seed) {
+  const rand = seeded(seed);
+  const glass = mat("vase", () => std("#e8efe9", 0.15, 0, { transparent: true, opacity: 0.75 }));
+  const g = group(lathe([[0, 0], [0.035, 0], [0.04, 0.05], [0.02, 0.11], [0.022, 0.13], [0, 0.12]], glass, 20));
+  const colors = ["#e9a6a0", "#f2d17a", "#f4f1ea", "#c98fb8"];
+  for (let i = 0; i < 4; i++) {
+    const a = rand() * Math.PI * 2, r = 0.015 + rand() * 0.02;
+    g.add(at(cyl(0.003, 0.003, 0.12, mat("stem", () => std("#5b7a45", 0.8)), 5), Math.cos(a) * r, 0.17, Math.sin(a) * r));
+    g.add(at(shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), mat(`petal-${i}`, () => std(colors[i], 0.7)))), Math.cos(a) * r * 1.6, 0.235 + rand() * 0.02, Math.sin(a) * r * 1.6));
+  }
+  return g;
+}
+
+function wallClock() {
+  const face = paint(256, 256, (g, w) => {
+    g.fillStyle = "#f8f3ea"; g.beginPath(); g.arc(w / 2, w / 2, w / 2, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#3b2a1e";
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.lineWidth = i % 3 ? 4 : 9;
+      g.beginPath(); g.moveTo(w / 2 + Math.sin(a) * 100, w / 2 - Math.cos(a) * 100); g.lineTo(w / 2 + Math.sin(a) * (i % 3 ? 112 : 118), w / 2 - Math.cos(a) * (i % 3 ? 112 : 118)); g.stroke();
+    }
+  });
+  const rim = lathe([[0, 0], [0.3, 0], [0.31, 0.02], [0.3, 0.05], [0.27, 0.05], [0.27, 0.01], [0, 0.01]], mat("clockrim", () => std("#5a3a28", 0.45)), 48);
+  rim.rotation.x = Math.PI / 2;
+  const dial = new THREE.Mesh(new THREE.CircleGeometry(0.275, 48), std("#ffffff", 0.8, 0, { map: face }));
+  dial.position.z = 0.012;
+  const handM = mat("clockhand", () => std("#2a211d", 0.5));
+  const hour = new THREE.Group(), minute = new THREE.Group();
+  hour.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.13, 0.006), handM), 0, 0.055, 0));
+  minute.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.2, 0.006), handM), 0, 0.09, 0));
+  hour.position.z = 0.02; minute.position.z = 0.026;
+  const g = group(rim, dial, hour, minute, at(cyl(0.018, 0.018, 0.02, handM, 12), 0, 0, 0.03));
+  g.children.at(-1).rotation.x = Math.PI / 2;
+  g.userData.hands = { hour, minute };
+  return g;
+}
+
+function recordPlayer() {
+  const wood = mat("recordwood", () => std("#7a4e33", 0.45));
+  const vinyl = cyl(0.13, 0.13, 0.008, mat("vinyl", () => std("#141414", 0.25, 0.2)), 40);
+  vinyl.position.y = 0.085;
+  vinyl.add(at(cyl(0.045, 0.045, 0.002, mat("label", () => std("#c0644a", 0.6)), 24), 0, 0.005, 0));
+  const arm = group(at(cyl(0.015, 0.015, 0.04, mat("steel", () => std("#d8d8dc", 0.22, 1)), 10), 0, 0.1, 0),
+    at(new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.2), mat("steel", () => std("#d8d8dc", 0.22, 1))), 0, 0.12, -0.08));
+  arm.position.set(0.15, 0, 0.1); arm.rotation.y = 0.5;
+  const g = group(at(rbox(0.42, 0.08, 0.34, 0.012, wood), 0, 0.04, 0), at(vinyl, -0.03, 0, 0), arm);
+  g.userData.vinyl = vinyl;
+  return g;
+}
+
+function bookshelf() {
+  const wood = mat("shelfwood", () => std("#6b4a33", 0.55));
+  const g = new THREE.Group();
+  const w = 1.0, h = 1.75, d = 0.32;
+  g.add(at(rbox(w, h, 0.03, 0.01, wood), 0, h / 2, -d / 2 + 0.015));
+  for (const x of [-w / 2, w / 2]) g.add(at(rbox(0.04, h, d, 0.01, wood), x, h / 2, 0));
+  const rand = seeded(77);
+  const colors = ["#a8452f", "#3f5d4a", "#2f3b55", "#c9a25a", "#d8c7a6", "#7e93a6", "#8a6fb0"];
+  for (let r = 0; r < 5; r++) {
+    const y = 0.04 + r * 0.42;
+    g.add(at(rbox(w, 0.035, d, 0.008, wood), 0, y, 0));
+    if (r === 4) break;
+    let x = -w / 2 + 0.05;
+    while (x < w / 2 - 0.1) {
+      const bw = 0.03 + rand() * 0.04, bh = 0.24 + rand() * 0.1;
+      if (rand() < 0.12) { x += 0.08; continue; }
+      g.add(at(rbox(bw, bh, 0.22, 0.004, mat(`book-${Math.floor(rand() * colors.length)}`, () => std(colors[Math.floor(rand() * colors.length)], 0.75))), x + bw / 2, y + 0.02 + bh / 2, 0.01));
+      x += bw + 0.004;
+    }
+  }
+  return g;
+}
+
+function neonSign() {
+  const glow = paint(512, 192, (g, w, h) => {
+    g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+    g.font = "italic 700 120px Georgia, serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.shadowColor = "#ffb3a0"; g.shadowBlur = 24;
+    g.fillStyle = "#fff1ea"; g.fillText("Coffee", w / 2, h / 2 + 6);
+  });
+  const backing = rbox(1.15, 0.46, 0.03, 0.02, mat("neonback", () => std("#2a211d", 0.6)));
+  const tube = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.4),
+    new THREE.MeshStandardMaterial({ color: "#000", emissive: "#ff8a6e", emissiveMap: glow, emissiveIntensity: 2.6, transparent: true, alphaMap: glow }));
+  tube.position.z = 0.018;
+  return group(backing, tube);
+}
+
+function aquarium() {
+  const wood = mat("cabinet", () => std("#e9e3d8", 0.6));
+  const g = new THREE.Group();
+  g.add(at(rbox(1.0, 0.7, 0.45, 0.02, wood), 0, 0.35, 0));
+  const water = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.42, 0.36), new THREE.MeshPhysicalMaterial({ color: "#9fd3d6", roughness: 0.05, transmission: 0.4, transparent: true, opacity: 0.45 }));
+  water.position.y = 0.7 + 0.23;
+  const sand = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.36), mat("sand", () => std("#e3d3a8", 1)));
+  sand.position.y = 0.73;
+  const rim = mat("tankrim", () => std("#2a211d", 0.4, 0.3));
+  g.add(sand, water, at(new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.03, 0.4), rim), 0, 1.165, 0), at(new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.025, 0.4), rim), 0, 0.712, 0));
+  const weed = mat("weed", () => std("#4f8a45", 0.6));
+  for (const x of [-0.32, -0.25, 0.3]) g.add(at(shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.2, 4, 6), weed)), x, 0.86, -0.08));
+  const fish = [];
+  const colors = ["#f08a2c", "#f2c14e", "#e5533d"];
+  for (let i = 0; i < 3; i++) {
+    const f = group(ellipsoid(0.035, 0.022, 0.012, mat(`fish-${i}`, () => std(colors[i], 0.4)), 12));
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.03, 6), mat(`fish-${i}`, () => std(colors[i], 0.4)));
+    tail.rotation.z = Math.PI / 2; tail.position.x = -0.045;
+    f.add(tail);
+    f.userData = { y: 0.84 + i * 0.09, speed: 0.6 + i * 0.25, phase: i * 2.1 };
+    g.add(f); fish.push(f);
+  }
+  g.userData.fish = fish;
+  return g;
+}
+
+function painting() {
+  const art = paint(320, 240, (g, w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#f3d9b1"); sky.addColorStop(0.55, "#e9b78f"); sky.addColorStop(1, "#c98f6a");
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#fff4dc"; g.beginPath(); g.arc(w * 0.7, h * 0.35, 26, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#7f8f6a"; g.beginPath(); g.moveTo(0, h * 0.75); g.quadraticCurveTo(w * 0.3, h * 0.5, w * 0.6, h * 0.72); g.lineTo(w, h * 0.62); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    g.fillStyle = "#5d6d4c"; g.beginPath(); g.moveTo(0, h * 0.88); g.quadraticCurveTo(w * 0.5, h * 0.7, w, h * 0.86); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+  });
+  const gold = mat("goldframe", () => std("#c9a25a", 0.3, 0.8));
+  const canvas = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.6), std("#ffffff", 0.85, 0, { map: art }));
+  canvas.position.z = 0.022;
+  return group(rbox(0.96, 0.74, 0.04, 0.015, gold), canvas);
+}
+
+function catTower() {
+  const post = mat("sisal", () => std("#c9ad80", 0.95));
+  const pad = mat("carpet", () => std("#a8b5a0", 0.95));
+  const g = new THREE.Group();
+  g.add(at(rbox(0.7, 0.05, 0.55, 0.02, pad), 0, 0.025, 0));
+  g.add(at(cyl(0.05, 0.05, 0.75, post, 16), -0.18, 0.4, 0), at(cyl(0.05, 0.05, 1.2, post, 16), 0.2, 0.62, -0.05));
+  g.add(at(rbox(0.5, 0.05, 0.42, 0.02, pad), -0.12, 0.78, 0.02));
+  g.add(at(cyl(0.22, 0.24, 0.07, pad, 28), 0.18, 1.24, -0.04));
+  const kitty = animal({ kind: "graycat", sit: true, seed: 55 });
+  kitty.scale.setScalar(0.42);
+  kitty.position.set(0.18, 1.12, -0.04);
+  g.add(kitty);
+  return g;
+}
+
+function chandelier(drop = 0.85) {
+  const brass = mat("brass", () => std("#b89252", 0.3, 0.9));
+  const g = new THREE.Group();
+  g.add(at(cyl(0.006, 0.006, drop, mat("cord", () => std("#1d1d1f", 0.6)), 6), 0, -drop / 2, 0));
+  const ring = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.015, 8, 40), brass));
+  ring.rotation.x = Math.PI / 2; ring.position.y = -drop;
+  g.add(ring, at(cyl(0.03, 0.05, 0.14, brass, 16), 0, -drop + 0.05, 0));
+  const bulbM = mat("bulb", () => new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: "#ffd79a", emissiveIntensity: 6 }));
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const x = Math.cos(a) * 0.32, z = Math.sin(a) * 0.32;
+    g.add(at(cyl(0.025, 0.02, 0.05, brass, 10), x, -drop + 0.03, z));
+    g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), bulbM), x, -drop + 0.08, z));
+  }
+  const light = new THREE.PointLight("#ffcf8a", 2.2, 4.5, 1.6);
+  light.position.y = -drop - 0.1;
+  g.add(light);
+  g.children.forEach((c) => { if (c.isMesh) c.castShadow = false; });
+  return g;
+}
+
+function trophy() {
+  const gold = mat("gold", () => std("#e2b54a", 0.2, 1));
+  const cupM = lathe([[0, 0], [0.07, 0], [0.07, 0.02], [0.02, 0.035], [0.015, 0.09], [0.05, 0.11], [0.08, 0.2], [0.075, 0.21], [0.045, 0.12], [0, 0.11]], gold, 32);
+  const handles = [-1, 1].map((sx) => {
+    const h = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 8, 16, Math.PI), gold));
+    h.position.set(sx * 0.08, 0.16, 0); h.rotation.z = sx * -Math.PI / 2;
+    return h;
+  });
+  const bean = ellipsoid(0.025, 0.018, 0.035, mat("bean", () => std("#5a3a28", 0.5)), 12);
+  bean.position.y = 0.215;
+  return group(cupM, ...handles, bean);
+}
+
 // ---------- staff who move about and work ----------
 
 // Places behind the bar: x along the deck, which way to face, and what the hands do there.
@@ -1299,9 +1523,9 @@ export class CafeScene {
     add(at(menu, backX + 1.45, 2.2, -D / 2 + 0.03)).userData.wall = "back";
     // Pendants hang from the (unseen) ceiling over the bar; they step aside with the back wall.
     add(group(...[-1.15, 0, 1.15].map((x) => at(pendant(0.95), BAR_X + x, WALL_H, barZ)))).userData.wall = "back";
-    add(at(plant(1, 1.3), -W / 2 + 0.35, 0, BAR_Z + 1.1));
+    add(at(plant(1, 1.3), -W / 2 + 0.35, 0, BAR_Z + 1.1), ["decor:aquarium", -1]);
     add(at(plant(2, 0.9, "#b98a6a"), W / 2 - 0.5, 0, -D / 2 + 0.6), ["roaster", -1]);
-    add(at(plant(3, 1.1), -W / 2 + 0.4, 0, D / 2 - 0.4));
+    add(at(plant(3, 1.1), -W / 2 + 0.4, 0, D / 2 - 0.4), ["decor:bookshelf", -1]);
     // Staff behind the bar (they walk between stations, see StaffCrew). The owner (you) is always there.
     this.owner = staff(animal({ kind: "cat", outfit: "apron", cloth: "#6b4a33", seed: 21 }), BAR_X + 0.9, null, "bar");
     staff(animal({ kind: "rabbit", outfit: "apron", cloth: "#3d5a4c", extra: "cap", seed: 31 }), BAR_R - 0.35, ["parttimer", 1], "cashier");
@@ -1336,6 +1560,29 @@ export class CafeScene {
     add(at(frames(3), -W / 2 + 0.02, 1.85, -D / 2 + 1.9), ["branch", 1]).userData.wall = "left";
     add(at(sacks(), W / 2 - 0.7, 0, sz(-1.6), 0.3), ["farm", 1]);
     add(at(worldMap(), BAR_R + 2.6, 2.3, -D / 2 + 0.02), ["global", 1]).userData.wall = "back";
+
+    // Interior pieces (decor). Each is shown once it is bought.
+    const decor = (object, id, wall) => { const o = add(object, [`decor:${id}`, 1]); if (wall) o.userData.wall = wall; o.userData.decor = id; return o; };
+    decor(at(sillPlants(), -W / 2 + 0.13, 0.92, WIN_Z), "sill-plants", "left");
+    decor(at(floorLamp(), -W / 2 + 0.35, 0, -0.25), "floor-lamp");
+    this.wallClock = decor(at(wallClock(), -W / 2 + 0.01, 2.35, -D / 2 + 0.75, Math.PI / 2), "wall-clock", "left");
+    this.record = decor(at(recordPlayer(), BAR_X + 1.85, BACK_H, -D / 2 + 0.32, 0.2), "record-player");
+    decor(at(bookshelf(), -W / 2 + 0.17, 0, D / 2 - 0.65, Math.PI / 2), "bookshelf");
+    decor(at(neonSign(), BAR_R + 1.25, 2.4, -D / 2 + 0.02), "neon-sign", "back");
+    this.tank = decor(at(aquarium(), -W / 2 + 0.24, 0, -1.0, Math.PI / 2), "aquarium");
+    decor(at(painting(), -W / 2 + 0.02, 2.45, D / 2 - 0.65, Math.PI / 2), "painting", "left");
+    decor(at(catTower(), W / 2 - 0.42, 0, 0.2, -Math.PI / 2), "cat-tower");
+    decor(at(chandelier(), -1.95, WALL_H, 1.85), "chandelier");
+    decor(at(trophy(), backX - 1.62 + 1.1, 2.37, -D / 2 + 0.13), "trophy", "back");
+    // Flowers on every table (they show with their table).
+    this.vases = [];
+    for (const piece of list) {
+      if (!piece.object.userData.seats) continue;
+      const v = at(vase(this.vases.length + 3), 0.02, 0.74, -0.02);
+      v.visible = false;
+      piece.object.add(v);
+      this.vases.push(v);
+    }
     return list;
   }
 
@@ -1346,11 +1593,17 @@ export class CafeScene {
       const [id, n] = need;
       return n < 0 ? !(counts[id] > 0) : (counts[id] || 0) >= n;
     };
+    const t = this.clock.getElapsedTime();
     for (const piece of this.pieces) {
+      const was = piece.shown;
       piece.shown = meets(piece.need) && meets(piece.object.userData.alsoNeeds);
       piece.object.visible = piece.shown && !this.hiddenWalls?.[piece.object.userData.wall];
+      // Something new set down in the shop pops into place (not on first load).
+      if (this.levelSet && piece.shown && !was) { piece.popAt = t; piece.base ||= piece.object.scale.clone(); this.wake(); }
     }
-    this.flow.setLevel(counts);
+    this.levelSet = true;
+    for (const v of this.vases) v.visible = counts["decor:table-flowers"] > 0;
+    this.flow.setLevel(Object.fromEntries(Object.entries(counts).filter(([id]) => !id.startsWith("decor:"))));
   }
 
   // A hand-made coffee: the owner lifts an arm for a moment.
@@ -1590,8 +1843,36 @@ export class CafeScene {
     const since = t - (this.pourAt ?? -10);
     const pour = since < 0.9 ? Math.sin(Math.min(1, since / 0.9) * Math.PI) : 0;
     if (pour > 0) this.owner.userData.arms[1].rotation.x = -pour * 0.9;
+    this.animateDecor(t);
     this.composer.render();
     this.bubbles.update(t, this.camera, this.size.w, this.size.h);
+  }
+
+  // Small life in the interior pieces: the clock tells the real time, the record spins, fish swim; new pieces pop in.
+  animateDecor(t) {
+    if (this.wallClock.visible) {
+      const now = new Date();
+      const m = now.getMinutes() + now.getSeconds() / 60;
+      this.wallClock.userData.hands.minute.rotation.z = -(m / 60) * Math.PI * 2;
+      this.wallClock.userData.hands.hour.rotation.z = -(((now.getHours() % 12) + m / 60) / 12) * Math.PI * 2;
+    }
+    if (this.record.visible) this.record.userData.vinyl.rotation.y = -t * 3.5;
+    if (this.tank.visible) {
+      for (const f of this.tank.userData.fish) {
+        const { y, speed, phase } = f.userData;
+        const k = t * speed * 0.5 + phase;
+        f.position.set(Math.sin(k) * 0.34, y + Math.sin(k * 2.3) * 0.02, Math.cos(k * 0.7) * 0.08);
+        f.rotation.y = Math.cos(k) >= 0 ? 0 : Math.PI;
+      }
+    }
+    for (const piece of this.pieces) {
+      if (piece.popAt === undefined) continue;
+      const k = (t - piece.popAt) / 0.45;
+      if (k >= 1) { piece.object.scale.copy(piece.base); piece.popAt = undefined; continue; }
+      const c = 1.70158, e = 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2; // ease out with a little overshoot
+      piece.object.scale.copy(piece.base).multiplyScalar(Math.max(0.01, e));
+      this.wake();
+    }
   }
 
   dispose() {

@@ -10,6 +10,9 @@ and when the shop is big enough, reopen in a new town for permanent reputation s
   Buy 1, 10 or as many as you can afford.
 - **업그레이드**: five ×2 tiers per line (own 1/10/25/50/100), tap upgrades, menu upgrades (all sales +x%),
   and regular-customer upgrades. Only unlocked, unbought ones are offered, cheapest first.
+- **인테리어** (`DECOR` in `data.js`): 12 pieces bought once with money (창가 화분 3만 … 황금 원두 트로피 1.2경). Each appears
+  in the room (`buildPieces`, `decor:<id>` flags in `setLevel`) and adds +3% (`DECOR_BONUS`) to all sales and taps. Saved
+  as `save.decor` (list of ids); they are kept when moving to a new town. New pieces pop into place.
 - **단골 손님**: while the page is visible, every ~100–220 s a regular shows up for 14 s. Serving gives a tip or a
   45 s rush (all sales ×5).
 - **새 동네에서 다시 열기** (prestige): stars = ⌊∛(lifetime sales / 1조)⌋; each star adds +2% to everything.

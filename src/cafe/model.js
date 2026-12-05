@@ -1,4 +1,4 @@
-import { GROWTH, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES } from "./data.js";
+import { DECOR, DECOR_BONUS, GROWTH, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES } from "./data.js";
 
 // Pure game rules: every function takes a save and returns a new one, so they can be tested without a browser.
 export const VERSION = 1;
@@ -10,12 +10,13 @@ export const REGULAR_STAY_MS = 14000;
 
 const staffById = new Map(STAFF.map((line) => [line.id, line]));
 const upgradeById = new Map(UPGRADES.map((upgrade) => [upgrade.id, upgrade]));
+const decorById = new Map(DECOR.map((item) => [item.id, item]));
 const finite = (value, fallback = 0) => (Number.isFinite(value) && value >= 0 ? value : fallback);
 
 export function newSave(now = Date.now()) {
   return {
     version: VERSION, id: SAVE_ID, cash: 0, run: 0, allTime: 0, cups: 0, regulars: 0,
-    staff: {}, upgrades: [], stars: 0, towns: 0, rush: null,
+    staff: {}, upgrades: [], decor: [], stars: 0, towns: 0, rush: null,
     at: now, createdAt: now, runStartedAt: now,
   };
 }
@@ -34,6 +35,7 @@ export function validateSave(value) {
     cash: finite(value.cash), run: finite(value.run), allTime: finite(value.allTime), cups: finite(value.cups),
     regulars: finite(value.regulars), staff,
     upgrades: [...new Set(Array.isArray(value.upgrades) ? value.upgrades.filter((id) => typeof id === "string") : [])],
+    decor: [...new Set(Array.isArray(value.decor) ? value.decor.filter((id) => typeof id === "string") : [])],
     stars: Number.isInteger(value.stars) && value.stars > 0 ? value.stars : 0,
     towns: Number.isInteger(value.towns) && value.towns > 0 ? value.towns : 0,
     rush, at: finite(value.at, now), createdAt: finite(value.createdAt, now), runStartedAt: finite(value.runStartedAt, now),
@@ -42,6 +44,9 @@ export function validateSave(value) {
 
 export const owned = (save, id) => save.staff[id] || 0;
 export const has = (save, id) => save.upgrades.includes(id);
+export const placed = (save, id) => (save.decor || []).includes(id);
+// All sales multiplier from the interior pieces you own.
+export const decorMultiplier = (save) => 1 + DECOR_BONUS * (save.decor || []).filter((id) => decorById.has(id)).length;
 
 export function starMultiplier(save) {
   return 1 + save.stars * STAR_BONUS;
@@ -49,7 +54,7 @@ export function starMultiplier(save) {
 
 // Earnings per second (without a rush) and per hand-made cup, plus each line's share.
 export function rates(save) {
-  let all = starMultiplier(save);
+  let all = starMultiplier(save) * decorMultiplier(save);
   let tapX = 1;
   let tapRate = 0;
   const lineX = {};
@@ -68,7 +73,7 @@ export function rates(save) {
     lines[line.id] = value;
     perSec += value;
   }
-  const perTap = TAP_BASE * tapX * starMultiplier(save) + perSec * tapRate;
+  const perTap = TAP_BASE * tapX * starMultiplier(save) * decorMultiplier(save) + perSec * tapRate;
   return { perSec, perTap, lines, each: Object.fromEntries(STAFF.map((line) => [line.id, line.rate * (lineX[line.id] || 1) * all])) };
 }
 
@@ -149,6 +154,15 @@ export function buyUpgrade(save, id, now = Date.now()) {
   const current = advance(save, now);
   if (has(current, id) || !unlocked(current, upgrade) || current.cash < upgrade.cost) return current;
   return { ...current, cash: current.cash - upgrade.cost, upgrades: [...current.upgrades, id] };
+}
+
+// Interior pieces: bought once, kept when moving to a new town.
+export function buyDecor(save, id, now = Date.now()) {
+  const item = decorById.get(id);
+  if (!item) throw new Error("없는 인테리어입니다.");
+  const current = advance(save, now);
+  if (placed(current, id) || current.cash < item.cost) return current;
+  return { ...current, cash: current.cash - item.cost, decor: [...(current.decor || []), id] };
 }
 
 // ---- regular customers (the occasional bonus) ----

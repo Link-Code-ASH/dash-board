@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  advance, affordable, buyStaff, buyUpgrade, catchUp, newSave, openNewTown, preferred, price, rates, serveRegular,
+  advance, affordable, buyDecor, buyStaff, buyUpgrade, catchUp, newSave, openNewTown, preferred, price, rates, serveRegular,
   starsOnOffer, tap, upgradesOnOffer, validateSave, won,
 } from "../src/cafe/model.js";
-import { OFFLINE_CAP_MS, STAFF, STAR_UNIT, TAP_BASE, UPGRADES } from "../src/cafe/data.js";
+import { DECOR, DECOR_BONUS, OFFLINE_CAP_MS, STAFF, STAR_UNIT, TAP_BASE, UPGRADES } from "../src/cafe/data.js";
 import { createCafeStore } from "../src/cafe/store.js";
 
 const T0 = Date.parse("2026-12-04T00:00:00Z");
@@ -168,4 +168,21 @@ test("two devices: the one that sold more is kept, the other becomes a recovery 
   assert.equal(cloud.box.row.revision, 2);
   await a.sync();
   assert.equal(a.getSnapshot().save.cups, 51);
+});
+
+test("interior pieces are bought once, add to all sales and move with you to a new town", () => {
+  const t = 1e12;
+  let save = { ...newSave(t), cash: DECOR[0].cost * 3, staff: { parttimer: 10 } };
+  const before = rates(save).perSec;
+  save = buyDecor(save, DECOR[0].id, t);
+  assert.deepEqual(save.decor, [DECOR[0].id]);
+  assert.equal(save.cash, DECOR[0].cost * 2);
+  assert.ok(Math.abs(rates(save).perSec - before * (1 + DECOR_BONUS)) < 1e-6);
+  assert.equal(buyDecor(save, DECOR[0].id, t).cash, save.cash, "the same piece twice");
+  assert.equal(buyDecor({ ...save, cash: 0 }, DECOR[1].id, t).decor.length, 1, "not enough money");
+  const moved = openNewTown({ ...save, allTime: STAR_UNIT * 8 }, t);
+  assert.deepEqual(moved.decor, [DECOR[0].id]);
+  assert.deepEqual(validateSave({ ...newSave(t), decor: undefined }).decor, []);
+  assert.deepEqual(validateSave({ ...newSave(t), decor: ["x", 3, "x"] }).decor, ["x"], "unknown ids are kept, junk dropped");
+  assert.ok(new Set(DECOR.map((d) => d.id)).size === DECOR.length);
 });
