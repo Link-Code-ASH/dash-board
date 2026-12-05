@@ -3,18 +3,24 @@ import {
   ArrowBigUpDash, Armchair, Bike, Building2, Cake, ChevronDown, ChevronUp, Cloud, CloudOff, Coffee, Croissant, CupSoda,
   Flame, Gift, Globe, Hand, Heart, Lock, LocateFixed, Sparkles, Sprout, Star, Store, Timer, TrendingUp, UserRound, Users, X, Zap,
   BookOpen, Cat, Check, Clock, Disc3, Fish, Flower2, Frame, Gem, LampFloor, Lightbulb, Sofa, Trophy,
+  BarChart3, CalendarCheck, Medal, ScrollText, Settings,
 } from "lucide-react";
 import { useHubRuntime } from "../hub/context.jsx";
 import { registerBackupProvider } from "../hub/moduleRegistry.js";
 import { celebrate } from "../hub/celebrate.js";
-import { DECOR, DECOR_BONUS, STAFF, STAR_BONUS, TIER_OWN } from "./data.js";
 import {
-  REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, duration, openNewTown, owned, price, rates, regularDelay,
-  buyDecor, placed, rushActive, serveRegular, stageOf, starsOnOffer, tap, upgradesOnOffer, won,
+  ACHIEVE_BONUS, BEAN_EVERY_MS, BEAN_STAY_MS, DECOR, DECOR_BONUS, FEVER_X, STAFF, STAR_BONUS, TIER_OWN,
+} from "./data.js";
+import {
+  COMBO_GAP_MS, REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, catchBean, checkAchievements,
+  claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
+  owned, price, rates, regularDelay, buyDecor, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
+  upgradesOnOffer, won,
 } from "./model.js";
 import { createCafeStore } from "./store.js";
 import { cafeLock, localCafeStorage } from "./storage.js";
 import { cafeCloud } from "./cloud.js";
+import { AchievementsDialog, Dock, GoldenBean, LoginDialog, MissionsDialog, SettingsDialog, StatsDialog, missionState } from "./Extras.jsx";
 import "./cafe.css";
 
 const noSubscribe = () => () => {};
@@ -77,13 +83,15 @@ function useNow(interval = 100) {
   return now;
 }
 
-function Scene({ save, sceneRef, onTap, insets }) {
+function Scene({ save, sceneRef, onTap, insets, prefs }) {
   const host = useRef(null);
   const [error, setError] = useState("");
   const tapRef = useRef(onTap);
   tapRef.current = onTap;
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
   // What the room shows: staff/equipment counts plus "decor:<id>" for each interior piece you own.
   const counts = { ...(save?.staff || {}), ...Object.fromEntries((save?.decor || []).map((id) => [`decor:${id}`, 1])) };
   const key = JSON.stringify(counts);
@@ -95,6 +103,8 @@ function Scene({ save, sceneRef, onTap, insets }) {
         const scene = new CafeScene(host.current);
         scene.setLevel(counts);
         scene.setInsets(insetsRef.current);
+        scene.setBubbles(prefsRef.current.bubbles);
+        scene.setQuality(prefsRef.current.quality);
         scene.onClick = (point) => tapRef.current?.(point);
         sceneRef.current = scene;
         if (import.meta.env.DEV) window.__cafeScene = scene;
@@ -104,6 +114,8 @@ function Scene({ save, sceneRef, onTap, insets }) {
   }, []);
   useEffect(() => { sceneRef.current?.setLevel(counts); }, [key]);
   useEffect(() => { sceneRef.current?.setInsets(insets); }, [insets.top, insets.right, insets.bottom, insets.left]);
+  useEffect(() => { sceneRef.current?.setBubbles(prefs.bubbles); }, [prefs.bubbles]);
+  useEffect(() => { sceneRef.current?.setQuality(prefs.quality); }, [prefs.quality]);
   return (
     <div className="cf-stage" ref={host}>
       {error && <p className="cf-stage-error">{error}</p>}
@@ -153,6 +165,9 @@ function StaffList({ save, live, step, onBuy }) {
   // Every line you own, plus the next one to discover.
   const firstLocked = STAFF.findIndex((line) => !owned(save, line.id));
   const shown = STAFF.filter((line, index) => owned(save, line.id) || index <= Math.max(0, firstLocked));
+  // The best buy right now: the line whose next unit pays itself back soonest.
+  const payback = (line) => price(line, owned(live, line.id), 1) / Math.max(1e-9, r.each[line.id] || line.rate);
+  const best = shown.length > 1 ? shown.reduce((a, b) => (payback(b) < payback(a) ? b : a)).id : null;
   return (
     <ul className="cf-lines" aria-label="직원·설비">
       {shown.map((line) => {
@@ -169,6 +184,7 @@ function StaffList({ save, live, step, onBuy }) {
                 <span className="cf-line-top">
                   <b>{line.name}</b>
                   {have > 0 && <span className="cf-lv">{have}</span>}
+                  {line.id === best && <span className="cf-best">추천</span>}
                 </span>
                 {have > 0
                   ? <span className="cf-line-sub"><span className="cf-bar"><i style={{ width: `${Math.round(milestone(have).share * 100)}%` }} /><span>{milestone(have).label}</span></span><span className="cf-rate">+{won(r.lines[line.id] || 0)}/초</span></span>
@@ -272,6 +288,15 @@ function TownCard({ live, onMove }) {
   );
 }
 
+// Per-device display settings (not game progress, so they stay out of the save).
+const PREFS_KEY = "hub-cafe-prefs";
+function loadPrefs() {
+  try { return { bubbles: true, quality: "high", ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; }
+  catch { return { bubbles: true, quality: "high" }; }
+}
+const SETTLED = /동기화됨|연결됨|이 기기에 저장|불러왔습니다/;
+const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
+
 function CafeGame() {
   useGameFont();
   const { save, ready, status, welcome, store } = useCafeStore();
@@ -279,14 +304,43 @@ function CafeGame() {
   const sceneRef = useRef(null);
   const gameRef = useRef(null);
   const panelRef = useRef(null);
+  const comboRef = useRef({ n: 0, at: 0 });
+  const askedLogin = useRef("");
   const [tab, setTab] = useState("staff");
   const [step, setStep] = useState(1);
   const [open, setOpen] = useState(true);
   const [pops, setPops] = useState([]);
   const [insets, setInsets] = useState({ top: 0, right: 0, bottom: 0, left: 0 });
   const [regular, setRegular] = useState(null); // { until }
-  const [notice, setNotice] = useState(null);
+  const [bean, setBean] = useState(null); // { x, y, until } in pixels of the game area
+  const [fever, setFever] = useState(null); // { until }
+  const [combo, setCombo] = useState({ n: 0, at: 0 });
+  const [notices, setNotices] = useState([]);
+  const [dialog, setDialog] = useState(null);
+  const [prefs, setPrefsState] = useState(loadPrefs);
+  const insetsRef = useRef(insets);
+  insetsRef.current = insets;
   const live = useMemo(() => (save ? advance(save, now) : null), [save, now]);
+  const setPrefs = (next) => {
+    setPrefsState(next);
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* private mode: keep for this visit only */ }
+  };
+  const say = (text, kind = "") => {
+    const id = Math.random().toString(36).slice(2);
+    setNotices((list) => [...list.slice(-2), { id, text, kind }]);
+    setTimeout(() => setNotices((list) => list.filter((n) => n.id !== id)), 4200);
+  };
+  // Every game action: start today's mission count if needed, apply it, then record any achievement it reached.
+  const play = (transform) => {
+    let fresh = [];
+    const next = store.act((current, t) => {
+      const result = checkAchievements(transform(startDay(current, t), t));
+      fresh = result.fresh;
+      return result.save;
+    });
+    for (const a of fresh) say(`${a.name} +${Math.round(ACHIEVE_BONUS * 100)}%`, "award");
+    return next;
+  };
 
   // Regular customers drop by now and then while the page is in view.
   useEffect(() => {
@@ -306,11 +360,56 @@ function CafeGame() {
     const timer = setTimeout(() => setRegular(null), regular.until - Date.now());
     return () => clearTimeout(timer);
   }, [regular]);
+
+  // Golden beans float into the free part of the room now and then (the first one fairly soon).
   useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 4200);
+    if (!ready) return;
+    let timer;
+    const plan = (delay) => {
+      timer = setTimeout(() => {
+        const box = gameRef.current?.getBoundingClientRect();
+        const pad = insetsRef.current;
+        if (box && document.visibilityState === "visible") {
+          const x0 = pad.left + (box.width - pad.left - pad.right) * 0.3, x1 = box.width - pad.right - 70;
+          const y0 = pad.top + 90, y1 = box.height - pad.bottom - 90;
+          if (x1 > x0 && y1 > y0) setBean({ x: Math.round(between([x0, x1])), y: Math.round(between([y0, y1])), until: Date.now() + BEAN_STAY_MS });
+        }
+        plan(between(BEAN_EVERY_MS));
+      }, delay);
+    };
+    plan(between([20000, 40000]));
     return () => clearTimeout(timer);
-  }, [notice]);
+  }, [ready]);
+  useEffect(() => {
+    if (!bean) return;
+    const timer = setTimeout(() => setBean(null), bean.until - Date.now());
+    return () => clearTimeout(timer);
+  }, [bean]);
+  useEffect(() => {
+    if (!fever) return;
+    const timer = setTimeout(() => setFever(null), fever.until - Date.now());
+    return () => clearTimeout(timer);
+  }, [fever]);
+
+  // Achievements that come from time passing (total sales) are checked every few seconds.
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setInterval(() => {
+      const current = store.getSnapshot().save;
+      if (!current || document.visibilityState !== "visible") return;
+      if (checkAchievements(advance(current, Date.now())).fresh.length) play((c, t) => advance(c, t));
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [ready, store]);
+
+  // Attendance pops up once a day, after the account's save has been checked (never over a fresh, unsynced one).
+  useEffect(() => {
+    if (!ready || !live || dialog || !SETTLED.test(status || "")) return;
+    const day = dayKey(now);
+    if (askedLogin.current === day || !loginDue(live, now)) return;
+    askedLogin.current = day;
+    setDialog("login");
+  }, [ready, status, live?.login?.day, dialog, dayKey(now)]);
 
   // Keep the diorama framed in the space the panel leaves: beside it on wide screens, above it on phones.
   useEffect(() => {
@@ -332,43 +431,63 @@ function CafeGame() {
   const r = rates(live);
   const rush = rushActive(live, now);
   const stage = stageOf(live);
+  const feverOn = fever && fever.until > now;
+  const comboOn = combo.n >= 5 && now - combo.at < COMBO_GAP_MS + 150;
   const offerCount = upgradesOnOffer(live).filter((u) => u.cost <= live.cash).length;
-  // A click anywhere on the shop brews a cup: the gain floats up from that spot and a guest gives a little hop.
-  const tapAt = (point) => {
-    const gained = r.perTap * (rush ? live.rush.x : 1);
-    store.act((current, t) => tap(current, t));
-    sceneRef.current?.pour();
-    sceneRef.current?.cheer();
+  const popAt = (clientX, clientY, text, kind = "") => {
     const box = gameRef.current?.getBoundingClientRect();
     if (!box) return;
     const id = Math.random().toString(36).slice(2);
-    setPops((list) => [...list.slice(-14), { id, x: Math.round(point.clientX - box.left), y: Math.round(point.clientY - box.top), text: won(gained) }]);
+    setPops((list) => [...list.slice(-14), { id, kind, x: Math.round(clientX - box.left), y: Math.round(clientY - box.top), text }]);
     setTimeout(() => setPops((list) => list.filter((pop) => pop.id !== id)), 900);
   };
-  const buy = (id, step, event) => {
-    store.act((current, t) => buyStaff(current, id, step, t));
-    celebrate(event.currentTarget, { point: event.clientX ? event : null });
+  // A click anywhere on the shop brews a cup. Quick clicks build a combo; a fever multiplies hand-made cups.
+  const tapAt = (point) => {
+    const t = Date.now();
+    const c = comboRef.current;
+    c.n = t - c.at < COMBO_GAP_MS ? c.n + 1 : 1;
+    c.at = t;
+    setCombo({ n: c.n, at: t });
+    const mult = comboMultiplier(c.n) * (fever && fever.until > t ? FEVER_X : 1);
+    const gained = tapValue(live, t, mult);
+    const n = c.n;
+    play((current, time) => tap(current, time, 1, { mult, combo: n }));
+    sceneRef.current?.pour();
+    sceneRef.current?.cheer();
+    popAt(point.clientX, point.clientY, `+${won(gained)}`, mult >= FEVER_X ? "fever" : "");
   };
-  const decorate = (id, event) => {
-    store.act((current, t) => buyDecor(current, id, t));
-    celebrate(event.currentTarget, { point: event.clientX ? event : null });
-  };
-  const upgrade = (id, event) => {
-    store.act((current, t) => buyUpgrade(current, id, t));
-    celebrate(event.currentTarget, { point: event.clientX ? event : null });
-  };
+  const celebrateAt = (event) => celebrate(event.currentTarget, { point: event.clientX ? event : null });
+  const buy = (id, step, event) => { play((current, t) => buyStaff(current, id, step, t)); celebrateAt(event); };
+  const decorate = (id, event) => { play((current, t) => buyDecor(current, id, t)); celebrateAt(event); };
+  const upgrade = (id, event) => { play((current, t) => buyUpgrade(current, id, t)); celebrateAt(event); };
   const serve = () => {
     let result;
-    store.act((current, t) => { result = serveRegular(current, t); return result.save; });
+    play((current, t) => { result = serveRegular(current, t); return result.save; });
     setRegular(null);
-    setNotice(result.kind === "tip"
-      ? `팁 +${won(result.amount)}원`
-      : `손님이 몰려와요! ×5 · ${Math.round(result.amount / 1000)}초`);
+    say(result.kind === "tip" ? `팁 +${won(result.amount)}원` : `손님이 몰려와요! ×5 · ${Math.round(result.amount / 1000)}초`);
+  };
+  const grabBean = (event) => {
+    let result;
+    play((current, t) => { result = catchBean(current, t); return result.save; });
+    setBean(null);
+    if (result.kind === "cash") { say(`황금 원두 +${won(result.amount)}원`, "gold"); popAt(event.clientX, event.clientY, `+${won(result.amount)}`, "fever"); }
+    else if (result.kind === "rush") say("황금 원두 · 매출 ×3 · 30초", "gold");
+    else { setFever({ until: Date.now() + result.amount }); say(`피버! 직접 내리기 ×${result.x}`, "gold"); }
+  };
+  const claim = (id, event) => {
+    let result;
+    play((current, t) => { result = claimMission(current, id, t); return result.save; });
+    if (result.amount > 0) { celebrateAt(event); say(result.all ? `올클리어! +${won(result.amount)}원` : `미션 보상 +${won(result.amount)}원`, "gold"); }
+  };
+  const attend = (event) => {
+    let result;
+    play((current, t) => { result = claimLogin(current, t); return result.save; });
+    if (result.amount > 0) { celebrateAt(event); say(`출석 ${result.streak}일째 +${won(result.amount)}원`, "gold"); }
   };
   const move = () => {
     const before = live.stars;
-    const next = store.act((current, t) => openNewTown(current, t));
-    setNotice(`새 동네 오픈! 별 +${next.stars - before}`);
+    const next = play((current, t) => openNewTown(current, t));
+    say(`새 동네 오픈! 별 +${next.stars - before}`);
   };
   const rushLeft = rush ? Math.ceil((live.rush.until - now) / 1000) : 0;
   // The next thing to unlock, shown as a bar under the money.
@@ -377,48 +496,68 @@ function CafeGame() {
   const decorCount = DECOR.filter((item) => !placed(live, item.id) && item.cost <= live.cash).length;
   const tabs = [["staff", "직원", Users, 0], ["upgrades", "업그레이드", ArrowBigUpDash, offerCount], ["decor", "인테리어", Sofa, decorCount], ["town", "이사", Store, 0]];
   const synced = !/실패|필요|이 기기에 저장/.test(status || "");
+  const missions = missionState(live, now);
+  const due = loginDue(live, now);
+  const dock = [
+    { id: "missions", label: "미션", icon: ScrollText, color: "#d0613f", dot: missions.ready },
+    { id: "login", label: "출석", icon: CalendarCheck, color: "#3f7fa8", dot: due },
+    { id: "achieve", label: "업적", icon: Medal, color: "#c68f22", dot: 0 },
+    { id: "stats", label: "기록", icon: BarChart3, color: "#5f8a6e", dot: 0 },
+    { id: "settings", label: "설정", icon: Settings, color: "#8a7a6a", dot: 0 },
+  ];
+  const close = () => setDialog(null);
 
   return (
     <div className="cf-room">
       <div className="cf-game" ref={gameRef}>
-        <Scene save={live} sceneRef={sceneRef} onTap={tapAt} insets={insets} />
+        <Scene save={live} sceneRef={sceneRef} onTap={tapAt} insets={insets} prefs={prefs} />
         <div className="cf-pops" aria-hidden="true">
-          {pops.map((pop) => <span key={pop.id} className="cf-pop" style={{ left: pop.x, top: pop.y }}>+{pop.text}</span>)}
+          {pops.map((pop) => <span key={pop.id} className={`cf-pop${pop.kind ? ` is-${pop.kind}` : ""}`} style={{ left: pop.x, top: pop.y }}>{pop.text}</span>)}
         </div>
+        {bean && <GoldenBean bean={bean} onCatch={grabBean} />}
 
-        <header className="cf-hud">
-          <div className="cf-hud-top">
-            <span className="cf-stage-name">{stage.name}</span>
-            <span className="cf-stars" title="명성 별"><Star size={13} strokeWidth={2.4} />{live.stars}</span>
-            <span className="cf-sync" title={status}>{synced ? <Cloud size={13} /> : <CloudOff size={13} />}</span>
-          </div>
-          <div className="cf-hud-money"><span className="cf-coin" aria-hidden="true">₩</span><b>{won(live.cash)}</b></div>
-          <div className="cf-hud-rate">
-            <span className="cf-income"><TrendingUp size={14} strokeWidth={2.6} />{won(r.perSec * (rush ? live.rush.x : 1))}/초</span>
-            {rush && <span className="cf-rush"><Zap size={13} strokeWidth={2.6} />×{live.rush.x} {rushLeft}초</span>}
-          </div>
-          {goal && (
-            <div className="cf-goal" title={goal.line.name}>
-              <span className="cf-goal-ico" style={{ "--hue": goal.color }}><goal.icon size={14} strokeWidth={2.6} /></span>
-              <span className="cf-goal-bar"><i style={{ width: `${Math.round(goal.share * 100)}%` }} /></span>
+        <div className="cf-left">
+          <header className="cf-hud">
+            <div className="cf-hud-top">
+              <span className="cf-stage-name">{stage.name}</span>
+              <span className="cf-stars" title="명성 별"><Star size={15} strokeWidth={2.4} />{live.stars}</span>
+              <span className="cf-sync" title={status}>{synced ? <Cloud size={15} /> : <CloudOff size={15} />}</span>
             </div>
-          )}
-        </header>
+            <div className="cf-hud-money"><span className="cf-coin" aria-hidden="true">₩</span><b>{won(live.cash)}</b></div>
+            <div className="cf-hud-rate">
+              <span className="cf-income"><TrendingUp size={16} strokeWidth={2.6} />{won(r.perSec * (rush ? live.rush.x : 1))}/초</span>
+              {rush && <span className="cf-rush"><Zap size={15} strokeWidth={2.6} />×{live.rush.x} {rushLeft}초</span>}
+              {feverOn && <span className="cf-fever"><Flame size={15} strokeWidth={2.6} />×{FEVER_X} {Math.ceil((fever.until - now) / 1000)}초</span>}
+              {comboOn && <span className="cf-combo">콤보 {combo.n} ×{comboMultiplier(combo.n).toFixed(1)}</span>}
+            </div>
+            {goal && (
+              <div className="cf-goal" title={goal.line.name}>
+                <span className="cf-goal-ico" style={{ "--hue": goal.color }}><goal.icon size={16} strokeWidth={2.6} /></span>
+                <span className="cf-goal-bar"><i style={{ width: `${Math.round(goal.share * 100)}%` }} /></span>
+              </div>
+            )}
+          </header>
+          <Dock items={dock} onOpen={setDialog} />
+        </div>
 
         <div className="cf-corner">
-          {regular && <button className="cf-regular" onClick={serve}><Sparkles size={18} strokeWidth={2.4} />단골 손님!</button>}
-          <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={20} strokeWidth={2.4} /></button>
+          {regular && <button className="cf-regular" onClick={serve}><Sparkles size={20} strokeWidth={2.4} />단골 손님!</button>}
+          <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={22} strokeWidth={2.4} /></button>
         </div>
 
-        {(welcome || notice) && (
+        {(welcome || notices.length > 0) && (
           <div className="cf-toasts">
             {welcome && (
               <div className="cf-toast" role="status">
-                <span><Timer size={14} />{duration(welcome.away)} <b>+{won(welcome.gained)}원</b></span>
-                <button className="cf-icon" onClick={() => store.dismissWelcome()} aria-label="닫기"><X size={15} /></button>
+                <span><Timer size={16} />{duration(welcome.away)} <b>+{won(welcome.gained)}원</b></span>
+                <button className="cf-icon" onClick={() => store.dismissWelcome()} aria-label="닫기"><X size={16} /></button>
               </div>
             )}
-            {notice && <div className="cf-toast" role="status"><span>{notice}</span></div>}
+            {notices.map((n) => (
+              <div key={n.id} className={`cf-toast${n.kind ? ` is-${n.kind}` : ""}`} role="status">
+                <span>{n.kind === "award" && <Medal size={18} strokeWidth={2.6} />}{n.kind === "award" ? `업적 · ${n.text}` : n.text}</span>
+              </div>
+            ))}
           </div>
         )}
 
@@ -431,7 +570,7 @@ function CafeGame() {
               </button>
             ))}
             <button className="cf-fold" onClick={() => setOpen(!open)} aria-label={open ? "접기" : "펴기"}>
-              {open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+              {open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
             </button>
           </div>
           {open && tab === "staff" && (
@@ -450,6 +589,12 @@ function CafeGame() {
             </div>
           )}
         </aside>
+
+        {dialog === "missions" && <MissionsDialog live={live} now={now} onClaim={claim} onClose={close} />}
+        {dialog === "login" && <LoginDialog live={live} now={now} due={due} onClaim={attend} onClose={close} />}
+        {dialog === "achieve" && <AchievementsDialog live={live} onClose={close} />}
+        {dialog === "stats" && <StatsDialog live={live} now={now} onClose={close} />}
+        {dialog === "settings" && <SettingsDialog prefs={prefs} setPrefs={setPrefs} status={status} synced={synced} onClose={close} />}
       </div>
     </div>
   );

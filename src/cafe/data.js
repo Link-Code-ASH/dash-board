@@ -104,3 +104,42 @@ export const STAGES = [
   { from: "farm", name: "농장 직영 체인" },
   { from: "global", name: "글로벌 카페 브랜드" },
 ];
+
+// ---- daily missions, attendance, achievements, golden beans ----
+
+// Three missions a day are picked from these (by date). `stat` is counted from the start of the day.
+export const MISSION_TEMPLATES = [
+  { id: "brew", name: "커피 {n}잔 직접 내리기", stat: "cups", goals: [60, 120, 250] },
+  { id: "hire", name: "직원·설비 {n}개 늘리기", stat: "hires", goals: [10, 25, 50] },
+  { id: "upgrade", name: "업그레이드 {n}개 사기", stat: "buys", goals: [1, 2, 3] },
+  { id: "regular", name: "단골 손님 {n}명 맞이하기", stat: "regulars", goals: [1, 2, 3] },
+  { id: "bean", name: "황금 원두 {n}개 줍기", stat: "beans", goals: [1, 2, 4] },
+  { id: "combo", name: "콤보 {n} 달성하기", stat: "combo", goals: [20, 40, 70] },
+];
+export const MISSION_REWARD_SEC = 600; // each mission pays 10 minutes of sales (at least MISSION_REWARD_MIN)
+export const MISSION_REWARD_MIN = 2e4;
+export const ALL_MISSIONS_BONUS_SEC = 1200; // finishing all three pays 20 minutes more
+
+// Attendance: once a day, more for a streak (up to 7 days).
+export const LOGIN_REWARD_SEC = 300;
+export const LOGIN_REWARD_MIN = 1e4;
+
+// Achievements: reached once, kept for good, each +1% to all sales.
+export const ACHIEVE_BONUS = 0.01;
+const achieve = (stat, label, goals, names) => goals.map((goal, i) => ({ id: `${stat}-${i + 1}`, stat, goal, name: names[i], label }));
+export const ACHIEVEMENTS = [
+  ...achieve("cups", "직접 내린 커피", [100, 1000, 10000, 100000], ["첫 단골 만들기", "손목 스냅", "바리스타의 손", "전설의 핸드드립"]),
+  ...achieve("allTime", "누적 매출", [1e6, 1e9, 1e12, 1e15, 1e18], ["백만장자 사장님", "10억 카페", "1조 클럽", "천조 그룹", "커피 제국"]),
+  ...achieve("regulars", "단골 손님", [5, 25, 100], ["단골 생김", "동네 사랑방", "모두의 아지트"]),
+  ...achieve("towns", "이사 횟수", [1, 5, 10], ["첫 이사", "떠돌이 사장님", "전국 투어"]),
+  ...achieve("decor", "인테리어", [3, 6, 12], ["꾸미기 시작", "감성 카페", "인테리어 완성"]),
+  ...achieve("beans", "황금 원두", [1, 10, 50], ["반짝이는 원두", "원두 사냥꾼", "황금 손"]),
+  ...achieve("combo", "최고 콤보", [30, 60, 100], ["리듬 타기", "손이 안 보여", "콤보 마스터"]),
+  ...achieve("staffRun", "한 가게 직원·설비", [50, 200, 500], ["작은 팀", "북적이는 가게", "대형 매장"]),
+];
+
+// Golden coffee beans float by now and then; catching one gives a prize.
+export const BEAN_EVERY_MS = [70000, 160000];
+export const BEAN_STAY_MS = 11000;
+export const FEVER_X = 10; // hand-made coffee ×10 for a while
+export const FEVER_MS = 15000;

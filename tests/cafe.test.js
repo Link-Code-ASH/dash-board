@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  advance, affordable, buyDecor, buyStaff, buyUpgrade, catchUp, newSave, openNewTown, preferred, price, rates, serveRegular,
+  advance, affordable, buyDecor, buyStaff, buyUpgrade, catchBean, catchUp, checkAchievements, claimLogin, claimMission,
+  comboMultiplier, dayKey, loginDue, missionProgress, missionsFor, rates as ratesOf, startDay, newSave, openNewTown, preferred, price, rates, serveRegular,
   starsOnOffer, tap, upgradesOnOffer, validateSave, won,
 } from "../src/cafe/model.js";
 import { DECOR, DECOR_BONUS, OFFLINE_CAP_MS, STAFF, STAR_UNIT, TAP_BASE, UPGRADES } from "../src/cafe/data.js";
@@ -185,4 +186,66 @@ test("interior pieces are bought once, add to all sales and move with you to a n
   assert.deepEqual(validateSave({ ...newSave(t), decor: undefined }).decor, []);
   assert.deepEqual(validateSave({ ...newSave(t), decor: ["x", 3, "x"] }).decor, ["x"], "unknown ids are kept, junk dropped");
   assert.ok(new Set(DECOR.map((d) => d.id)).size === DECOR.length);
+});
+
+test("daily missions count from the start of the day and pay once", () => {
+  const t = new Date(2026, 11, 5, 10).getTime();
+  let save = startDay({ ...newSave(t), cups: 500 }, t);
+  const missions = missionsFor(dayKey(t));
+  assert.equal(missions.length, 3);
+  assert.equal(new Set(missions.map((m) => m.id)).size, 3);
+  const brew = { id: "brew", stat: "cups", goal: 5 };
+  save = tap(save, t, 5);
+  assert.equal(missionProgress(save, brew), 5);
+  const m = missions[0];
+  const notYet = claimMission(save, m.id, t);
+  if (missionProgress(save, m) < m.goal) assert.equal(notYet.amount, 0);
+  // Fake the progress and claim.
+  const ready = { ...save, cups: save.cups + 10000, regulars: 100, stats: { hires: 1e4, buys: 100, beans: 100, combo: 999 }, today: { ...save.today, combo: 999 } };
+  const first = claimMission(ready, m.id, t);
+  assert.ok(first.amount >= 2e4);
+  assert.equal(claimMission(first.save, m.id, t).amount, 0, "only once");
+  // The next day starts fresh.
+  const next = startDay(first.save, t + 86400000);
+  assert.notEqual(next.today.day, first.save.today.day);
+  assert.deepEqual(next.today.claimed, []);
+});
+
+test("attendance pays once a day and counts a streak", () => {
+  const t = new Date(2026, 11, 5, 10).getTime();
+  let save = newSave(t);
+  assert.ok(loginDue(save, t));
+  const a = claimLogin(save, t);
+  assert.equal(a.streak, 1);
+  assert.ok(a.amount > 0);
+  assert.equal(claimLogin(a.save, t + 1000).amount, 0);
+  const b = claimLogin(a.save, t + 86400000);
+  assert.equal(b.streak, 2);
+  const c = claimLogin(b.save, t + 3 * 86400000);
+  assert.equal(c.streak, 1, "a missed day restarts the streak");
+});
+
+test("golden beans, combo and achievements", () => {
+  const t = 1e12;
+  const save = { ...newSave(t), staff: { parttimer: 10 } };
+  const cash = catchBean(save, t, () => 0.1);
+  assert.equal(cash.kind, "cash");
+  assert.equal(cash.save.stats.beans, 1);
+  assert.equal(catchBean(save, t, () => 0.7).kind, "rush");
+  assert.equal(catchBean(save, t, () => 0.95).kind, "fever");
+  assert.equal(comboMultiplier(0), 1);
+  assert.equal(comboMultiplier(100), 3);
+  assert.equal(comboMultiplier(500), 3);
+  const tapped = tap(save, t, 1, { mult: 2, combo: 12 });
+  assert.equal(tapped.cash, ratesOf(save).perTap * 2);
+  assert.equal(tapped.stats.combo, 12);
+  const { save: done, fresh } = checkAchievements({ ...save, cups: 150 });
+  assert.ok(fresh.some((a) => a.id === "cups-1"));
+  assert.ok(ratesOf(done).perSec > ratesOf(save).perSec);
+  assert.equal(checkAchievements(done).fresh.length, 0);
+  // Old saves without the new fields read fine.
+  const old = validateSave({ version: 1, cash: 5, staff: {}, upgrades: [], at: t });
+  assert.deepEqual(old.achieved, []);
+  assert.deepEqual(old.stats, {});
+  assert.equal(old.today, null);
 });

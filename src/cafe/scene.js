@@ -457,7 +457,8 @@ export function animal({ kind = "cat", outfit = null, cloth = "#3d5a4c", seed = 
     body.add(apron);
     body.add(at(rbox(0.2, 0.16, 0.03, 0.01, clothM), 0, 0.47, 0.17)).children.at(-1).rotation.x = -0.25;
   } else if (outfit === "dress") {
-    const skirt = lathe([[0, 0.34], [0.2, 0.34], [0.25, 0.2], [0.3, 0.02], [0.29, 0], [0.24, 0.02], [0, 0.02]], clothM, 40);
+    // A short A-line dress that hugs the body and ends above the legs (no flat hem disc around the feet).
+    const skirt = lathe([[0, 0.42], [0.2, 0.42], [0.245, 0.32], [0.262, 0.2], [0.262, 0.17], [0.25, 0.16]], mat(`cloth2-${cloth}`, () => std(cloth, 0.88, 0, { side: THREE.DoubleSide })), 40);
     skirt.scale.z = 0.88; skirt.position.y = 0.1;
     body.add(skirt);
     body.add(at(ellipsoid(0.17, 0.1, 0.15, clothM), 0, 0.5, 0));
@@ -587,7 +588,7 @@ class Bubbles {
   // Returns false when the room is already chatty; `force` is for replies that complete a conversation.
   // `kind`: order, staff, love, treat, work or chat; staff kinds get the apron-green style.
   say(fig, text, t, { delay = 0, force = false, kind = "chat" } = {}) {
-    if (!fig?.visible) return false;
+    if (this.off || !fig?.visible) return false;
     if (!force && (this.list.length >= 3 || t - this.lastAt < 1.6 || this.list.some((b) => b.fig === fig))) return false;
     const el = document.createElement("div");
     const staff = kind === "staff" || kind === "treat" || kind === "work" || fig.userData.role;
@@ -729,7 +730,7 @@ export class CustomerFlow {
     c.waited = 0;
     this.queue.push(c);
     c.slot = this.queue.length - 1;
-    c.path = [HALL.clone(), QUEUE[c.slot].clone()];
+    c.path = route(DOOR, [HALL, QUEUE[c.slot]]);
   }
 
   step(c, dt) { return walkStep(c, dt); }
@@ -766,7 +767,7 @@ export class CustomerFlow {
               else if (other.state === "enter") other.path = [...other.path.slice(0, -1), QUEUE[i].clone()];
             });
             c.state = "pickup";
-            c.path = [PICKUP.clone()];
+            c.path = route(fig.position, [PICKUP]);
             c.wait = 1.2 + Math.random();
           }
         }
@@ -783,10 +784,10 @@ export class CustomerFlow {
             if (seat) {
               seat.taken = c; c.seat = seat;
               c.state = "toSeat";
-              c.path = [AISLE.clone(), seat.approach.clone(), seat.pos.clone()];
+              c.path = route(fig.position, [AISLE, seat.approach, seat.pos]);
             } else {
               c.state = "leave";
-              c.path = [AISLE.clone(), HALL.clone(), DOOR.clone()];
+              c.path = route(fig.position, [AISLE, HALL, DOOR]);
             }
           }
         }
@@ -815,7 +816,8 @@ export class CustomerFlow {
           setSitting(fig, false);
           c.seat.taken = null;
           c.state = "leave";
-          c.path = [c.seat.approach.clone(), AISLE.clone(), HALL.clone(), DOOR.clone()];
+          c.path = [c.seat.approach.clone(), ...route(c.seat.approach, [AISLE, HALL, DOOR])];
+          c.left = c.seat.table;
           c.seat = null;
         }
       } else if (c.state === "leave") {
@@ -851,7 +853,12 @@ export class CustomerFlow {
   }
 
   freeSeat() {
-    const open = this.seats.filter((seat) => !seat.taken && seat.table.visible);
+    // A seat is usable only if you can stand next to it (its approach point is not inside other furniture).
+    const obs = NAV.obstacles();
+    const reachable = (seat) => !obs.some((o) => (seat.approach.x - o.x) ** 2 + (seat.approach.z - o.z) ** 2 < (o.r - 0.05) ** 2
+      && Math.hypot(seat.table.position.x - o.x, seat.table.position.z - o.z) > 0.01)
+      && Math.abs(seat.approach.x) < W / 2 - 0.15 && Math.abs(seat.approach.z) < D / 2 - 0.15;
+    const open = this.seats.filter((seat) => !seat.taken && seat.table.visible && reachable(seat));
     return open.length ? open[Math.floor(Math.random() * open.length)] : null;
   }
 }
@@ -1131,8 +1138,9 @@ export class StaffCrew {
   // Walk out onto the floor to a spot (via the gap at the bar's end).
   goFloor(m, spot, then) {
     const path = [];
-    if (this.onDeck(m)) path.push(DECK_EXIT[0].clone(), DECK_EXIT[1].clone());
-    path.push(spot.clone());
+    let from = m.fig.position;
+    if (this.onDeck(m)) { path.push(DECK_EXIT[0].clone(), DECK_EXIT[1].clone()); from = DECK_EXIT[1]; }
+    path.push(...route(from, [spot]));
     m.station = null;
     m.path = path;
     m.state = "walk";
@@ -1149,9 +1157,14 @@ export class StaffCrew {
   besideTable(table, seat) {
     const centre = table.position;
     const dir = seat ? seat.pos.clone().sub(centre) : new THREE.Vector3(1, 0, 0);
-    const side = new THREE.Vector3(dir.z, 0, -dir.x).normalize().multiplyScalar(0.78);
-    if (centre.clone().add(side).z > D / 2 - 0.3) side.negate();
-    return { spot: centre.clone().add(side), face: Math.atan2(-side.x, -side.z) };
+    const obs = NAV.obstacles().filter((o) => Math.hypot(o.x - centre.x, o.z - centre.z) > 0.01);
+    const ok = (p) => Math.abs(p.x) < W / 2 - 0.3 && Math.abs(p.z) < D / 2 - 0.3 && !obs.some((o) => (p.x - o.x) ** 2 + (p.z - o.z) ** 2 < o.r * o.r);
+    for (const sign of [1, -1]) {
+      const side = new THREE.Vector3(dir.z, 0, -dir.x).normalize().multiplyScalar(0.78 * sign);
+      const spot = centre.clone().add(side);
+      if (ok(spot)) return { spot, face: Math.atan2(-side.x, -side.z) };
+    }
+    return null;
   }
 
   // Something to do on the floor: bring a treat to a seated guest, or wipe an empty table.
@@ -1160,7 +1173,9 @@ export class StaffCrew {
     if (guests.length && Math.random() < 0.7) {
       const guest = guests[Math.floor(Math.random() * guests.length)];
       guest.served = true;
-      const { spot, face } = this.besideTable(guest.seat.table, guest.seat);
+      const place = this.besideTable(guest.seat.table, guest.seat);
+      if (!place) return false;
+      const { spot, face } = place;
       m.job = { kind: "deliver", guest, face };
       if (m.cup) m.cup.visible = true;
       this.goFloor(m, spot, "job");
@@ -1170,7 +1185,9 @@ export class StaffCrew {
       && !this.flow.seats.some((seat) => seat.table === table && seat.taken));
     if (tables.length) {
       const table = tables[Math.floor(Math.random() * tables.length)];
-      const { spot, face } = this.besideTable(table, this.flow.seats.find((seat) => seat.table === table));
+      const place = this.besideTable(table, this.flow.seats.find((seat) => seat.table === table));
+      if (!place) return false;
+      const { spot, face } = place;
       m.job = { kind: "wipe", face };
       this.goFloor(m, spot, "job");
       return true;
@@ -1239,6 +1256,66 @@ export class StaffCrew {
       animateFigure(m, t, dt);
     }
   }
+}
+
+// ---------- walking around furniture ----------
+
+// The scene fills this with what stands on the floor: [{ x, z, r }] circles for visible tables and furniture.
+const NAV = { obstacles: () => [] };
+const ROOM_PAD = 0.3;
+
+// Expand a list of waypoints so every leg goes around obstacles instead of through them.
+// An obstacle that contains the start or the end of a leg (e.g. the table you sit at) is ignored for that leg.
+function route(from, points) {
+  const obs = NAV.obstacles();
+  const holder = (p) => obs.find((o) => (p.x - o.x) ** 2 + (p.z - o.z) ** 2 < o.r * o.r);
+  // The point just outside an obstacle's circle in the direction of p (step out of / into a table this way).
+  const rim = (o, p) => {
+    const dx = p.x - o.x, dz = p.z - o.z, n = Math.hypot(dx, dz) || 1;
+    return new THREE.Vector3(o.x + (dx / n) * (o.r + 0.12), 0, o.z + (dz / n) * (o.r + 0.12));
+  };
+  const out = [];
+  let a = from.clone();
+  const start = holder(a);
+  if (start) { a = rim(start, a); out.push(a.clone()); }
+  for (const b of points) {
+    const end = holder(b);
+    if (end && !(end === holder(a))) { const entry = rim(end, b); out.push(...detour(a, entry, obs, 0), b.clone()); }
+    else out.push(...detour(a, b, obs, 0));
+    a = b;
+  }
+  return out;
+}
+function detour(a, b, obs, depth) {
+  if (depth > 5) return [b.clone()];
+  const abx = b.x - a.x, abz = b.z - a.z;
+  const len2 = abx * abx + abz * abz || 1e-9;
+  let hit = null, hitT = Infinity;
+  for (const o of obs) {
+    const inside = (p) => (p.x - o.x) ** 2 + (p.z - o.z) ** 2 < o.r * o.r;
+    if (inside(a) || inside(b)) continue;
+    const t = Math.max(0, Math.min(1, ((o.x - a.x) * abx + (o.z - a.z) * abz) / len2));
+    const px = a.x + abx * t, pz = a.z + abz * t;
+    if ((px - o.x) ** 2 + (pz - o.z) ** 2 < o.r * o.r && t < hitT) { hit = { o, px, pz }; hitT = t; }
+  }
+  if (!hit) return [b.clone()];
+  const { o, px, pz } = hit;
+  let dx = px - o.x, dz = pz - o.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 1e-4) { dx = -abz; dz = abx; } // the leg goes straight through the centre: step to one side
+  const n = Math.hypot(dx, dz);
+  const clampX = (x) => Math.max(-W / 2 + ROOM_PAD, Math.min(W / 2 - ROOM_PAD, x));
+  const clampZ = (z) => Math.max(-D / 2 + ROOM_PAD, Math.min(D / 2 - ROOM_PAD, z));
+  const side = (sign, gap) => new THREE.Vector3(clampX(o.x + (sign * dx / n) * (o.r + gap)), 0, clampZ(o.z + (sign * dz / n) * (o.r + gap)));
+  const free = (p) => !obs.some((q) => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < q.r * q.r);
+  // Step round the near side if there is room there (not in a wall or other furniture), else the far side, a bit wider each try.
+  let via = null;
+  for (const gap of [0.12, 0.35, 0.65]) {
+    via = [side(1, gap), side(-1, gap)].find(free);
+    if (via) break;
+  }
+  via ||= side(1, 0.12);
+  return [...detour(a, via, obs, depth + 1), ...detour(via, b, obs, depth + 1)];
 }
 
 // Walk toward the next point of `c.path`; returns true when the path is done.
@@ -1463,6 +1540,9 @@ export class CafeScene {
 
     this.bubbles = new Bubbles(host);
     this.flow.talk = (fig, text, options) => this.bubbles.say(fig, text, this.flow.t, options);
+    NAV.obstacles = () => this.pieces.filter((p) => p.shown !== false && p.object.userData.block)
+      .map((p) => ({ x: p.object.position.x, z: p.object.position.z, r: p.object.userData.block }));
+    this.route = route; // for checks in development
     this.crew = new StaffCrew(this.pieces, this.flow);
     this.crew.talk = (fig, text, options) => this.bubbles.say(fig, text, this.crew.t, options);
     this.flow.staff = () => this.crew.speaker();
@@ -1500,6 +1580,8 @@ export class CafeScene {
   buildPieces(barZ) {
     const list = [];
     const add = (object, need = null) => { list.push({ object, need }); return object; };
+    // Furniture people walk around: a circle of radius r on the floor.
+    const block = (object, r) => { object.userData.block = r; return object; };
     const staff = (fig, x, need, role, face = 0) => {
       fig.position.set(x, STEP_H, STAFF_Z);
       fig.rotation.y = face;
@@ -1523,9 +1605,9 @@ export class CafeScene {
     add(at(menu, backX + 1.45, 2.2, -D / 2 + 0.03)).userData.wall = "back";
     // Pendants hang from the (unseen) ceiling over the bar; they step aside with the back wall.
     add(group(...[-1.15, 0, 1.15].map((x) => at(pendant(0.95), BAR_X + x, WALL_H, barZ)))).userData.wall = "back";
-    add(at(plant(1, 1.3), -W / 2 + 0.35, 0, BAR_Z + 1.1), ["decor:aquarium", -1]);
-    add(at(plant(2, 0.9, "#b98a6a"), W / 2 - 0.5, 0, -D / 2 + 0.6), ["roaster", -1]);
-    add(at(plant(3, 1.1), -W / 2 + 0.4, 0, D / 2 - 0.4), ["decor:bookshelf", -1]);
+    block(add(at(plant(1, 1.3), -W / 2 + 0.35, 0, BAR_Z + 1.1), ["decor:aquarium", -1]), 0.32);
+    block(add(at(plant(2, 0.9, "#b98a6a"), W / 2 - 0.5, 0, -D / 2 + 0.6), ["roaster", -1]), 0.3);
+    block(add(at(plant(3, 1.1), -W / 2 + 0.4, 0, D / 2 - 0.4), ["decor:bookshelf", -1]), 0.32);
     // Staff behind the bar (they walk between stations, see StaffCrew). The owner (you) is always there.
     this.owner = staff(animal({ kind: "cat", outfit: "apron", cloth: "#6b4a33", seed: 21 }), BAR_X + 0.9, null, "bar");
     staff(animal({ kind: "rabbit", outfit: "apron", cloth: "#3d5a4c", extra: "cap", seed: 31 }), BAR_R - 0.35, ["parttimer", 1], "cashier");
@@ -1535,17 +1617,18 @@ export class CafeScene {
     add(at(grinder(), BAR_X + 0.5, BAR_H, barZ - 0.02, Math.PI), ["espresso", 10]);
     this.barista = staff(animal({ kind: "bear", outfit: "apron", cloth: "#2f3b30", seed: 4 }), BAR_X - 0.7, ["barista", 1], "bar");
     staff(animal({ kind: "graycat", outfit: "apron", cloth: "#2f3b30", seed: 8 }), BAR_X - 1.4, ["barista", 25], "bar");
-    add(at(showcase(), BAR_R + 1.25, 0, barZ - 0.02), ["dessert", 1]);
+    block(add(at(showcase(), BAR_R + 1.25, 0, barZ - 0.02), ["dessert", 1]), 0.75);
     // Tables; guests walk in and sit at them on their own (CustomerFlow).
     const rug = group(rbox(2.6, 0.012, 3.8, 0.005, std("#c9b79c", 0.95)), at(rbox(2.4, 0.014, 3.6, 0.005, std("#b59f80", 0.95)), 0, 0.002, 0));
     add(at(rug, -W / 2 + 1.6, 0.006, sz(1.65)), ["seats", 5]);
     const tables = [
-      [-0.6, 2.7, 0.3, 0], [-3.4, 0.95, 0, 5], [-3.4, 2.75, 0, 15],
-      [1.9, 2.8, 0.2, 30], [-1.95, 1.85, 0.5, 50], [3.45, 2.95, -0.3, 75],
+      // [x, z, turn, seats needed]; turns put each pair of chairs where there is room to walk up to them.
+      [-0.4, 2.85, Math.PI / 4, 0], [-3.4, 0.95, Math.PI / 4, 5], [-3.4, 2.75, Math.PI / 4, 15],
+      [1.7, 2.85, Math.PI / 4, 30], [-1.7, 1.5, -Math.PI / 4, 50], [3.55, 2.35, -Math.PI / 4, 75],
     ];
     this.seats = [];
     tables.forEach(([x, z, ry, n], i) => {
-      const set = add(at(tableSet(3 + i * 2, 2 - (i % 2)), x, 0, z, ry), ["seats", n]);
+      const set = block(add(at(tableSet(3 + i * 2, 2 - (i % 2)), x, 0, z, ry), ["seats", n]), 0.86);
       for (const seat of set.userData.seats) {
         const local = new THREE.Vector3(seat.x, 0, seat.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
         const pos = local.clone().add(set.position);
@@ -1553,26 +1636,26 @@ export class CafeScene {
         this.seats.push({ table: set, pos, approach, ry: seat.ry + ry, taken: null });
       }
     });
-    add(at(animal({ kind: "bear", outfit: "sweater", cloth: "#3e4a5a", extra: "rider", seed: 41 }), W / 2 - 0.9, 0, sz(-0.95), -Math.PI / 2 - 0.3), ["delivery", 1]);
-    add(at(roaster(), W / 2 - 0.75, 0, -D / 2 + 0.55, -0.2), ["roaster", 1]);
-    add(at(breadRack(), BAR_R + 2.6, 0, -D / 2 + 0.24), ["bakery", 1]);
-    add(at(goodsIsland(), sx(2.45), 0, sz(0.45) - 0.2, 0.25), ["goods", 1]);
+    block(add(at(animal({ kind: "bear", outfit: "sweater", cloth: "#3e4a5a", extra: "rider", seed: 41 }), W / 2 - 0.9, 0, sz(-0.95), -Math.PI / 2 - 0.3), ["delivery", 1]), 0.38);
+    block(add(at(roaster(), W / 2 - 0.75, 0, -D / 2 + 0.55, -0.2), ["roaster", 1]), 0.55);
+    block(add(at(breadRack(), BAR_R + 2.6, 0, -D / 2 + 0.24), ["bakery", 1]), 0.62);
+    block(add(at(goodsIsland(), sx(2.45), 0, sz(0.45) - 0.2, 0.25), ["goods", 1]), 0.7);
     add(at(frames(3), -W / 2 + 0.02, 1.85, -D / 2 + 1.9), ["branch", 1]).userData.wall = "left";
-    add(at(sacks(), W / 2 - 0.7, 0, sz(-1.6), 0.3), ["farm", 1]);
+    block(add(at(sacks(), W / 2 - 0.7, 0, sz(-1.6), 0.3), ["farm", 1]), 0.55);
     add(at(worldMap(), BAR_R + 2.6, 2.3, -D / 2 + 0.02), ["global", 1]).userData.wall = "back";
 
     // Interior pieces (decor). Each is shown once it is bought.
     const decor = (object, id, wall) => { const o = add(object, [`decor:${id}`, 1]); if (wall) o.userData.wall = wall; o.userData.decor = id; return o; };
     decor(at(sillPlants(), -W / 2 + 0.13, 0.92, WIN_Z), "sill-plants", "left");
-    decor(at(floorLamp(), -W / 2 + 0.35, 0, -0.25), "floor-lamp");
+    block(decor(at(floorLamp(), -W / 2 + 0.35, 0, -0.25), "floor-lamp"), 0.25);
     this.wallClock = decor(at(wallClock(), -W / 2 + 0.01, 2.35, -D / 2 + 0.75, Math.PI / 2), "wall-clock", "left");
     this.record = decor(at(recordPlayer(), BAR_X + 1.85, BACK_H, -D / 2 + 0.32, 0.2), "record-player");
-    decor(at(bookshelf(), -W / 2 + 0.17, 0, D / 2 - 0.65, Math.PI / 2), "bookshelf");
+    block(decor(at(bookshelf(), -W / 2 + 0.17, 0, D / 2 - 0.65, Math.PI / 2), "bookshelf"), 0.55);
     decor(at(neonSign(), BAR_R + 1.25, 2.4, -D / 2 + 0.02), "neon-sign", "back");
-    this.tank = decor(at(aquarium(), -W / 2 + 0.24, 0, -1.0, Math.PI / 2), "aquarium");
+    this.tank = block(decor(at(aquarium(), -W / 2 + 0.24, 0, -1.0, Math.PI / 2), "aquarium"), 0.58);
     decor(at(painting(), -W / 2 + 0.02, 2.45, D / 2 - 0.65, Math.PI / 2), "painting", "left");
-    decor(at(catTower(), W / 2 - 0.42, 0, 0.2, -Math.PI / 2), "cat-tower");
-    decor(at(chandelier(), -1.95, WALL_H, 1.85), "chandelier");
+    block(decor(at(catTower(), W / 2 - 0.42, 0, 0.2, -Math.PI / 2), "cat-tower"), 0.48);
+    decor(at(chandelier(), -1.7, WALL_H, 1.5), "chandelier");
     decor(at(trophy(), backX - 1.62 + 1.1, 2.37, -D / 2 + 0.13), "trophy", "back");
     // Flowers on every table (they show with their table).
     this.vases = [];
@@ -1697,6 +1780,21 @@ export class CafeScene {
   }
 
   resetView() { this.goal = { ...this.home }; this.wake(); }
+
+  // Settings: speech bubbles on/off, and "normal" quality renders at the screen's own pixels (lighter on old PCs).
+  setBubbles(on) {
+    this.bubbles.off = !on;
+    if (!on) { this.bubbles.list.forEach((b) => b.el.remove()); this.bubbles.list = []; }
+  }
+  setQuality(level) {
+    const dpr = window.devicePixelRatio || 1;
+    const ratio = level === "normal" ? Math.min(dpr, 1.25) : Math.min(Math.max(dpr, 1.5), 2);
+    if (Math.abs(ratio - this.renderer.getPixelRatio()) < 0.01) return;
+    this.renderer.setPixelRatio(ratio);
+    this.composer.setPixelRatio(ratio);
+    this.resize();
+    this.wake();
+  }
 
   // Mouse: drag to turn, right-drag or shift-drag to slide, wheel to zoom (the button resets).
   // Touch: one finger turns, two fingers pinch and slide. A press that barely moves is a click (`onClick`).

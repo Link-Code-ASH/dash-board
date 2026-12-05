@@ -65,3 +65,17 @@ when guests queue, and orders are taken only while someone stands there. The cas
 server (parttimer 10) step down through the gap at the bar's end to bring treats to seated guests or wipe empty tables.
 `setLevel(staffCounts)` shows each piece once its line reaches a count (see `buildPieces`); `pour()` plays the
 hand-brew moment (an arm lift).
+
+## Daily play (round 6)
+- Golden bean (`GoldenBean`, `catchBean`): floats into the free part of the room every 70–160 s for 11 s. Catching it
+  gives money (60%), a ×3 rush for 30 s (25%) or a 15 s fever (hand-made coffee ×10, screen-only state).
+- Tap combo: clicks less than 0.9 s apart build a combo (×1 → ×3 at 100), shown as a purple chip.
+- Left dock (`Dock` in `Extras.jsx`; at ≤899px a column on the right without labels): 미션, 출석, 업적, 기록, 설정 dialogs.
+  - 미션: three per day picked by date (`missionsFor`), counted from the first action of the day (`startDay` runs
+    inside every action, never on load), reward = 10 min of sales, all three = 20 min more.
+  - 출석: opens once a day after the save is checked against the account; up to ×7 for a streak.
+  - 업적: `ACHIEVEMENTS`, each +1% to all sales; checked after every action and every 5 s.
+  - 설정: speech bubbles on/off and quality (`setBubbles`, `setQuality`) kept in localStorage `hub-cafe-prefs`.
+- Staff list marks the line with the quickest payback as 추천.
+All of this lives in the existing one-row save (`stats`, `today`, `login`, `achieved`), a few hundred bytes more.
+Walking: `route()` steers guests and floor staff around tables, plants and furniture (`userData.block` circles).

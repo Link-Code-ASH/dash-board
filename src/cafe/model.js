@@ -1,4 +1,6 @@
-import { DECOR, DECOR_BONUS, GROWTH, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES } from "./data.js";
+import {
+  ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR, DECOR_BONUS, FEVER_MS, FEVER_X, GROWTH, LOGIN_REWARD_MIN, LOGIN_REWARD_SEC,
+  MISSION_REWARD_MIN, MISSION_REWARD_SEC, MISSION_TEMPLATES, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES } from "./data.js";
 
 // Pure game rules: every function takes a save and returns a new one, so they can be tested without a browser.
 export const VERSION = 1;
@@ -16,7 +18,7 @@ const finite = (value, fallback = 0) => (Number.isFinite(value) && value >= 0 ? 
 export function newSave(now = Date.now()) {
   return {
     version: VERSION, id: SAVE_ID, cash: 0, run: 0, allTime: 0, cups: 0, regulars: 0,
-    staff: {}, upgrades: [], decor: [], stars: 0, towns: 0, rush: null,
+    staff: {}, upgrades: [], decor: [], achieved: [], stats: {}, today: null, login: null, stars: 0, towns: 0, rush: null,
     at: now, createdAt: now, runStartedAt: now,
   };
 }
@@ -36,17 +38,30 @@ export function validateSave(value) {
     regulars: finite(value.regulars), staff,
     upgrades: [...new Set(Array.isArray(value.upgrades) ? value.upgrades.filter((id) => typeof id === "string") : [])],
     decor: [...new Set(Array.isArray(value.decor) ? value.decor.filter((id) => typeof id === "string") : [])],
+    achieved: [...new Set(Array.isArray(value.achieved) ? value.achieved.filter((id) => typeof id === "string") : [])],
+    stats: cleanStats(value.stats),
+    today: value.today && typeof value.today === "object" && typeof value.today.day === "string" ? { ...value.today, base: cleanStats(value.today.base), claimed: Array.isArray(value.today.claimed) ? value.today.claimed.filter((id) => typeof id === "string") : [], combo: finite(value.today.combo) } : null,
+    login: value.login && typeof value.login.day === "string" ? { day: value.login.day, streak: Number.isInteger(value.login.streak) && value.login.streak > 0 ? value.login.streak : 1 } : null,
     stars: Number.isInteger(value.stars) && value.stars > 0 ? value.stars : 0,
     towns: Number.isInteger(value.towns) && value.towns > 0 ? value.towns : 0,
     rush, at: finite(value.at, now), createdAt: finite(value.createdAt, now), runStartedAt: finite(value.runStartedAt, now),
   };
 }
 
+function cleanStats(value) {
+  const out = {};
+  if (value && typeof value === "object") for (const [key, n] of Object.entries(value)) if (Number.isFinite(n) && n >= 0) out[key] = n;
+  return out;
+}
+const bump = (save, key, n = 1) => ({ ...(save.stats || {}), [key]: ((save.stats || {})[key] || 0) + n });
+
 export const owned = (save, id) => save.staff[id] || 0;
 export const has = (save, id) => save.upgrades.includes(id);
 export const placed = (save, id) => (save.decor || []).includes(id);
 // All sales multiplier from the interior pieces you own.
 export const decorMultiplier = (save) => 1 + DECOR_BONUS * (save.decor || []).filter((id) => decorById.has(id)).length;
+const achievementById = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));
+export const achieveMultiplier = (save) => 1 + ACHIEVE_BONUS * (save.achieved || []).filter((id) => achievementById.has(id)).length;
 
 export function starMultiplier(save) {
   return 1 + save.stars * STAR_BONUS;
@@ -54,7 +69,7 @@ export function starMultiplier(save) {
 
 // Earnings per second (without a rush) and per hand-made cup, plus each line's share.
 export function rates(save) {
-  let all = starMultiplier(save) * decorMultiplier(save);
+  let all = starMultiplier(save) * decorMultiplier(save) * achieveMultiplier(save);
   let tapX = 1;
   let tapRate = 0;
   const lineX = {};
@@ -109,11 +124,20 @@ export function catchUp(save, now = Date.now()) {
   return { save: next, away, gained: next.run - save.run };
 }
 
-export function tap(save, now = Date.now(), count = 1) {
+// `mult` is the tap combo × fever from the screen; `combo` is the combo count reached with this tap.
+export function tap(save, now = Date.now(), count = 1, { mult = 1, combo = 0 } = {}) {
   const current = advance(save, now);
-  const amount = rates(current).perTap * rushX(current, now) * count;
-  return { ...earn(current, amount), cups: current.cups + count };
+  const amount = rates(current).perTap * rushX(current, now) * count * mult;
+  const next = { ...earn(current, amount), cups: current.cups + count };
+  if (combo > ((current.stats || {}).combo || 0)) next.stats = { ...(current.stats || {}), combo };
+  if (current.today && combo > (current.today.combo || 0)) next.today = { ...current.today, combo };
+  return next;
 }
+export const tapValue = (save, now = Date.now(), mult = 1) => rates(save).perTap * rushX(save, now) * mult;
+
+// Tap combo: taps less than COMBO_GAP_MS apart build it up; the bonus grows to ×3 at 100.
+export const COMBO_GAP_MS = 900;
+export const comboMultiplier = (combo) => 1 + Math.min(combo, 100) / 50;
 
 // Price of the next `n` units of a line (geometric series).
 export function price(line, have, n = 1) {
@@ -133,7 +157,7 @@ export function buyStaff(save, id, n = 1, now = Date.now()) {
   if (!count) return current;
   const cost = price(line, have, count);
   if (cost > current.cash * (1 + 1e-12)) return current;
-  return { ...current, cash: Math.max(0, current.cash - cost), staff: { ...current.staff, [id]: have + count } };
+  return { ...current, cash: Math.max(0, current.cash - cost), staff: { ...current.staff, [id]: have + count }, stats: bump(current, "hires", count) };
 }
 
 export function unlocked(save, upgrade) {
@@ -153,7 +177,7 @@ export function buyUpgrade(save, id, now = Date.now()) {
   if (!upgrade) throw new Error("없는 업그레이드입니다.");
   const current = advance(save, now);
   if (has(current, id) || !unlocked(current, upgrade) || current.cash < upgrade.cost) return current;
-  return { ...current, cash: current.cash - upgrade.cost, upgrades: [...current.upgrades, id] };
+  return { ...current, cash: current.cash - upgrade.cost, upgrades: [...current.upgrades, id], stats: bump(current, "buys") };
 }
 
 // Interior pieces: bought once, kept when moving to a new town.
@@ -187,6 +211,98 @@ export function serveRegular(save, now = Date.now(), random = Math.random) {
   }
   const length = rushLength(current);
   return { save: { ...current, regulars: current.regulars + 1, rush: { until: now + length, x: RUSH_X } }, kind: "rush", amount: length };
+}
+
+// ---- golden beans ----
+// A caught bean: a pile of money (60%), a rush ×3 for 30 s (25%), or a 15 s tap fever (15%, kept on screen only).
+export function catchBean(save, now = Date.now(), random = Math.random) {
+  const current = advance(save, now);
+  const { perSec, perTap } = rates(current);
+  const stats = bump(current, "beans");
+  const roll = random();
+  if (roll < 0.6) {
+    const amount = Math.max(3000, perSec * 120 + perTap * 30);
+    return { save: { ...earn(current, amount), stats }, kind: "cash", amount };
+  }
+  if (roll < 0.85 && !rushActive(current, now)) return { save: { ...current, stats, rush: { until: now + 30000, x: 3 } }, kind: "rush", amount: 30000 };
+  return { save: { ...current, stats }, kind: "fever", amount: FEVER_MS, x: FEVER_X };
+}
+
+// ---- daily missions and attendance ----
+export function dayKey(now = Date.now()) {
+  const d = new Date(now);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function hashText(text) {
+  let h = 2166136261;
+  for (const ch of text) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+// Today's three missions: three different kinds, goals that grow over the week.
+export function missionsFor(day) {
+  let h = hashText(day);
+  const pool = [...MISSION_TEMPLATES];
+  const out = [];
+  for (let i = 0; i < 3; i++) {
+    const t = pool.splice(h % pool.length, 1)[0];
+    h = Math.floor(h / 7) + 13;
+    const n = t.goals[(h >> 3) % t.goals.length];
+    out.push({ id: `${t.id}`, stat: t.stat, goal: n, name: t.name.replace("{n}", n.toLocaleString("ko-KR")) });
+  }
+  return out;
+}
+const statNow = (save, stat) => (stat === "cups" ? save.cups : stat === "regulars" ? save.regulars : (save.stats || {})[stat] || 0);
+
+// Make sure `today` is today's: a new day starts counting from the current numbers.
+export function startDay(save, now = Date.now()) {
+  const day = dayKey(now);
+  if (save.today?.day === day) return save;
+  const base = { cups: save.cups, regulars: save.regulars, hires: (save.stats || {}).hires || 0, buys: (save.stats || {}).buys || 0, beans: (save.stats || {}).beans || 0 };
+  return { ...save, today: { day, base, claimed: [], combo: 0 } };
+}
+export function missionProgress(save, mission) {
+  const today = save.today;
+  if (!today) return 0;
+  if (mission.stat === "combo") return today.combo || 0;
+  return Math.max(0, statNow(save, mission.stat) - (today.base[mission.stat] || 0));
+}
+export const missionReward = (save, sec = MISSION_REWARD_SEC) => Math.max(MISSION_REWARD_MIN, rates(save).perSec * sec);
+export function claimMission(save, id, now = Date.now()) {
+  const current = startDay(advance(save, now), now);
+  const mission = missionsFor(current.today.day).find((m) => m.id === id);
+  if (!mission || current.today.claimed.includes(id) || missionProgress(current, mission) < mission.goal) return { save: current, amount: 0 };
+  const claimed = [...current.today.claimed, id];
+  let amount = missionReward(current);
+  if (claimed.length === 3) amount += missionReward(current, ALL_MISSIONS_BONUS_SEC);
+  return { save: { ...earn(current, amount), today: { ...current.today, claimed } }, amount, all: claimed.length === 3 };
+}
+
+// Attendance: true when today's reward has not been taken yet.
+export const loginDue = (save, now = Date.now()) => save.login?.day !== dayKey(now);
+export function claimLogin(save, now = Date.now()) {
+  const current = advance(save, now);
+  const day = dayKey(now);
+  if (current.login?.day === day) return { save: current, amount: 0, streak: current.login.streak };
+  const yesterday = dayKey(now - 86400000);
+  const streak = current.login?.day === yesterday ? current.login.streak + 1 : 1;
+  const amount = Math.max(LOGIN_REWARD_MIN * Math.min(streak, 7), rates(current).perSec * LOGIN_REWARD_SEC * Math.min(streak, 7));
+  return { save: { ...earn(current, amount), login: { day, streak } }, amount, streak };
+}
+
+// ---- achievements ----
+export function achievementValue(save, stat) {
+  if (stat === "allTime") return save.allTime;
+  if (stat === "towns") return save.towns;
+  if (stat === "decor") return (save.decor || []).length;
+  if (stat === "staffRun") return Object.values(save.staff || {}).reduce((a, b) => a + b, 0);
+  return statNow(save, stat);
+}
+// Record every achievement that is now reached; returns the save (unchanged object if nothing new) and the new ones.
+export function checkAchievements(save) {
+  const have = new Set(save.achieved || []);
+  const fresh = ACHIEVEMENTS.filter((a) => !have.has(a.id) && achievementValue(save, a.stat) >= a.goal);
+  if (!fresh.length) return { save, fresh };
+  return { save: { ...save, achieved: [...(save.achieved || []), ...fresh.map((a) => a.id)] }, fresh };
 }
 
 // ---- new town (prestige) ----
