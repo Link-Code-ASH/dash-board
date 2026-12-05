@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
+import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
@@ -65,6 +65,18 @@ function cup(color = "#f4f1ea", scale = 1) {
   return g;
 }
 
+// A soft dark patch on the floor under things that stand on it, so they sit on the board instead of floating.
+let contactTex = null;
+function contact(rx, rz = rx, opacity = 0.32) {
+  contactTex ||= softDot();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2, rz * 2),
+    new THREE.MeshBasicMaterial({ color: "#2a1d14", map: contactTex, transparent: true, opacity, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.024;
+  m.renderOrder = 1;
+  return m;
+}
+
 function plant(seed = 1, height = 1, potColor = "#d9d3c7") {
   const rand = seeded(seed * 97 + 3);
   const pot = lathe([[0, 0], [0.16, 0], [0.2, 0.32], [0.21, 0.34], [0.19, 0.34], [0, 0.3]], mat(`pot-${potColor}`, () => std(potColor, 0.85)));
@@ -90,7 +102,7 @@ function plant(seed = 1, height = 1, potColor = "#d9d3c7") {
     s.rotation.set((rand() - 0.5) * 0.4, 0, (rand() - 0.5) * 0.4);
     leaves.add(s);
   }
-  return group(pot, soil, leaves);
+  return group(contact(0.3), pot, soil, leaves);
 }
 
 function chair(color = "#6b4a33") {
@@ -115,7 +127,7 @@ function roundTable(top = "marble") {
 
 function tableSet(seed, withCups = 2) {
   const rand = seeded(seed);
-  const g = group(roundTable());
+  const g = group(contact(0.62, 0.62, 0.26), roundTable());
   const seats = [];
   for (let i = 0; i < 2; i++) {
     // One chair on the far side so its guest faces the viewer, one on the near side.
@@ -513,6 +525,7 @@ export function animal({ kind = "cat", outfit = null, cloth = "#3d5a4c", seed = 
   body.add(tail);
   head.rotation.z = (rand() - 0.5) * 0.12;
   body.add(head);
+  g.add(contact(0.3, 0.26, 0.3));
   g.scale.setScalar(0.95);
   if (sit) body.position.y = 0.36;
   g.userData = { legs, arms, head, body, phase: rand() * 10, sit };
@@ -520,6 +533,72 @@ export function animal({ kind = "cat", outfit = null, cloth = "#3d5a4c", seed = 
 }
 
 // ---------- customers that come and go ----------
+
+// What people say. Guests order, thank, chat at their table; staff greet and call out orders.
+const LINES = {
+  greet: ["어서 오세요!", "어서 오세요~", "안녕하세요!"],
+  order: ["아메리카노 한 잔이요", "따뜻한 라떼 주세요", "아이스로 부탁해요", "바닐라 라떼 하나요", "오늘의 원두는 뭐예요?", "카푸치노 한 잔이요", "디카페인 되나요?"],
+  orderCake: ["케이크도 하나 주세요", "라떼랑 치즈케이크요"],
+  okay: ["네, 금방 드릴게요", "잠시만 기다려 주세요", "좋은 선택이에요"],
+  ready: ["주문하신 커피 나왔습니다", "라떼 나왔어요~", "맛있게 드세요!"],
+  thanks: ["감사합니다!", "와, 향 좋다", "고마워요"],
+  pairs: [
+    ["여기 분위기 좋다", "그치? 자주 오자"], ["이 집 라떼 진짜 맛있어", "다음엔 케이크도 먹어보자"],
+    ["오늘 날씨 좋네", "커피 마시기 딱 좋은 날이야"], ["주말에 뭐 해?", "여기서 책 읽으려고"],
+    ["원두 향 너무 좋아", "직접 볶는대"], ["사장님 고양이 귀엽다", "쉿, 들리겠어"],
+  ],
+  alone: ["음, 향 좋다", "한 잔 더 마실까", "여기 자주 와야겠다", "조용해서 좋네"],
+  bye: ["잘 마셨어요!", "또 올게요~"],
+};
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+// Speech bubbles drawn as HTML over the canvas, pinned above a figure's head (whole pixels, so text stays crisp).
+class Bubbles {
+  constructor(host) {
+    this.layer = document.createElement("div");
+    this.layer.className = "cf-bubbles";
+    host.appendChild(this.layer);
+    this.list = [];
+    this.lastAt = -10;
+    this.point = new THREE.Vector3();
+  }
+
+  // Returns false when the room is already chatty; `force` is for replies that complete a conversation.
+  say(fig, text, t, { delay = 0, force = false } = {}) {
+    if (!fig?.visible) return false;
+    if (!force && (this.list.length >= 3 || t - this.lastAt < 1.6 || this.list.some((b) => b.fig === fig))) return false;
+    const el = document.createElement("div");
+    el.className = "cf-bubble";
+    el.textContent = text;
+    this.layer.appendChild(el);
+    this.list.push({ fig, el, start: t + delay, end: t + delay + 2.8, width: 0 });
+    this.lastAt = t + delay;
+    return true;
+  }
+
+  update(t, camera, w, h) {
+    this.list = this.list.filter((b) => {
+      const gone = t > b.end + 0.3 || !b.fig.visible;
+      if (gone) b.el.remove();
+      return !gone;
+    });
+    for (const b of this.list) {
+      const on = t >= b.start && t <= b.end;
+      b.el.classList.toggle("is-on", on);
+      if (t < b.start) continue;
+      b.fig.userData.head.getWorldPosition(this.point);
+      this.point.y += 0.42;
+      this.point.project(camera);
+      if (this.point.z > 1) { b.el.classList.remove("is-on"); continue; }
+      if (!b.width) b.width = b.el.offsetWidth;
+      const x = Math.round(((this.point.x + 1) / 2) * w - b.width / 2);
+      const y = Math.round(((1 - this.point.y) / 2) * h - b.el.offsetHeight);
+      b.el.style.transform = `translate(${x}px, ${y}px)`;
+    }
+  }
+
+  dispose() { this.layer.remove(); }
+}
 
 const GUEST_LOOKS = [
   { kind: "panda", outfit: "scarf", cloth: "#b8574a" }, { kind: "rabbit", outfit: "dress", cloth: "#8fa5b8" },
@@ -566,6 +645,9 @@ export class CustomerFlow {
     });
     this.queue = [];
     this.nextSpawn = 1.5;
+    this.t = 0;
+    this.talk = () => false; // set by the scene: (figure, text, options) => shown
+    this.staff = () => null; // set by the scene: who is at the register
     this.level = { max: 2, serve: 4.5, sitChance: 0.6, spawn: 7 };
   }
 
@@ -578,6 +660,7 @@ export class CustomerFlow {
       sitChance: 0.7,
       spawn: Math.max(2.2, 7 / (1 + lines * 0.35)),
     };
+    this.cake = (counts.dessert || 0) > 0;
   }
 
   people() { return this.pool.map((c) => c.fig); }
@@ -600,6 +683,8 @@ export class CustomerFlow {
     setSitting(c.fig, false);
     c.fig.userData.cup.visible = false;
     c.state = "enter";
+    c.greeted = false;
+    c.ordered = false;
     this.queue.push(c);
     c.slot = this.queue.length - 1;
     c.path = [HALL.clone(), QUEUE[c.slot].clone()];
@@ -621,6 +706,7 @@ export class CustomerFlow {
   }
 
   update(t, dt) {
+    this.t = t;
     this.nextSpawn -= dt;
     if (this.nextSpawn <= 0) { this.spawn(); this.nextSpawn = this.level.spawn * (0.6 + Math.random() * 0.8); }
     for (const c of this.pool) {
@@ -630,10 +716,16 @@ export class CustomerFlow {
       // Pop in and out like a figure set down on the board.
       if (c.grow < 1 && c.state !== "exit") { c.grow = Math.min(1, c.grow + dt * 3); fig.scale.setScalar(0.95 * easeOut(c.grow)); }
       if (c.state === "enter" || c.state === "shuffle") {
+        if (c.state === "enter" && !c.greeted && c.grow >= 1) { c.greeted = true; if (Math.random() < 0.6) this.talk(this.staff(), pick(LINES.greet)); }
         if (this.step(c, dt)) { c.state = "queue"; c.wait = c.slot === 0 ? this.level.serve : Infinity; c.face = Math.PI; }
       } else if (c.state === "queue") {
         if (c.slot === 0) {
           if (!Number.isFinite(c.wait)) c.wait = this.level.serve;
+          if (!c.ordered) {
+            c.ordered = true;
+            const line = this.cake && Math.random() < 0.3 ? pick(LINES.orderCake) : pick(LINES.order);
+            if (this.talk(fig, line) && Math.random() < 0.7) this.talk(this.staff(), pick(LINES.okay), { delay: 1.4, force: true });
+          }
           c.wait -= dt;
           if (c.wait <= 0) {
             this.queue.shift();
@@ -653,6 +745,9 @@ export class CustomerFlow {
           c.wait -= dt;
           if (c.wait <= 0) {
             fig.userData.cup.visible = true;
+            if (Math.random() < 0.45 && this.talk(this.staff(), pick(LINES.ready))) {
+              if (Math.random() < 0.6) this.talk(fig, pick(LINES.thanks), { delay: 1.2, force: true });
+            } else if (Math.random() < 0.3) this.talk(fig, pick(LINES.thanks));
             const seat = Math.random() < this.level.sitChance ? this.freeSeat() : null;
             if (seat) {
               seat.taken = c; c.seat = seat;
@@ -671,10 +766,21 @@ export class CustomerFlow {
           setSitting(fig, true);
           fig.userData.cup.visible = false;
           c.wait = 14 + Math.random() * 16;
+          c.chat = 2 + Math.random() * 5;
         }
       } else if (c.state === "sit") {
         c.wait -= dt;
+        c.chat -= dt;
+        if (c.chat <= 0) {
+          c.chat = 7 + Math.random() * 9;
+          const mate = this.pool.find((o) => o !== c && o.state === "sit" && o.seat?.table === c.seat.table);
+          if (mate) {
+            const [a, b] = pick(LINES.pairs);
+            if (this.talk(fig, a)) { this.talk(mate.fig, b, { delay: 1.9, force: true }); mate.chat = Math.max(mate.chat, 6); }
+          } else if (Math.random() < 0.35) this.talk(fig, pick(LINES.alone));
+        }
         if (c.wait <= 0 || !c.seat.table.visible) {
+          if (Math.random() < 0.25) this.talk(fig, pick(LINES.bye));
           setSitting(fig, false);
           c.seat.taken = null;
           c.state = "leave";
@@ -828,7 +934,8 @@ export class CafeScene {
     this.host = host;
     this.quality = quality;
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    // Render a little above the screen's pixels (up to 2×) so thin edges stay clean on ordinary monitors.
+    this.renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -885,16 +992,12 @@ export class CafeScene {
     this.flow = new CustomerFlow(root, this.seats);
     root.traverse((o) => { if (o.userData?.legs && !o.userData.walker) this.people.push(o); });
 
-    this.steam = this.buildSteam();
-    root.add(this.steam);
+    this.bubbles = new Bubbles(host);
+    this.flow.talk = (fig, text, options) => this.bubbles.say(fig, text, this.flow.t, options);
+    this.flow.staff = () => [this.pieces.find((p) => p.object.userData.cashier)?.object, this.owner].find((f) => f?.visible) || null;
 
     const composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType }));
     composer.addPass(new RenderPass(scene, this.camera));
-    this.gtao = new GTAOPass(scene, this.camera, 1, 1);
-    this.gtao.blendIntensity = 1.25;
-    this.gtao.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1.6, thickness: 2, scale: 1.4, samples: 16 });
-    this.gtao.updatePdMaterial({ radius: 6, rings: 2, samples: 16 });
-    composer.addPass(this.gtao);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.18, 0.5, 0.92);
     composer.addPass(this.bloom);
     composer.addPass(new OutputPass());
@@ -904,6 +1007,8 @@ export class CafeScene {
     composer.addPass(this.tiltV);
     this.grade = new ShaderPass(gradeShader());
     composer.addPass(this.grade);
+    // Edge smoothing last, so the grade and blur don't bring back stair-steps.
+    composer.addPass(new SMAAPass());
     this.composer = composer;
 
     this.clock = new THREE.Clock();
@@ -945,7 +1050,7 @@ export class CafeScene {
     add(at(plant(2, 0.9, "#b98a6a"), 3.1, 0, -2.4), ["roaster", -1]);
     // The owner (you) is always behind the bar.
     this.owner = add(at(animal({ kind: "cat", outfit: "apron", cloth: "#6b4a33", seed: 21 }), -0.55, step, behind));
-    add(at(animal({ kind: "rabbit", outfit: "apron", cloth: "#3d5a4c", extra: "cap", seed: 31 }), 0.2, step, behind), ["parttimer", 1]);
+    add(at(animal({ kind: "rabbit", outfit: "apron", cloth: "#3d5a4c", extra: "cap", seed: 31 }), 0.2, step, behind), ["parttimer", 1]).userData.cashier = true;
     add(at(animal({ kind: "dog", outfit: "apron", cloth: "#3d5a4c", extra: "cap", seed: 32 }), 1.1, 0, 0.25, -0.6), ["parttimer", 25]);
     this.espresso = add(at(espressoMachine(), -1.6, BAR_H, barZ - 0.02, Math.PI), ["espresso", 1]);
     add(at(grinder(), -0.95, BAR_H, barZ - 0.02, Math.PI), ["espresso", 10]);
@@ -990,22 +1095,9 @@ export class CafeScene {
     this.flow.setLevel(counts);
   }
 
-  // A hand-made coffee: the owner's arm moves and a puff of steam rises.
+  // A hand-made coffee: the owner lifts an arm for a moment.
   pour() {
     this.pourAt = this.clock.getElapsedTime();
-  }
-
-  buildSteam() {
-    const tex = softDot();
-    const g = new THREE.Group();
-    const material = new THREE.SpriteMaterial({ map: tex, color: "#ffffff", transparent: true, opacity: 0.25, depthWrite: false });
-    for (let i = 0; i < 6; i++) {
-      const sprite = new THREE.Sprite(material.clone());
-      sprite.userData.offset = i / 6;
-      g.add(sprite);
-    }
-    g.position.set(-1.78, BAR_H + 0.33, -D / 2 + 1.5);
-    return g;
   }
 
   resize() {
@@ -1013,7 +1105,7 @@ export class CafeScene {
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h);
     const ratio = this.renderer.getPixelRatio();
-    this.gtao.setSize(w * ratio, h * ratio);
+    this.size = { w, h };
     for (const pass of [this.tiltH, this.tiltV]) pass.uniforms.resolution.value.set(w * ratio, h * ratio);
     this.camera.aspect = w / h;
     // Fit the whole diorama (plinth corners and wall tops) into the part of the screen the panels leave free.
@@ -1093,63 +1185,79 @@ export class CafeScene {
     }
   }
 
-  resetView() { this.goal = { ...this.home }; }
+  resetView() { this.goal = { ...this.home }; this.wake(); }
 
-  // Mouse: drag to turn, right-drag or shift-drag to slide, wheel to zoom, double-click to reset.
+  // Mouse: drag to turn, right-drag or shift-drag to slide, wheel to zoom (the button resets).
   // Touch: one finger turns, two fingers pinch and slide. A press that barely moves is a click (`onClick`).
+  // Dragging moves the view directly with the pointer (no easing), so the room stays under the mouse.
   bindControls(el) {
     el.style.touchAction = "none";
     const pointers = new Map();
     let gesture = null;
-    const clampGoal = () => {
-      const g = this.goal;
-      g.elevation = Math.min(1.3, Math.max(0.22, g.elevation));
-      g.zoom = Math.min(1.35, Math.max(0.28, g.zoom));
-      g.panX = Math.min(W / 2, Math.max(-W / 2, g.panX));
-      g.panZ = Math.min(D / 2, Math.max(-D / 2, g.panZ));
+    const clamp = (v) => {
+      v.elevation = Math.min(1.3, Math.max(0.22, v.elevation));
+      v.zoom = Math.min(1.35, Math.max(0.28, v.zoom));
+      v.panX = Math.min(W / 2, Math.max(-W / 2, v.panX));
+      v.panZ = Math.min(D / 2, Math.max(-D / 2, v.panZ));
     };
-    const slide = (dx, dy) => {
-      const scale = (this.fit.distance * this.goal.zoom * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 2) / Math.max(1, el.clientHeight);
-      const a = this.goal.azimuth;
-      // Screen right and screen "up" projected onto the floor.
-      this.goal.panX -= (Math.cos(a) * dx - Math.sin(a) * dy / Math.sin(Math.max(0.3, this.goal.elevation))) * scale;
-      this.goal.panZ -= (-Math.sin(a) * dx - Math.cos(a) * dy / Math.sin(Math.max(0.3, this.goal.elevation))) * scale;
+    // Apply a change to the view now and keep the goal with it.
+    const direct = (change) => {
+      change(this.view);
+      clamp(this.view);
+      for (const key of ["azimuth", "elevation", "panX", "panZ"]) this.goal[key] = this.view[key];
+      this.applyView();
+      this.wake();
+    };
+    const slide = (v, dx, dy) => {
+      // World units per screen pixel at the target, so the floor follows the pointer.
+      const scale = (this.fit.distance * v.zoom * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 2) / Math.max(1, el.clientHeight);
+      const a = v.azimuth, lift = 1 / Math.sin(Math.max(0.3, v.elevation));
+      v.panX -= (Math.cos(a) * dx - Math.sin(a) * dy * lift) * scale;
+      v.panZ -= (-Math.sin(a) * dx - Math.cos(a) * dy * lift) * scale;
+    };
+    const turn = (v, dx, dy) => {
+      // Dragging across the whole stage turns the room half way round.
+      v.azimuth -= (dx / Math.max(1, el.clientWidth)) * Math.PI;
+      v.elevation += (dy / Math.max(1, el.clientHeight)) * 1.6;
     };
     const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     const middle = () => { const [a, b] = [...pointers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
     const down = (event) => {
       el.setPointerCapture?.(event.pointerId);
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      this.dragging = true;
       if (pointers.size === 1) {
         gesture = { mode: event.button === 2 || event.shiftKey ? "slide" : "turn", startX: event.clientX, startY: event.clientY, moved: 0, x: event.clientX, y: event.clientY };
       } else if (pointers.size === 2) {
         gesture = { mode: "pinch", spread: spread(), mid: middle(), moved: 99 };
       }
+      this.wake();
     };
     const move = (event) => {
       if (!pointers.has(event.pointerId) || !gesture) return;
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (gesture.mode === "pinch" && pointers.size === 2) {
         const next = spread(), mid = middle();
-        if (next > 0 && gesture.spread > 0) this.goal.zoom *= gesture.spread / next;
-        slide(mid.x - gesture.mid.x, mid.y - gesture.mid.y);
+        const ratio = next > 0 && gesture.spread > 0 ? gesture.spread / next : 1;
+        const dx = mid.x - gesture.mid.x, dy = mid.y - gesture.mid.y;
+        direct((v) => { v.zoom *= ratio; slide(v, dx, dy); });
+        this.goal.zoom = this.view.zoom;
         gesture.spread = next; gesture.mid = mid;
       } else if (pointers.size === 1) {
+        gesture.moved = Math.max(gesture.moved, Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY));
+        // Until the press has moved a few pixels it may still be a click; the first move then catches up in full.
+        if (gesture.moved < 6) return;
         const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
         gesture.x = event.clientX; gesture.y = event.clientY;
-        gesture.moved = Math.max(gesture.moved, Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY));
-        if (gesture.moved < 6) return;
-        if (gesture.mode === "slide") slide(dx, dy);
-        else { this.goal.azimuth -= dx * 0.0075; this.goal.elevation += dy * 0.005; }
+        direct((v) => (gesture.mode === "slide" ? slide(v, dx, dy) : turn(v, dx, dy)));
       }
-      clampGoal();
     };
     const up = (event) => {
       if (!pointers.has(event.pointerId)) return;
       pointers.delete(event.pointerId);
       if (gesture && gesture.mode !== "pinch" && gesture.moved < 6 && pointers.size === 0 && event.type === "pointerup" && event.button !== 2)
         this.onClick?.({ clientX: event.clientX, clientY: event.clientY });
-      if (pointers.size === 0) gesture = null;
+      if (pointers.size === 0) { gesture = null; this.dragging = false; }
       else if (pointers.size === 1) {
         const [p] = [...pointers.values()];
         gesture = { mode: "turn", startX: p.x, startY: p.y, x: p.x, y: p.y, moved: 99 };
@@ -1158,33 +1266,36 @@ export class CafeScene {
     const wheel = (event) => {
       event.preventDefault();
       this.goal.zoom *= Math.exp(event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0015));
-      clampGoal();
+      clamp(this.goal);
+      this.wake();
     };
     const menu = (event) => event.preventDefault();
-    const reset = () => this.resetView();
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
     el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("contextmenu", menu);
-    el.addEventListener("dblclick", reset);
     this.unbind = () => {
       el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
-      el.removeEventListener("wheel", wheel); el.removeEventListener("contextmenu", menu); el.removeEventListener("dblclick", reset);
+      el.removeEventListener("wheel", wheel); el.removeEventListener("contextmenu", menu);
     };
   }
 
-  // Ease the view toward the goal; returns true while still moving.
-  easeView() {
+  // Render at the display's full rate for a moment after any view change; otherwise ~30 fps is enough.
+  wake() { this.busyUntil = performance.now() + 400; }
+
+  // Ease the view toward the goal (wheel zoom, reset); frame-rate independent. Returns true while moving.
+  easeView(dt) {
     const v = this.view, g = this.goal;
+    const k = 1 - Math.exp(-dt * 16);
     let moving = false;
     for (const key of ["azimuth", "elevation", "zoom", "panX", "panZ"]) {
       const diff = g[key] - v[key];
-      if (Math.abs(diff) > 1e-4) { v[key] += diff * 0.22; moving = true; } else v[key] = g[key];
+      if (Math.abs(diff) > 1e-4) { v[key] += diff * k; moving = true; } else v[key] = g[key];
     }
-    if (moving) this.applyView();
+    if (moving) { this.applyView(); this.wake(); }
     return moving;
   }
 
@@ -1200,12 +1311,13 @@ export class CafeScene {
   loop(stamp = 0) {
     if (!this.running) return;
     this.frame = requestAnimationFrame(this.loop);
-    if (!this.onScreen || stamp - (this.lastFrame || 0) < 32) return;
+    const busy = this.dragging || stamp < (this.busyUntil || 0);
+    if (!this.onScreen || (!busy && stamp - (this.lastFrame || 0) < 32)) return;
     this.lastFrame = stamp;
     const t = this.clock.getElapsedTime();
     const dt = Math.min(0.1, t - (this.lastT ?? t));
     this.lastT = t;
-    this.easeView();
+    this.easeView(dt);
     this.flow.update(t, dt);
     for (const p of this.people) {
       if (!p.visible && !p.parent?.visible) continue;
@@ -1215,20 +1327,12 @@ export class CafeScene {
       head.rotation.y = Math.sin(t * 0.4 + phase) * 0.18;
       if (!sit) arms[0].rotation.x = Math.sin(t * 0.8 + phase) * 0.06;
     }
-    // Pouring: the owner lifts an arm for a moment and the steam thickens.
+    // Pouring: the owner lifts an arm for a moment.
     const since = t - (this.pourAt ?? -10);
     const pour = since < 0.9 ? Math.sin(Math.min(1, since / 0.9) * Math.PI) : 0;
     this.owner.userData.arms[1].rotation.x = -pour * 0.9;
-    const steamy = this.espresso.visible ? 1 : 0.6;
-    this.steam.position.x = this.espresso.visible ? -1.78 : -0.55;
-    this.steam.position.z = this.espresso.visible ? -D / 2 + 1.0 : -D / 2 + 1.35;
-    this.steam.children.forEach((sprite) => {
-      const k = (t * 0.25 + sprite.userData.offset) % 1;
-      sprite.position.set(Math.sin(k * 6 + sprite.userData.offset * 9) * 0.04, k * 0.5, 0);
-      sprite.scale.setScalar(0.06 + k * 0.16 + pour * 0.06);
-      sprite.material.opacity = Math.sin(k * Math.PI) * (0.16 * steamy + pour * 0.25);
-    });
     this.composer.render();
+    this.bubbles.update(t, this.camera, this.size.w, this.size.h);
   }
 
   dispose() {
@@ -1237,6 +1341,7 @@ export class CafeScene {
     this.observer.disconnect();
     this.visibility.disconnect();
     this.unbind?.();
+    this.bubbles.dispose();
     this.composer.dispose?.();
     this.renderer.dispose();
     this.renderer.domElement.remove();
@@ -1272,14 +1377,13 @@ function tiltShader(horizontal) {
   };
 }
 
-// Gentle photographic grade: slight saturation lift, warm highlights, soft vignette and fine grain.
+// Gentle photographic grade: slight saturation lift, warm highlights and a soft vignette.
 function gradeShader() {
   return {
     uniforms: { tDiffuse: { value: null }, time: { value: 0 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
     fragmentShader: `
       uniform sampler2D tDiffuse; uniform float time; varying vec2 vUv;
-      float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
       void main(){
         vec3 c = texture2D(tDiffuse, vUv).rgb;
         float l = dot(c, vec3(0.299,0.587,0.114));
@@ -1287,7 +1391,6 @@ function gradeShader() {
         c *= mix(vec3(1.0), vec3(1.03,1.0,0.96), smoothstep(0.4,1.0,l));
         float v = smoothstep(0.95, 0.35, length(vUv - 0.5));
         c *= mix(0.9, 1.0, v);
-        c += (hash(vUv * 900.0) - 0.5) * 0.012;
         gl_FragColor = vec4(c, 1.0);
       }`,
   };

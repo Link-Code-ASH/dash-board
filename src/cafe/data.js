@@ -24,7 +24,7 @@ export const STAFF = [
 ];
 
 // Five ×2 upgrades per line, unlocked by how many units you own.
-const TIER_OWN = [1, 10, 25, 50, 100];
+export const TIER_OWN = [1, 10, 25, 50, 100];
 const TIER_PRICE = [10, 100, 2000, 2e5, 2e7];
 const TIER_NAMES = {
   parttimer: ["친절 교육", "유니폼 맞춤", "주문 앱 도입", "베테랑 알바", "알바 천국"],

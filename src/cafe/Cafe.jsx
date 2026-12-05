@@ -1,9 +1,12 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronDown, ChevronUp, LocateFixed, Sparkles, Star, Store, X } from "lucide-react";
+import {
+  ArrowBigUpDash, Armchair, Bike, Building2, Cake, ChevronDown, ChevronUp, Cloud, CloudOff, Coffee, Croissant, CupSoda,
+  Flame, Gift, Globe, Hand, Heart, Lock, LocateFixed, Sparkles, Sprout, Star, Store, Timer, TrendingUp, UserRound, Users, X, Zap,
+} from "lucide-react";
 import { useHubRuntime } from "../hub/context.jsx";
 import { registerBackupProvider } from "../hub/moduleRegistry.js";
 import { celebrate } from "../hub/celebrate.js";
-import { STAFF, STAR_BONUS } from "./data.js";
+import { STAFF, STAR_BONUS, TIER_OWN } from "./data.js";
 import {
   REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, duration, openNewTown, owned, price, rates, regularDelay,
   rushActive, serveRegular, stageOf, starsOnOffer, tap, upgradesOnOffer, won,
@@ -92,6 +95,7 @@ function Scene({ save, sceneRef, onTap, insets }) {
         scene.setInsets(insetsRef.current);
         scene.onClick = (point) => tapRef.current?.(point);
         sceneRef.current = scene;
+        if (import.meta.env.DEV) window.__cafeScene = scene;
       } catch { setError("이 기기에서는 3D 화면을 열 수 없습니다."); }
     }).catch(() => setError("가게 모습을 불러오지 못했습니다."));
     return () => { disposed = true; sceneRef.current?.dispose(); sceneRef.current = null; };
@@ -105,67 +109,97 @@ function Scene({ save, sceneRef, onTap, insets }) {
   );
 }
 
-const BUY_STEPS = [[1, "1개"], [10, "10개"], ["max", "최대"]];
+const BUY_STEPS = [[1, "×1"], [10, "×10"], ["max", "MAX"]];
 
-function StaffList({ save, live, onBuy }) {
-  const [step, setStep] = useState(1);
+// Each line's badge: an icon and a colour.
+const LOOK = {
+  parttimer: [UserRound, "#d98b5f"], espresso: [Coffee, "#8a5a3c"], barista: [CupSoda, "#5f8a6e"], dessert: [Cake, "#d77a8f"],
+  seats: [Armchair, "#a07850"], delivery: [Bike, "#d0613f"], roaster: [Flame, "#c4703a"], bakery: [Croissant, "#c9a25a"],
+  goods: [Gift, "#8a6fb0"], branch: [Building2, "#5a7a9a"], farm: [Sprout, "#5f9a5a"], global: [Globe, "#3f7fa8"],
+};
+
+function Badge({ icon: Icon, color, locked = false }) {
+  return (
+    <span className={`cf-ico${locked ? " is-locked" : ""}`} style={{ "--hue": color }}>
+      {locked ? <Lock size={16} strokeWidth={2.2} /> : <Icon size={18} strokeWidth={2.1} />}
+    </span>
+  );
+}
+
+// How far the line is toward its next ×2 upgrade (1, 10, 25, 50, 100 owned).
+function milestone(have) {
+  const next = TIER_OWN.find((n) => n > have);
+  if (!next) return 1;
+  const prev = [0, ...TIER_OWN].filter((n) => n <= have).at(-1);
+  return (have - prev) / (next - prev);
+}
+
+function StaffList({ save, live, step, onBuy }) {
   const r = rates(live);
-  // Show every line you own, plus the next one to discover.
+  // Every line you own, plus the next one to discover.
   const firstLocked = STAFF.findIndex((line) => !owned(save, line.id));
   const shown = STAFF.filter((line, index) => owned(save, line.id) || index <= Math.max(0, firstLocked));
   return (
-    <section className="cf-pane" aria-label="직원·설비">
-      <header className="cf-pane-head">
-        <span>사면 가게가 알아서 팔아요</span>
-        <div className="cf-seg" role="radiogroup" aria-label="한 번에 살 개수">
-          {BUY_STEPS.map(([value, label]) => (
-            <button key={label} role="radio" aria-checked={step === value} onClick={() => setStep(value)}>{label}</button>
-          ))}
-        </div>
-      </header>
-      <ul className="cf-lines">
-        {shown.map((line) => {
-          const have = owned(live, line.id);
-          const count = step === "max" ? Math.max(1, affordable(line, have, live.cash)) : step;
-          const cost = price(line, have, count);
-          const can = live.cash >= cost;
-          const share = r.perSec ? Math.round((r.lines[line.id] / r.perSec) * 100) : 0;
-          return (
-            <li key={line.id}>
-              <button className="cf-line" disabled={!can} onClick={(event) => onBuy(line.id, step, event)}>
-                <span className="cf-line-text">
+    <ul className="cf-lines" aria-label="직원·설비">
+      {shown.map((line) => {
+        const have = owned(live, line.id);
+        const count = step === "max" ? Math.max(1, affordable(line, have, live.cash)) : step;
+        const cost = price(line, have, count);
+        const can = live.cash >= cost;
+        const [icon, color] = LOOK[line.id] || [Coffee, "#8a5a3c"];
+        return (
+          <li key={line.id}>
+            <button className={`cf-line${can ? " is-ready" : ""}`} disabled={!can} onClick={(event) => onBuy(line.id, step, event)}>
+              <Badge icon={icon} color={color} locked={!have && !can} />
+              <span className="cf-line-main">
+                <span className="cf-line-top">
                   <b>{line.name}</b>
-                  <small>{have ? `개당 초당 ${won(r.each[line.id])}원${share ? ` · 매출의 ${share}%` : ""}` : line.note}</small>
+                  {have > 0 && <span className="cf-lv">{have}</span>}
                 </span>
-                <span className="cf-line-side">
-                  <span className="cf-count">{have}</span>
-                  <span className="cf-price">{step === "max" && count > 1 ? `${count}개 · ` : step === 10 ? "10개 · " : ""}{won(cost)}원</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+                {have > 0
+                  ? <span className="cf-line-sub"><span className="cf-bar"><i style={{ width: `${Math.round(milestone(have) * 100)}%` }} /></span><span className="cf-rate">+{won(r.lines[line.id] || 0)}/초</span></span>
+                  : <span className="cf-line-sub"><span className="cf-rate">+{won(line.rate)}/초</span></span>}
+              </span>
+              <span className="cf-buy">
+                {count > 1 && <small>×{count}</small>}
+                {won(cost)}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
+}
+
+// A short effect tag for an upgrade, and the badge it wears.
+function upgradeLook(upgrade) {
+  const e = upgrade.effect || {};
+  if (e.type === "staff") { const [icon, color] = LOOK[e.id] || [Coffee, "#8a5a3c"]; return [icon, color, `×${e.x}`]; }
+  if (e.type === "tap") return [Hand, "#b8873a", `×${e.x}`];
+  if (e.type === "tapRate") return [Hand, "#b8873a", `+${Math.round(e.v * 100)}%`];
+  if (e.type === "all") return [Sparkles, "#c9a25a", `+${Math.round((e.x - 1) * 100)}%`];
+  if (e.type === "rushLong") return [Timer, "#d0613f", "×2"];
+  return [Heart, "#d77a8f", "↑"];
 }
 
 function UpgradeList({ live, onBuy }) {
   const offer = upgradesOnOffer(live).slice(0, 12);
+  if (!offer.length) return <div className="cf-empty"><ArrowBigUpDash size={22} /></div>;
   return (
-    <section className="cf-pane" aria-label="업그레이드">
-      {offer.length ? (
-        <div className="cf-upgrade-grid">
-          {offer.map((upgrade) => (
-            <button key={upgrade.id} className="cf-upgrade" disabled={live.cash < upgrade.cost} onClick={(event) => onBuy(upgrade.id, event)}>
-              <b>{upgrade.name}</b>
-              <small>{upgrade.note}</small>
-              <span className="cf-price">{won(upgrade.cost)}원</span>
-            </button>
-          ))}
-        </div>
-      ) : <p className="cf-empty">직원과 설비를 늘리면 새 업그레이드가 열려요.</p>}
-    </section>
+    <div className="cf-upgrade-grid" aria-label="업그레이드">
+      {offer.map((upgrade) => {
+        const [icon, color, tag] = upgradeLook(upgrade);
+        const can = live.cash >= upgrade.cost;
+        return (
+          <button key={upgrade.id} className={`cf-upgrade${can ? " is-ready" : ""}`} disabled={!can} onClick={(event) => onBuy(upgrade.id, event)} title={upgrade.note}>
+            <span className="cf-upgrade-top"><Badge icon={icon} color={color} /><span className="cf-tag">{tag}</span></span>
+            <b>{upgrade.name}</b>
+            <span className="cf-buy">{won(upgrade.cost)}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -173,23 +207,25 @@ function TownCard({ live, onMove }) {
   const [asking, setAsking] = useState(false);
   const gain = starsOnOffer(live);
   return (
-    <section className="cf-pane" aria-label="새 동네">
-      <p className="cf-town-text">
-        가게를 정리하고 새 동네에서 처음부터 다시 열면, 지금까지의 평판이 <b>명성 별</b>로 남아요. 별 하나마다 모든 매출이 {Math.round(STAR_BONUS * 100)}% 늘어요.
-      </p>
-      <div className="cf-town-row">
-        <span>지금 옮기면 <b>별 {gain}개</b> 추가{live.stars ? ` · 현재 보너스 +${Math.round(live.stars * STAR_BONUS * 100)}%` : ""}</span>
-        {!asking ? (
-          <button className="cf-btn" disabled={gain < 1} onClick={() => setAsking(true)}><Store size={15} />옮기기</button>
-        ) : (
-          <span className="cf-confirm">
-            <button className="cf-btn is-quiet" onClick={() => setAsking(false)}>취소</button>
-            <button className="cf-btn is-strong" onClick={() => { setAsking(false); onMove(); }}>정말 옮기기</button>
-          </span>
-        )}
+    <div className="cf-town" aria-label="새 동네">
+      <div className="cf-town-gain">
+        <Star size={30} strokeWidth={1.8} />
+        <b>+{gain}</b>
       </div>
-      {gain < 1 && <p className="cf-note">누적 매출이 1조원을 넘으면 첫 별을 받을 수 있어요.</p>}
-    </section>
+      <div className="cf-town-chips">
+        <span className="cf-tag"><Star size={12} />1 = +{Math.round(STAR_BONUS * 100)}%</span>
+        {live.stars > 0 && <span className="cf-tag"><TrendingUp size={12} />+{Math.round(live.stars * STAR_BONUS * 100)}%</span>}
+      </div>
+      {!asking ? (
+        <button className="cf-btn is-strong" disabled={gain < 1} onClick={() => setAsking(true)}><Store size={16} />새 동네로 이사</button>
+      ) : (
+        <span className="cf-confirm">
+          <button className="cf-btn" onClick={() => setAsking(false)}>취소</button>
+          <button className="cf-btn is-strong" onClick={() => { setAsking(false); onMove(); }}>이사하기</button>
+        </span>
+      )}
+      {gain < 1 && <small className="cf-town-need">누적 1조원부터</small>}
+    </div>
   );
 }
 
@@ -200,6 +236,7 @@ function CafeGame() {
   const gameRef = useRef(null);
   const panelRef = useRef(null);
   const [tab, setTab] = useState("staff");
+  const [step, setStep] = useState(1);
   const [open, setOpen] = useState(true);
   const [pops, setPops] = useState([]);
   const [insets, setInsets] = useState({ top: 0, right: 0, bottom: 0, left: 0 });
@@ -277,16 +314,17 @@ function CafeGame() {
     store.act((current, t) => { result = serveRegular(current, t); return result.save; });
     setRegular(null);
     setNotice(result.kind === "tip"
-      ? `단골 손님이 팁으로 ${won(result.amount)}원을 두고 갔어요.`
-      : `단골 손님이 친구들을 데려왔어요! ${Math.round(result.amount / 1000)}초 동안 매출 ×5`);
+      ? `팁 +${won(result.amount)}원`
+      : `손님이 몰려와요! ×5 · ${Math.round(result.amount / 1000)}초`);
   };
   const move = () => {
     const before = live.stars;
     const next = store.act((current, t) => openNewTown(current, t));
-    setNotice(`새 동네에서 다시 열었어요. 명성 별 ${next.stars - before}개를 얻었어요.`);
+    setNotice(`새 동네 오픈! 별 +${next.stars - before}`);
   };
   const rushLeft = rush ? Math.ceil((live.rush.until - now) / 1000) : 0;
-  const tabs = [["staff", "직원·설비"], ["upgrades", `업그레이드${offerCount ? ` ${offerCount}` : ""}`], ["town", "새 동네"]];
+  const tabs = [["staff", "직원", Users, 0], ["upgrades", "업그레이드", ArrowBigUpDash, offerCount], ["town", "이사", Store, 0]];
+  const synced = !/실패|필요|이 기기에 저장/.test(status || "");
 
   return (
     <div className="cf-room">
@@ -297,26 +335,28 @@ function CafeGame() {
         </div>
 
         <header className="cf-hud">
-          <div className="cf-hud-name">
-            <b>{stage.name}</b>
-            <span className="cf-stars" title="명성 별 하나당 모든 매출 +2%"><Star size={12} />{live.stars}</span>
+          <div className="cf-hud-top">
+            <span className="cf-stage-name">{stage.name}</span>
+            <span className="cf-stars" title="명성 별"><Star size={12} strokeWidth={2.4} />{live.stars}</span>
+            <span className="cf-sync" title={status}>{synced ? <Cloud size={13} /> : <CloudOff size={13} />}</span>
           </div>
-          <div className="cf-hud-money"><b>{won(live.cash)}</b><small>원</small></div>
-          <div className={`cf-hud-rate${rush ? " is-rush" : ""}`}>
-            초당 {won(r.perSec * (rush ? live.rush.x : 1))}원{rush ? ` · 바쁜 시간 ×${live.rush.x} ${rushLeft}초` : ""}
+          <div className="cf-hud-money"><span className="cf-coin" aria-hidden="true">₩</span><b>{won(live.cash)}</b></div>
+          <div className="cf-hud-rate">
+            <span>+{won(r.perSec * (rush ? live.rush.x : 1))}/초</span>
+            {rush && <span className="cf-rush"><Zap size={12} strokeWidth={2.4} />×{live.rush.x} {rushLeft}초</span>}
           </div>
         </header>
 
         <div className="cf-corner">
-          {regular && <button className="cf-regular" onClick={serve}><Sparkles size={15} />단골 손님이 왔어요</button>}
-          <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 보던 방향으로" title="처음 보던 방향으로 (더블클릭)"><LocateFixed size={16} /></button>
+          {regular && <button className="cf-regular" onClick={serve}><Sparkles size={15} />단골 손님!</button>}
+          <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={17} /></button>
         </div>
 
         {(welcome || notice) && (
           <div className="cf-toasts">
             {welcome && (
               <div className="cf-toast" role="status">
-                <span>자리를 비운 {duration(welcome.away)} 동안 <b>{won(welcome.gained)}원</b>을 벌었어요.</span>
+                <span><Timer size={14} />{duration(welcome.away)} <b>+{won(welcome.gained)}원</b></span>
                 <button className="cf-icon" onClick={() => store.dismissWelcome()} aria-label="닫기"><X size={15} /></button>
               </div>
             )}
@@ -324,25 +364,32 @@ function CafeGame() {
           </div>
         )}
 
-        <p className="cf-hint">화면을 누르면 커피를 내려요 · 한 잔 +{won(r.perTap * (rush ? live.rush.x : 1))}원 · 드래그로 돌리고 휠로 확대</p>
-
         <aside className={`cf-panel${open ? "" : " is-folded"}`} ref={panelRef}>
           <div className="cf-tabs" role="tablist">
-            {tabs.map(([id, label]) => (
-              <button key={id} role="tab" aria-selected={open && tab === id} onClick={() => { if (open && tab === id) setOpen(false); else { setTab(id); setOpen(true); } }}>{label}</button>
+            {tabs.map(([id, label, Icon, count]) => (
+              <button key={id} role="tab" aria-selected={open && tab === id} onClick={() => { if (open && tab === id) setOpen(false); else { setTab(id); setOpen(true); } }}>
+                <Icon size={16} strokeWidth={2.2} /><span>{label}</span>
+                {count > 0 && <i className="cf-dot">{count}</i>}
+              </button>
             ))}
-            <button className="cf-fold" onClick={() => setOpen(!open)} aria-label={open ? "패널 접기" : "패널 펴기"} title={open ? "접기" : "펴기"}>
+            <button className="cf-fold" onClick={() => setOpen(!open)} aria-label={open ? "접기" : "펴기"}>
               {open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
             </button>
           </div>
+          {open && tab === "staff" && (
+            <div className="cf-seg" role="radiogroup" aria-label="한 번에 살 개수">
+              {BUY_STEPS.map(([value, label]) => (
+                <button key={label} role="radio" aria-checked={step === value} onClick={() => setStep(value)}>{label}</button>
+              ))}
+            </div>
+          )}
           {open && (
             <div className="cf-panel-body">
-              {tab === "staff" && <StaffList save={live} live={live} onBuy={buy} />}
+              {tab === "staff" && <StaffList save={live} live={live} step={step} onBuy={buy} />}
               {tab === "upgrades" && <UpgradeList live={live} onBuy={upgrade} />}
               {tab === "town" && <TownCard live={live} onMove={move} />}
             </div>
           )}
-          <p className="cf-status">{status} · {won(live.cups)}잔 · 누적 {won(live.allTime)}원</p>
         </aside>
       </div>
     </div>

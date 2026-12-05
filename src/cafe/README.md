@@ -29,8 +29,10 @@ and when the shop is big enough, reopen in a new town for permanent reputation s
 - Never rename ids in `data.js` or change field meanings; add fields and let `validateSave` fill defaults.
 
 ## Screen
-The whole menu lives inside the game screen (`.cf-game`): money HUD top-left, reset-view button and regular-customer chip
-top-right, and a glass panel (직원·설비 / 업그레이드 / 새 동네, foldable). On wide screens the panel floats on the right; at
+The whole menu lives inside the game screen (`.cf-game`) and is game-styled with no explanatory sentences: money HUD
+top-left (₩ coin, income per second, rush badge, a cloud icon whose tooltip is the sync status), reset-view button and
+regular-customer chip top-right, and a cream panel (직원 / 업그레이드 / 이사 tabs, ×1/×10/MAX, rows with an icon badge,
+owned count, a bar toward the next ×2 tier and a green price pill when affordable; foldable). On wide screens the panel floats on the right; at
 ≤899px it becomes a bottom sheet. The panel's size is passed to the scene (`setInsets`) so the diorama is framed in the
 free area.
 
@@ -38,12 +40,17 @@ free area.
 A realistic miniature diorama, loaded only when Cafe opens: a cut-away room on a walnut plinth, from a fixed
 isometric angle (narrow perspective lens). PBR materials with canvas textures (oak planks, plaster, subway tiles,
 marble, slats, chalk menu), RoomEnvironment reflections, a soft sun plus a window spotlight that throws the window
-frame's shadow on the floor, GTAO, a light bloom on bulbs, tilt-shift blur and a gentle grade.
+frame's shadow on the floor, soft contact patches under figures, tables and plants, a light bloom on bulbs, tilt-shift
+blur, a gentle grade and SMAA, rendered at 1.5–2× pixel ratio. No screen-space AO or film grain: both crawled
+("자글거림") when the camera moved.
 Staff and guests are original flocked-fur animal figurines (`animal()`: cat, gray cat, bear, rabbit, dog, panda)
 with bead eyes and cloth outfits; they sit on chairs or stand behind the bar on a hidden step.
-Camera: drag to orbit, right-drag or shift-drag to pan, wheel or pinch to zoom, double-click or the button to reset
-(`bindControls`, eased in `easeView`). Walls facing the camera hide themselves (`updateWalls`).
+Camera: drag to orbit, right-drag or shift-drag to pan, wheel or pinch to zoom, the button to reset (no double-click).
+Dragging moves the view directly with the pointer; only wheel zoom and reset ease (`easeView`). While the view moves
+the scene renders every frame, otherwise ~30 fps (`wake`). Walls facing the camera hide themselves (`updateWalls`).
 Guests are simulated by `CustomerFlow`: they come in the door, queue at the register, pick up a cup, sit at a free seat,
 stay a while and leave; more lines mean more guests and faster service, and a tap or rush serves the head of the line.
+They talk in HTML speech bubbles pinned above their heads (`Bubbles`, `LINES`): orders, staff replies, thanks, table
+chats between two guests; at most three at a time.
 `setLevel(staffCounts)` shows each piece once its line reaches a count (see `buildPieces`); `pour()` plays the
-hand-brew moment (an arm lift and a puff of steam).
+hand-brew moment (an arm lift).
