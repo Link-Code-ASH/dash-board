@@ -123,3 +123,13 @@ One base figure made in Blender, with small variations on top (애쉬's request,
 - Staff list marks the line with the quickest payback as 추천.
 All of this lives in the existing one-row save (`stats`, `today`, `login`, `achieved`), a few hundred bytes more.
 Walking: `route()` steers guests and floor staff around tables, plants and furniture (`userData.block` circles).
+
+## Sound (`sound.js`, `sounds/`)
+Web Audio, locked until the first press (`unlock`), suspended while the tab is hidden. Three buses with toggles in
+설정 (효과음 / 환경음 / 음악, localStorage `hub-cafe-prefs`). Loops (cafe chatter, day street, night street, rain,
+music box) fade with the town (`setWorld`: crowd, phase, weather, events). One-shots: coin on every tap (pitch climbs
+with the combo), buy, upgrade, interior, golden bean, rewards, tabs and dialogs; the room itself plays the till when an
+order is placed, espresso/grinder/pour when a barista starts brewing, a cup at the hand-off and the door bell
+(`scene.onSound`). Clips in `sounds/*.mp3` are static files found with `import.meta.glob` and cached by the service
+worker on first use; any missing clip, and the machine/cup/till sounds the library lacks, are synthesised in code.
+

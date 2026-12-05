@@ -700,6 +700,7 @@ export class CustomerFlow {
           if (c.wait <= 0) {
             c.order = { guest: c, taken: null, ready: false };
             this.orders.push(c.order);
+            this.sfx?.("till");
             this.queue.shift();
             this.queue.forEach((other, i) => {
               other.slot = i;
@@ -1123,6 +1124,12 @@ export class StaffCrew {
     return false;
   }
 
+  brewSound(station) {
+    if (station === STATION.espresso) this.sfx?.("espresso");
+    else if (station === STATION.grinder) this.sfx?.("grind");
+    else this.sfx?.("pour");
+  }
+
   decide(m) {
     const queue = this.flow.queue.length > 0;
     const register = this.active().find((o) => o.station?.register);
@@ -1138,7 +1145,7 @@ export class StaffCrew {
           order.taken = m;
           m.order = order;
           const near = free.reduce((a, b) => (Math.abs(a.x - m.fig.position.x) <= Math.abs(b.x - m.fig.position.x) ? a : b));
-          if (near === m.station && m.state === "work" && Math.abs(m.fig.position.x - near.x) < 0.1) { m.state = "brew"; m.wait = 2 + Math.random(); }
+          if (near === m.station && m.state === "work" && Math.abs(m.fig.position.x - near.x) < 0.1) { m.state = "brew"; m.wait = 2 + Math.random(); this.brewSound(m.station); }
           else this.goStation(m, near, "brew");
           return;
         }
@@ -1175,7 +1182,7 @@ export class StaffCrew {
       if (m.state === "walk") {
         if (walkStep(m, dt, WALK_SPEED * 1.15)) {
           if (m.then === "work") { m.state = "work"; m.face = m.station.face; m.wait = m.station.register ? 1.5 : 2.5 + Math.random() * 3.5; }
-          else if (m.then === "brew") { m.state = "brew"; m.face = m.station.face; m.wait = 2 + Math.random() * 1.4; }
+          else if (m.then === "brew") { m.state = "brew"; m.face = m.station.face; m.wait = 2 + Math.random() * 1.4; this.brewSound(m.station); }
           else if (m.then === "hand") { m.state = "hand"; m.face = m.station.face; m.wait = 1.1; }
           else if (m.then === "job") { m.state = "job"; m.face = m.job.face; m.wait = m.job.kind === "wipe" ? 2.6 : 1.6; }
           else { m.state = "rest"; m.wait = 2 + Math.random() * 3; m.face = Math.PI * 0.85; }
@@ -1202,6 +1209,7 @@ export class StaffCrew {
         if (m.order && !m.order.ready && m.wait < 0.55) {
           m.order.ready = true;
           m.cup.visible = false;
+          this.sfx?.("cup");
           const guest = m.order.guest;
           if (Math.random() < 0.5 && this.talk(fig, pick(LINES.ready), { kind: "staff" }) && Math.random() < 0.6) this.talk(guest.fig, pick(LINES.thanks), { delay: 1.2, force: true, kind: "love" });
         }
@@ -1532,6 +1540,9 @@ export class CafeScene {
       .map((p) => ({ x: p.object.position.x, z: p.object.position.z, r: p.object.userData.block }));
     this.route = route; // for checks in development
     this.crew = new StaffCrew(this.pieces, this.flow);
+    // Sounds of the shop (till, machines, cups, door bell) go to whoever listens (`onSound`, set by the page).
+    const sfx = (name) => this.onSound?.(name);
+    this.flow.sfx = sfx; this.crew.sfx = sfx; this.city.onBell = () => sfx("bell");
     this.crew.talk = (fig, text, options) => this.bubbles.say(fig, text, this.crew.t, options);
     this.flow.staff = () => this.crew.speaker();
     this.flow.staffReady = () => Boolean(this.crew.atRegister());

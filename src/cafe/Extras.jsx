@@ -1,7 +1,7 @@
 import React from "react";
 import {
   ArrowBigUpDash, BarChart3, Bean, CalendarCheck, Check, Coffee, Gift, Heart, Lock, Medal, MessageCircle, MonitorSmartphone,
-  ScrollText, Settings, Sofa, Sparkles, Star, Store, TrendingUp, Users, X, Zap, Cloud, CloudOff, Hand, Timer,
+  ScrollText, Settings, Sofa, Volume2, Music, Building2, Sparkles, Star, Store, TrendingUp, Users, X, Zap, Cloud, CloudOff, Hand, Timer,
 } from "lucide-react";
 import { ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR } from "./data.js";
 import {
@@ -227,6 +227,21 @@ export function SettingsDialog({ prefs, setPrefs, status, synced, onClose }) {
           <Icon icon={MonitorSmartphone} color="#5a7a9a" size={42} />
           <b>화질</b>
           <Toggle on={prefs.quality === "high"} onChange={(high) => setPrefs({ ...prefs, quality: high ? "high" : "normal" })} labels={["보통", "높음"]} />
+        </li>
+        <li>
+          <Icon icon={Volume2} color="#c0703f" size={42} />
+          <b>효과음</b>
+          <Toggle on={prefs.sfx} onChange={(sfx) => setPrefs({ ...prefs, sfx })} />
+        </li>
+        <li>
+          <Icon icon={Building2} color="#6f7f8f" size={42} />
+          <b>환경음</b>
+          <Toggle on={prefs.ambience} onChange={(ambience) => setPrefs({ ...prefs, ambience })} />
+        </li>
+        <li>
+          <Icon icon={Music} color="#9a6fb0" size={42} />
+          <b>음악</b>
+          <Toggle on={prefs.music} onChange={(music) => setPrefs({ ...prefs, music })} />
         </li>
         <li>
           <Icon icon={synced ? Cloud : CloudOff} color={synced ? "#3f7fa8" : "#a8927a"} size={42} />

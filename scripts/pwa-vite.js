@@ -82,7 +82,7 @@ export function hubPwa() {
 
       const shells = ["", "index.html", ...Object.keys(apps).flatMap((slug) => [`${slug}/`, `${slug}/index.html`])];
       const staticFiles = Object.values(bundle)
-        .filter((file) => /-[\w-]{8,}\.(?:js|css|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|wasm|glb)$/.test(file.fileName))
+        .filter((file) => /-[\w-]{8,}\.(?:js|css|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|wasm|glb|mp3)$/.test(file.fileName))
         .map((file) => file.fileName);
       const initialFiles = new Set();
       // Follow only static imports. Dynamic chunks and their assets stay on demand.

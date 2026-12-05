@@ -20,6 +20,7 @@ import {
 } from "./model.js";
 import { createCafeStore } from "./store.js";
 import { clockLabel, nextEvent, worldAt } from "./world.js";
+import { CafeSound } from "./sound.js";
 import { cafeLock, localCafeStorage } from "./storage.js";
 import { cafeCloud } from "./cloud.js";
 import { AchievementsDialog, Dock, GoldenBean, LoginDialog, MissionsDialog, SettingsDialog, StatsDialog, missionState } from "./Extras.jsx";
@@ -85,7 +86,7 @@ function useNow(interval = 100) {
   return now;
 }
 
-function Scene({ save, sceneRef, onTap, insets, prefs }) {
+function Scene({ save, sceneRef, soundRef, onTap, insets, prefs }) {
   const host = useRef(null);
   const [error, setError] = useState("");
   const tapRef = useRef(onTap);
@@ -109,6 +110,7 @@ function Scene({ save, sceneRef, onTap, insets, prefs }) {
         scene.setQuality(prefsRef.current.quality);
         scene.setWorld(worldAt(Date.now()));
         scene.onClick = (point) => tapRef.current?.(point);
+        scene.onSound = (name) => soundRef.current?.play(name);
         sceneRef.current = scene;
         if (import.meta.env.DEV) window.__cafeScene = scene;
       } catch { setError("이 기기에서는 3D 화면을 열 수 없습니다."); }
@@ -294,8 +296,9 @@ function TownCard({ live, onMove }) {
 // Per-device display settings (not game progress, so they stay out of the save).
 const PREFS_KEY = "hub-cafe-prefs";
 function loadPrefs() {
-  try { return { bubbles: true, quality: "high", ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; }
-  catch { return { bubbles: true, quality: "high" }; }
+  const defaults = { bubbles: true, quality: "high", sfx: true, ambience: true, music: true };
+  try { return { ...defaults, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; }
+  catch { return defaults; }
 }
 const SETTLED = /동기화됨|연결됨|이 기기에 저장|불러왔습니다/;
 const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
@@ -321,6 +324,8 @@ function CafeGame() {
   const [notices, setNotices] = useState([]);
   const [dialog, setDialog] = useState(null);
   const [prefs, setPrefsState] = useState(loadPrefs);
+  const soundRef = useRef(null);
+  const sfx = (name, options) => soundRef.current?.play(name, options);
   const [eventCups, setEventCups] = useState({ key: null, n: 0 }); // hand-made cups during the current street event
   const eventRef = useRef({ key: null, n: 0 });
   const insetsRef = useRef(insets);
@@ -328,6 +333,7 @@ function CafeGame() {
   const live = useMemo(() => (save ? advance(save, now) : null), [save, now]);
   const setPrefs = (next) => {
     setPrefsState(next);
+    soundRef.current?.setPrefs(next);
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* private mode: keep for this visit only */ }
   };
   const say = (text, kind = "") => {
@@ -416,6 +422,22 @@ function CafeGame() {
     setDialog("login");
   }, [ready, status, live?.login?.day, dialog, dayKey(now)]);
 
+  // Sound starts with the first press (browsers keep audio locked until then) and stops when the cafe closes.
+  useEffect(() => {
+    const sound = new CafeSound(prefs);
+    soundRef.current = sound;
+    if (import.meta.env.DEV) window.__cafeSound = sound;
+    const unlock = () => { sound.unlock(); sound.setWorld(worldAt(Date.now())); };
+    window.addEventListener("pointerdown", unlock, true);
+    window.addEventListener("keydown", unlock, true);
+    return () => {
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+      sound.dispose();
+      soundRef.current = null;
+    };
+  }, []);
+
   // Keep the diorama framed in the space the panel leaves: beside it on wide screens, above it on phones.
   useEffect(() => {
     const game = gameRef.current, panel = panelRef.current;
@@ -434,7 +456,7 @@ function CafeGame() {
   // The town's clock, weather and events move the scene's light and guests.
   const world = worldAt(now);
   const minute = Math.floor(now / 2500);
-  useEffect(() => { sceneRef.current?.setWorld(worldAt(Date.now())); }, [minute]);
+  useEffect(() => { sceneRef.current?.setWorld(worldAt(Date.now())); soundRef.current?.setWorld(worldAt(Date.now())); }, [minute]);
 
   if (!ready || !live) return <div className="cf-room"><div className="cf-game"><p className="cf-loading">{status}</p></div></div>;
 
@@ -470,7 +492,7 @@ function CafeGame() {
       if (n >= ev.goal) {
         let result;
         play((current, time) => { result = claimEvent(current, ev, time); return result.save; });
-        if (result?.amount > 0) say(`${ev.name} 성공! +${won(result.amount)}원`, "gold");
+        if (result?.amount > 0) { say(`${ev.name} 성공! +${won(result.amount)}원`, "gold"); sfx("fanfare"); }
       }
     }
     const gained = tapValue(live, t, mult);
@@ -478,22 +500,25 @@ function CafeGame() {
     play((current, time) => tap(current, time, 1, { mult, combo: n }));
     sceneRef.current?.pour();
     sceneRef.current?.cheer();
+    sfx("coin", { rate: 1 + Math.min(n, 60) * 0.005 });
     popAt(point.clientX, point.clientY, `+${won(gained)}`, mult >= FEVER_X ? "fever" : "");
   };
   const celebrateAt = (event) => celebrate(event.currentTarget, { point: event.clientX ? event : null });
-  const buy = (id, step, event) => { play((current, t) => buyStaff(current, id, step, t)); celebrateAt(event); };
-  const decorate = (id, event) => { play((current, t) => buyDecor(current, id, t)); celebrateAt(event); };
-  const upgrade = (id, event) => { play((current, t) => buyUpgrade(current, id, t)); celebrateAt(event); };
+  const buy = (id, step, event) => { play((current, t) => buyStaff(current, id, step, t)); celebrateAt(event); sfx("accept"); };
+  const decorate = (id, event) => { play((current, t) => buyDecor(current, id, t)); celebrateAt(event); sfx("twinkle"); };
+  const upgrade = (id, event) => { play((current, t) => buyUpgrade(current, id, t)); celebrateAt(event); sfx("pluck"); };
   const serve = () => {
     let result;
     play((current, t) => { result = serveRegular(current, t); return result.save; });
     setRegular(null);
+    sfx("flip");
     say(result.kind === "tip" ? `팁 +${won(result.amount)}원` : `손님이 몰려와요! ×5 · ${Math.round(result.amount / 1000)}초`);
   };
   const grabBean = (event) => {
     let result;
     play((current, t) => { result = catchBean(current, t); return result.save; });
     setBean(null);
+    sfx("twinkle");
     if (result.kind === "cash") { say(`황금 원두 +${won(result.amount)}원`, "gold"); popAt(event.clientX, event.clientY, `+${won(result.amount)}`, "fever"); }
     else if (result.kind === "rush") say("황금 원두 · 매출 ×3 · 30초", "gold");
     else { setFever({ until: Date.now() + result.amount }); say(`피버! 직접 내리기 ×${result.x}`, "gold"); }
@@ -501,17 +526,18 @@ function CafeGame() {
   const claim = (id, event) => {
     let result;
     play((current, t) => { result = claimMission(current, id, t); return result.save; });
-    if (result.amount > 0) { celebrateAt(event); say(result.all ? `올클리어! +${won(result.amount)}원` : `미션 보상 +${won(result.amount)}원`, "gold"); }
+    if (result.amount > 0) { celebrateAt(event); sfx("fanfare"); say(result.all ? `올클리어! +${won(result.amount)}원` : `미션 보상 +${won(result.amount)}원`, "gold"); }
   };
   const attend = (event) => {
     let result;
     play((current, t) => { result = claimLogin(current, t); return result.save; });
-    if (result.amount > 0) { celebrateAt(event); say(`출석 ${result.streak}일째 +${won(result.amount)}원`, "gold"); }
+    if (result.amount > 0) { celebrateAt(event); sfx("fanfare"); say(`출석 ${result.streak}일째 +${won(result.amount)}원`, "gold"); }
   };
   const move = () => {
     const before = live.stars;
     const next = play((current, t) => openNewTown(current, t));
     say(`새 동네 오픈! 별 +${next.stars - before}`);
+    sfx("fanfare");
   };
   const rushLeft = rush ? Math.ceil((live.rush.until - now) / 1000) : 0;
   // The next thing to unlock, shown as a bar under the money.
@@ -534,7 +560,7 @@ function CafeGame() {
   return (
     <div className="cf-room">
       <div className="cf-game" ref={gameRef}>
-        <Scene save={live} sceneRef={sceneRef} onTap={tapAt} insets={insets} prefs={prefs} />
+        <Scene save={live} sceneRef={sceneRef} soundRef={soundRef} onTap={tapAt} insets={insets} prefs={prefs} />
         <div className="cf-pops" aria-hidden="true">
           {pops.map((pop) => <span key={pop.id} className={`cf-pop${pop.kind ? ` is-${pop.kind}` : ""}`} style={{ left: pop.x, top: pop.y }}>{pop.text}</span>)}
         </div>
@@ -562,7 +588,7 @@ function CafeGame() {
               </div>
             )}
           </header>
-          <Dock items={dock} onOpen={setDialog} />
+          <Dock items={dock} onOpen={(id) => { sfx("pop"); setDialog(id); }} />
         </div>
 
         {world.event && (
@@ -594,7 +620,7 @@ function CafeGame() {
         <aside className={`cf-panel${open ? "" : " is-folded"}`} ref={panelRef}>
           <div className="cf-tabs" role="tablist">
             {tabs.map(([id, label, Icon, count]) => (
-              <button key={id} role="tab" aria-selected={open && tab === id} onClick={() => { if (open && tab === id) setOpen(false); else { setTab(id); setOpen(true); } }}>
+              <button key={id} role="tab" aria-selected={open && tab === id} onClick={() => { sfx("pop"); if (open && tab === id) setOpen(false); else { setTab(id); setOpen(true); } }}>
                 <Icon size={17} strokeWidth={2.6} /><span>{label}</span>
                 {count > 0 && <i className="cf-dot">{count}</i>}
               </button>
