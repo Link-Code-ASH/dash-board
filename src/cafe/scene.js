@@ -7,6 +7,7 @@ import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { DECOR } from "./data.js";
 import { chalkboard, floorPattern, marble, plaster, seeded, slats, softDot, subwayTiles, wallpaper, windowView, woodPlanks } from "./textures.js";
 import { figure, loadFigures } from "./figures.js";
 import { City } from "./city.js";
@@ -923,37 +924,36 @@ function smallPot(seed, color) {
   return g;
 }
 
-function sillPlants() {
-  const g = group(...[[-0.8, "#d7cbb8", 1], [0, "#b98a6a", 2], [0.8, "#e9e3d8", 3]].map(([z, c, seed]) => at(smallPot(seed, c), 0, 0, z / 1.6)));
+function sillPlants(pots = ["#d7cbb8", "#b98a6a", "#e9e3d8"]) {
+  const g = group(...[-0.8, 0, 0.8].map((z, i) => at(smallPot(i + 1, pots[i]), 0, 0, z / 1.6)));
   g.scale.setScalar(1.6);
   return g;
 }
 
-function floorLamp() {
-  const brass = mat("brass", () => std("#b89252", 0.3, 0.9));
-  const shade = lathe([[0.12, 0], [0.2, -0.3], [0.205, -0.3], [0.125, 0.005]], mat("lampshade", () => std("#f1e4cc", 0.9, 0, { side: THREE.DoubleSide, emissive: "#ffcf8a", emissiveIntensity: 0.35 })), 32);
-  shade.position.y = 1.62;
+function floorLamp({ metal = "#b89252", metalness = 0.9, shade = "#f1e4cc" } = {}) {
+  const pole = mat(`lamppole-${metal}`, () => std(metal, metalness ? 0.3 : 0.55, metalness));
+  const shadeM = lathe([[0.12, 0], [0.2, -0.3], [0.205, -0.3], [0.125, 0.005]], mat(`lampshade-${shade}`, () => std(shade, 0.9, 0, { side: THREE.DoubleSide, emissive: "#ffcf8a", emissiveIntensity: 0.35 })), 32);
+  shadeM.position.y = 1.62;
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), mat("bulb", () => new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: "#ffd79a", emissiveIntensity: 6 })));
   bulb.position.y = 1.42;
   const light = new THREE.PointLight("#ffcf8a", 1.2, 3, 1.6);
   light.position.y = 1.35;
-  return group(at(cyl(0.16, 0.18, 0.03, brass), 0, 0.015, 0), at(cyl(0.012, 0.012, 1.45, brass, 10), 0, 0.74, 0), shade, bulb, light);
+  return group(at(cyl(0.16, 0.18, 0.03, pole), 0, 0.015, 0), at(cyl(0.012, 0.012, 1.45, pole, 10), 0, 0.74, 0), shadeM, bulb, light);
 }
 
-function vase(seed) {
+function vase(seed, colors = ["#e9a6a0", "#f2d17a", "#f4f1ea", "#c98fb8"]) {
   const rand = seeded(seed);
   const glass = mat("vase", () => std("#e8efe9", 0.15, 0, { transparent: true, opacity: 0.75 }));
   const g = group(lathe([[0, 0], [0.035, 0], [0.04, 0.05], [0.02, 0.11], [0.022, 0.13], [0, 0.12]], glass, 20));
-  const colors = ["#e9a6a0", "#f2d17a", "#f4f1ea", "#c98fb8"];
   for (let i = 0; i < 4; i++) {
     const a = rand() * Math.PI * 2, r = 0.015 + rand() * 0.02;
     g.add(at(cyl(0.003, 0.003, 0.12, mat("stem", () => std("#5b7a45", 0.8)), 5), Math.cos(a) * r, 0.17, Math.sin(a) * r));
-    g.add(at(shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), mat(`petal-${i}`, () => std(colors[i], 0.7)))), Math.cos(a) * r * 1.6, 0.235 + rand() * 0.02, Math.sin(a) * r * 1.6));
+    g.add(at(shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), mat(`petal-${colors[i]}`, () => std(colors[i], 0.7)))), Math.cos(a) * r * 1.6, 0.235 + rand() * 0.02, Math.sin(a) * r * 1.6));
   }
   return g;
 }
 
-function wallClock() {
+function wallClock(rimColor = "#5a3a28") {
   const face = paint(256, 256, (g, w) => {
     g.fillStyle = "#f8f3ea"; g.beginPath(); g.arc(w / 2, w / 2, w / 2, 0, Math.PI * 2); g.fill();
     g.strokeStyle = "#3b2a1e";
@@ -963,7 +963,8 @@ function wallClock() {
       g.beginPath(); g.moveTo(w / 2 + Math.sin(a) * 100, w / 2 - Math.cos(a) * 100); g.lineTo(w / 2 + Math.sin(a) * (i % 3 ? 112 : 118), w / 2 - Math.cos(a) * (i % 3 ? 112 : 118)); g.stroke();
     }
   });
-  const rim = lathe([[0, 0], [0.3, 0], [0.31, 0.02], [0.3, 0.05], [0.27, 0.05], [0.27, 0.01], [0, 0.01]], mat("clockrim", () => std("#5a3a28", 0.45)), 48);
+  const shiny = rimColor === "#c9a25a";
+  const rim = lathe([[0, 0], [0.3, 0], [0.31, 0.02], [0.3, 0.05], [0.27, 0.05], [0.27, 0.01], [0, 0.01]], mat(`clockrim-${rimColor}`, () => std(rimColor, shiny ? 0.3 : 0.45, shiny ? 0.85 : 0)), 48);
   rim.rotation.x = Math.PI / 2;
   const dial = new THREE.Mesh(new THREE.CircleGeometry(0.275, 48), std("#ffffff", 0.8, 0, { map: face }));
   dial.position.z = 0.012;
@@ -978,8 +979,8 @@ function wallClock() {
   return g;
 }
 
-function recordPlayer() {
-  const wood = mat("recordwood", () => std("#7a4e33", 0.45));
+function recordPlayer(body = "#7a4e33") {
+  const wood = mat(`recordwood-${body}`, () => std(body, 0.45));
   const vinyl = cyl(0.13, 0.13, 0.008, mat("vinyl", () => std("#141414", 0.25, 0.2)), 40);
   vinyl.position.y = 0.085;
   vinyl.add(at(cyl(0.045, 0.045, 0.002, mat("label", () => std("#c0644a", 0.6)), 24), 0, 0.005, 0));
@@ -991,8 +992,8 @@ function recordPlayer() {
   return g;
 }
 
-function bookshelf() {
-  const wood = mat("shelfwood", () => std("#6b4a33", 0.55));
+function bookshelf(woodColor = "#6b4a33") {
+  const wood = mat(`shelfwood-${woodColor}`, () => std(woodColor, 0.55));
   const g = new THREE.Group();
   const w = 1.0, h = 1.75, d = 0.32;
   g.add(at(rbox(w, h, 0.03, 0.01, wood), 0, h / 2, -d / 2 + 0.015));
@@ -1007,33 +1008,34 @@ function bookshelf() {
     while (x < w / 2 - 0.1) {
       const bw = 0.03 + rand() * 0.04, bh = 0.24 + rand() * 0.1;
       if (rand() < 0.12) { x += 0.08; continue; }
-      g.add(at(rbox(bw, bh, 0.22, 0.004, mat(`book-${Math.floor(rand() * colors.length)}`, () => std(colors[Math.floor(rand() * colors.length)], 0.75))), x + bw / 2, y + 0.02 + bh / 2, 0.01));
+      const c = colors[Math.floor(rand() * colors.length)];
+      g.add(at(rbox(bw, bh, 0.22, 0.004, mat(`book-${c}`, () => std(c, 0.75))), x + bw / 2, y + 0.02 + bh / 2, 0.01));
       x += bw + 0.004;
     }
   }
   return g;
 }
 
-function neonSign() {
+function neonSign([word, tint, halo] = ["Coffee", "#ff8a6e", "#ffb3a0"]) {
   const glow = paint(512, 192, (g, w, h) => {
     g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
     g.font = "italic 700 120px Georgia, serif";
     g.textAlign = "center"; g.textBaseline = "middle";
-    g.shadowColor = "#ffb3a0"; g.shadowBlur = 24;
-    g.fillStyle = "#fff1ea"; g.fillText("Coffee", w / 2, h / 2 + 6);
+    g.shadowColor = halo; g.shadowBlur = 24;
+    g.fillStyle = "#fff1ea"; g.fillText(word, w / 2, h / 2 + 6);
   });
   const backing = rbox(1.15, 0.46, 0.03, 0.02, mat("neonback", () => std("#2a211d", 0.6)));
   const tube = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.4),
-    new THREE.MeshStandardMaterial({ color: "#000", emissive: "#ff8a6e", emissiveMap: glow, emissiveIntensity: 2.6, transparent: true, alphaMap: glow }));
+    new THREE.MeshStandardMaterial({ color: "#000", emissive: tint, emissiveMap: glow, emissiveIntensity: 2.6, transparent: true, alphaMap: glow }));
   tube.position.z = 0.018;
   return group(backing, tube);
 }
 
-function aquarium() {
-  const wood = mat("cabinet", () => std("#e9e3d8", 0.6));
+function aquarium(cabinet = "#e9e3d8") {
+  const wood = mat(`cabinet-${cabinet}`, () => std(cabinet, 0.6));
   const g = new THREE.Group();
   g.add(at(rbox(1.0, 0.7, 0.45, 0.02, wood), 0, 0.35, 0));
-  const water = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.42, 0.36), new THREE.MeshPhysicalMaterial({ color: "#9fd3d6", roughness: 0.05, transmission: 0.4, transparent: true, opacity: 0.45 }));
+  const water = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.42, 0.36), mat("water", () => new THREE.MeshPhysicalMaterial({ color: "#9fd3d6", roughness: 0.05, transmission: 0.4, transparent: true, opacity: 0.45 })));
   water.position.y = 0.7 + 0.23;
   const sand = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.36), mat("sand", () => std("#e3d3a8", 1)));
   sand.position.y = 0.73;
@@ -1055,8 +1057,29 @@ function aquarium() {
   return g;
 }
 
-function painting() {
+// A framed picture: "hills" (sunset over hills), "sea" (a sailboat) or "flower" (a vase of flowers).
+function painting(scene = "hills") {
   const art = paint(320, 240, (g, w, h) => {
+    if (scene === "sea") {
+      const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#cfe6f2"); sky.addColorStop(1, "#9cc9e2");
+      g.fillStyle = sky; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#fff8e6"; g.beginPath(); g.arc(w * 0.25, h * 0.28, 22, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#4f8fb8"; g.fillRect(0, h * 0.62, w, h * 0.38);
+      g.fillStyle = "#6fa9cc"; for (let i = 0; i < 6; i++) g.fillRect(20 + i * 50, h * 0.7 + (i % 2) * 18, 30, 4);
+      g.fillStyle = "#fdfaf3"; g.beginPath(); g.moveTo(w * 0.62, h * 0.6); g.lineTo(w * 0.62, h * 0.25); g.lineTo(w * 0.78, h * 0.6); g.fill();
+      g.fillStyle = "#b8453a"; g.fillRect(w * 0.55, h * 0.6, w * 0.27, 10);
+      return;
+    }
+    if (scene === "flower") {
+      g.fillStyle = "#f3e6d0"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#d9c4a4"; g.fillRect(0, h * 0.78, w, h * 0.22);
+      g.fillStyle = "#7fa8c0"; g.beginPath(); g.ellipse(w / 2, h * 0.68, 34, 44, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#5b7a45"; g.lineWidth = 4;
+      const heads = [[-50, -70, "#f2a7a2"], [0, -95, "#f2d17a"], [48, -72, "#e9798a"], [-24, -52, "#fff4ec"], [28, -50, "#c98fb8"]];
+      for (const [dx, dy] of heads) { g.beginPath(); g.moveTo(w / 2, h * 0.55); g.lineTo(w / 2 + dx, h * 0.55 + dy + 10); g.stroke(); }
+      for (const [dx, dy, c] of heads) { g.fillStyle = c; g.beginPath(); g.arc(w / 2 + dx, h * 0.55 + dy, 17, 0, Math.PI * 2); g.fill(); }
+      return;
+    }
     const sky = g.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, "#f3d9b1"); sky.addColorStop(0.55, "#e9b78f"); sky.addColorStop(1, "#c98f6a");
     g.fillStyle = sky; g.fillRect(0, 0, w, h);
@@ -1070,23 +1093,23 @@ function painting() {
   return group(rbox(0.96, 0.74, 0.04, 0.015, gold), canvas);
 }
 
-function catTower() {
+function catTower({ pad: padColor = "#a8b5a0", cat = "graycat" } = {}) {
   const post = mat("sisal", () => std("#c9ad80", 0.95));
-  const pad = mat("carpet", () => std("#a8b5a0", 0.95));
+  const pad = mat(`carpet-${padColor}`, () => std(padColor, 0.95));
   const g = new THREE.Group();
   g.add(at(rbox(0.7, 0.05, 0.55, 0.02, pad), 0, 0.025, 0));
   g.add(at(cyl(0.05, 0.05, 0.75, post, 16), -0.18, 0.4, 0), at(cyl(0.05, 0.05, 1.2, post, 16), 0.2, 0.62, -0.05));
   g.add(at(rbox(0.5, 0.05, 0.42, 0.02, pad), -0.12, 0.78, 0.02));
   g.add(at(cyl(0.22, 0.24, 0.07, pad, 28), 0.18, 1.24, -0.04));
-  const kitty = animal({ kind: "graycat", sit: true, seed: 55 });
+  const kitty = animal({ kind: cat, sit: true, seed: 55 });
   kitty.scale.setScalar(0.42);
   kitty.position.set(0.18, 1.12, -0.04);
   g.add(kitty);
   return g;
 }
 
-function chandelier(drop = 0.85) {
-  const brass = mat("brass", () => std("#b89252", 0.3, 0.9));
+function chandelier({ metal = "#b89252", metalness = 0.9 } = {}, drop = 0.85) {
+  const brass = mat(`chandelier-${metal}`, () => std(metal, 0.3, metalness));
   const g = new THREE.Group();
   g.add(at(cyl(0.006, 0.006, drop, mat("cord", () => std("#1d1d1f", 0.6)), 6), 0, -drop / 2, 0));
   const ring = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.015, 8, 40), brass));
@@ -1106,8 +1129,8 @@ function chandelier(drop = 0.85) {
   return g;
 }
 
-function trophy() {
-  const gold = mat("gold", () => std("#e2b54a", 0.2, 1));
+function trophy(metal = "#e2b54a") {
+  const gold = mat(`trophy-${metal}`, () => std(metal, 0.2, 1));
   const cupM = lathe([[0, 0], [0.07, 0], [0.07, 0.02], [0.02, 0.035], [0.015, 0.09], [0.05, 0.11], [0.08, 0.2], [0.075, 0.21], [0.045, 0.12], [0, 0.11]], gold, 32);
   const handles = [-1, 1].map((sx) => {
     const h = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 8, 16, Math.PI), gold));
@@ -1121,15 +1144,15 @@ function trophy() {
 
 // ---------- more interior pieces (round 12) ----------
 
-// A swag of warm bulbs on a dark cord, `len` long, sagging `sag` in the middle (built facing +z, along x).
-function stringLights(len = 4, sag = 0.28, count = 14) {
+// A swag of bulbs on a dark cord, `len` long, sagging `sag` in the middle (built facing +z, along x).
+function stringLights(len = 4, sag = 0.28, hues = ["#ffd79a", "#ffc27a", "#fff0c8"], count = 14) {
   const g = new THREE.Group();
   const curve = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const k = i / 8; return new THREE.Vector3(-len / 2 + k * len, -sag * 4 * k * (1 - k), 0.02); }));
   g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.006, 5), mat("cord", () => std("#1d1d1f", 0.6))));
-  const hues = ["#ffd79a", "#ffc27a", "#fff0c8"];
   for (let i = 1; i < count; i++) {
     const p = curve.getPoint(i / count);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), mat(`garland-${i % 3}`, () => new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: hues[i % 3], emissiveIntensity: 4 })));
+    const hue = hues[i % hues.length];
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), mat(`garland-${hue}`, () => new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: hue, emissiveIntensity: 4 })));
     bulb.scale.y = 1.3;
     g.add(at(bulb, p.x, p.y - 0.045, p.z));
   }
@@ -1137,28 +1160,40 @@ function stringLights(len = 4, sag = 0.28, count = 14) {
 }
 
 // Little triangle flags on a string (bunting), built facing +z along x.
-function bunting(len = 3, sag = 0.22) {
+function bunting(len = 3, sag = 0.22, colors = ["#e0607a", "#f2c14e", "#63b37c", "#5ea9d6", "#f08a5c"]) {
   const g = new THREE.Group();
   const curve = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const k = i / 8; return new THREE.Vector3(-len / 2 + k * len, -sag * 4 * k * (1 - k), 0.02); }));
   g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 30, 0.005, 5), mat("twine", () => std("#d9c7a6", 0.9))));
-  const colors = ["#e0607a", "#f2c14e", "#63b37c", "#5ea9d6", "#f08a5c"];
   const flag = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.08, 0, 0), new THREE.Vector3(0.08, 0, 0), new THREE.Vector3(0, -0.17, 0)]);
   flag.computeVertexNormals();
   const n = Math.round(len / 0.22);
   for (let i = 1; i < n; i++) {
     const p = curve.getPoint(i / n);
-    g.add(at(new THREE.Mesh(flag, mat(`flag-${i % 5}`, () => std(colors[i % 5], 0.8, 0, { side: THREE.DoubleSide }))), p.x, p.y, p.z + 0.01));
+    const c = colors[i % colors.length];
+    g.add(at(new THREE.Mesh(flag, mat(`flag-${c}`, () => std(c, 0.8, 0, { side: THREE.DoubleSide }))), p.x, p.y, p.z + 0.01));
   }
   return g;
 }
 
-// Pots hanging on cords with trailing leaves.
-function hangingPlant(seed = 1, drop = 0.7) {
+// Pots hanging on cords (or in macramé nets) with trailing leaves.
+function hangingPlant(seed = 1, drop = 0.7, potColor = "#e9dcc6", net = false) {
   const rand = seeded(seed * 31 + 7);
   const g = new THREE.Group();
   g.add(at(cyl(0.004, 0.004, drop, mat("cord", () => std("#1d1d1f", 0.6)), 5), 0, -drop / 2, 0));
-  const pot = lathe([[0, 0], [0.11, 0], [0.13, 0.16], [0.12, 0.17], [0, 0.15]], mat("hangpot", () => std("#e9dcc6", 0.8)), 24);
+  const pot = lathe([[0, 0], [0.11, 0], [0.13, 0.16], [0.12, 0.17], [0, 0.15]], mat(`hangpot-${potColor}`, () => std(potColor, 0.8)), 24);
   g.add(at(pot, 0, -drop - 0.17, 0));
+  if (net) {
+    const rope = mat("macrame", () => std("#efe3c8", 0.95));
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const strand = cyl(0.006, 0.006, 0.34, rope, 5);
+      strand.position.set(Math.cos(a) * 0.07, -drop - 0.02, Math.sin(a) * 0.07);
+      strand.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+      g.add(strand);
+    }
+    g.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.008, 6, 24), rope), 0, -drop - 0.08, 0));
+    g.children.at(-1).rotation.x = Math.PI / 2;
+  }
   const leaf = new THREE.SphereGeometry(1, 8, 5);
   const leafM = mat("leaf", () => std("#4f7a45", 0.55, 0, { side: THREE.DoubleSide }));
   for (let i = 0; i < 26; i++) {
@@ -1173,20 +1208,19 @@ function hangingPlant(seed = 1, drop = 0.7) {
 }
 
 // A plank shelf on two brackets with a row of mugs (built facing +z).
-function mugShelf() {
-  const wood = mat("shelfwood", () => std("#6b4a33", 0.55));
+function mugShelf({ wood: woodColor = "#6b4a33", mugs = ["#e0607a", "#f6f3ee", "#5ea9d6", "#f2c14e", "#63b37c", "#e9e2d6"] } = {}) {
+  const wood = mat(`shelfwood-${woodColor}`, () => std(woodColor, 0.55));
   const g = group(at(rbox(0.95, 0.035, 0.2, 0.008, wood), 0, 0, 0.1), at(rbox(0.95, 0.035, 0.2, 0.008, wood), 0, 0.36, 0.1));
   for (const x of [-0.38, 0.38]) g.add(at(rbox(0.03, 0.42, 0.03, 0.005, mat("blackmetal", () => std("#26262a", 0.35, 0.8))), x, 0.18, 0.02));
-  const colors = ["#e0607a", "#f6f3ee", "#5ea9d6", "#f2c14e", "#63b37c", "#e9e2d6"];
-  colors.forEach((c, i) => g.add(at(cup(c, 1.25), -0.36 + i * 0.145, 0.02, 0.1, 0.5)));
+  mugs.forEach((c, i) => g.add(at(cup(c, 1.25), -0.36 + i * 0.145, 0.02, 0.1, 0.5)));
   for (let i = 0; i < 4; i++) g.add(at(cyl(0.035, 0.035, 0.12 + (i % 2) * 0.04, mat(`jar-${i}`, () => std(["#c9a25a", "#8a5a3c", "#e0d6c4", "#b9773a"][i], 0.4)), 14), -0.3 + i * 0.2, 0.46 + (i % 2) * 0.02, 0.1));
   return g;
 }
 
-// Linen curtains gathered at both sides of a window `width` wide, on a rod (built facing +z).
-function curtains(width = 2.7, height = 1.95) {
-  const cloth = mat("curtain", () => std("#f0e2c8", 0.95));
-  const cloth2 = mat("curtain2", () => std("#e6d3b1", 0.95));
+// Curtains gathered at both sides of a window `width` wide, on a rod (built facing +z).
+function curtains(width = 2.7, height = 1.95, [c1, c2, tie] = ["#f0e2c8", "#e6d3b1", "#a8452f"]) {
+  const cloth = mat(`curtain-${c1}`, () => std(c1, 0.95));
+  const cloth2 = mat(`curtain-${c2}`, () => std(c2, 0.95));
   const g = group(at(cyl(0.015, 0.015, width + 0.4, mat("brass", () => std("#b89252", 0.3, 0.9)), 10), 0, height, 0.08));
   g.children[0].rotation.z = Math.PI / 2;
   for (const side of [-1, 1]) {
@@ -1195,31 +1229,30 @@ function curtains(width = 2.7, height = 1.95) {
       fold.position.set(side * (width / 2 + 0.05 - i * 0.075), (height - 0.05) / 2, 0.07 + (i % 2) * 0.02);
       g.add(fold);
     }
-    g.add(at(rbox(0.36, 0.05, 0.08, 0.02, mat("tieback", () => std("#a8452f", 0.7))), side * (width / 2 - 0.1), height * 0.42, 0.1));
+    g.add(at(rbox(0.36, 0.05, 0.08, 0.02, mat(`tieback-${tie}`, () => std(tie, 0.7))), side * (width / 2 - 0.1), height * 0.42, 0.1));
   }
   return g;
 }
 
-// An arched wall mirror in a brass frame with a little shelf and a plant (built facing +z).
-function archMirror() {
-  const brass = mat("brass", () => std("#b89252", 0.3, 0.9));
+// An arched wall mirror in a frame with a little shelf and a plant (built facing +z).
+function archMirror({ metal = "#b89252", metalness = 0.9 } = {}) {
+  const frameM = mat(`mirrorframe-${metal}`, () => std(metal, metalness ? 0.3 : 0.5, metalness));
   const glassM = mat("mirror", () => std("#dfe7ea", 0.04, 1, { envMapIntensity: 1.4 }));
   const w = 0.7, h = 0.85;
   const shape = new THREE.Shape();
   shape.moveTo(-w / 2, 0); shape.lineTo(w / 2, 0); shape.lineTo(w / 2, h); shape.absarc(0, h, w / 2, 0, Math.PI, false); shape.lineTo(-w / 2, 0);
   const glass = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24), glassM);
   glass.position.z = 0.02;
-  const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.01, bevelSegments: 2, curveSegments: 24 }), brass);
-  frame.scale.set(1, 1, 1);
+  const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.01, bevelSegments: 2, curveSegments: 24 }), frameM);
   const g = group(frame, glass, at(rbox(0.8, 0.03, 0.14, 0.008, mat("shelfwood", () => std("#6b4a33", 0.55))), 0, -0.08, 0.07));
   g.add(at(smallPot(5, "#e9e3d8"), -0.25, -0.065, 0.08));
   return g;
 }
 
 // A two-seat sofa with cushions, a round coffee table with a cup and a little rug (built facing +z).
-function sofaCorner() {
-  const fabric = mat("sofa", () => std("#6f8f7a", 0.9));
-  const fabric2 = mat("sofa2", () => std("#5e7c69", 0.9));
+function sofaCorner([c1, c2] = ["#6f8f7a", "#5e7c69"]) {
+  const fabric = mat(`sofa-${c1}`, () => std(c1, 0.9));
+  const fabric2 = mat(`sofa-${c2}`, () => std(c2, 0.9));
   const legs = mat("shelfwood", () => std("#6b4a33", 0.55));
   const g = new THREE.Group();
   g.add(contact(0.9, 0.5, 0.25));
@@ -1238,8 +1271,9 @@ function sofaCorner() {
 }
 
 // An upright piano with a bench (built facing +z, keys toward the viewer).
-function piano() {
-  const body = mat("piano", () => std("#2a1d17", 0.25, 0.1));
+function piano(bodyColor = "#2a1d17") {
+  const glossy = bodyColor !== "#8a5a3c";
+  const body = mat(`piano-${bodyColor}`, () => std(bodyColor, glossy ? 0.25 : 0.45, glossy ? 0.1 : 0));
   const g = new THREE.Group();
   g.add(contact(0.75, 0.4, 0.25));
   g.add(at(rbox(1.35, 1.15, 0.5, 0.03, body), 0, 0.575, 0));
@@ -1254,26 +1288,27 @@ function piano() {
 }
 
 // A decorated fir tree in a pot, with a star and warm lights.
-function xmasTree() {
+function xmasTree({ fir: firColor = "#2f5d3f", balls = ["#e0607a", "#f2c14e", "#5ea9d6", "#ffffff"], pot = "#a8452f" } = {}) {
   const rand = seeded(1225);
   const g = new THREE.Group();
   g.add(contact(0.45));
-  g.add(at(cyl(0.2, 0.17, 0.3, mat("treepot", () => std("#a8452f", 0.6)), 20), 0, 0.15, 0));
-  const fir = mat("fir", () => std("#2f5d3f", 0.75));
+  g.add(at(cyl(0.2, 0.17, 0.3, mat(`treepot-${pot}`, () => std(pot, 0.6)), 20), 0, 0.15, 0));
+  const fir = mat(`fir-${firColor}`, () => std(firColor, 0.75));
   [[0.62, 0.55, 0.55], [0.5, 0.5, 0.95], [0.36, 0.45, 1.3], [0.22, 0.38, 1.6]].forEach(([r, h, y]) => g.add(at(shadowed(new THREE.Mesh(new THREE.ConeGeometry(r, h, 14), fir)), 0, y, 0)));
-  const colors = ["#e0607a", "#f2c14e", "#5ea9d6", "#ffffff"];
   for (let i = 0; i < 26; i++) {
     const y = 0.4 + rand() * 1.25, r = (0.62 - (y - 0.35) * 0.4) * (0.9 + rand() * 0.1), a = rand() * Math.PI * 2;
     const glow = i % 2 === 0;
+    const c = balls[i % 4];
     const ball = new THREE.Mesh(new THREE.SphereGeometry(glow ? 0.025 : 0.04, 10, 8), glow
       ? mat("treelight", () => new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: "#ffd79a", emissiveIntensity: 4 }))
-      : mat(`ornament-${i % 4}`, () => std(colors[i % 4], 0.25, 0.3)));
+      : mat(`ornament-${c}`, () => std(c, 0.25, 0.3)));
     g.add(at(ball, Math.cos(a) * r, y, Math.sin(a) * r));
   }
   const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), mat("star", () => new THREE.MeshStandardMaterial({ color: "#f6d26a", emissive: "#f2c14e", emissiveIntensity: 1.5, metalness: 0.6, roughness: 0.3 })));
   g.add(at(star, 0, 1.86, 0));
   for (let i = 0; i < 3; i++) {
-    const box = rbox(0.2, 0.15, 0.2, 0.01, mat(`gift-${i}`, () => std(["#e0607a", "#5ea9d6", "#f2c14e"][i], 0.6)));
+    const c = balls[i];
+    const box = rbox(0.2, 0.15, 0.2, 0.01, mat(`gift-${c}`, () => std(c, 0.6)));
     g.add(at(box, -0.3 + i * 0.3, 0.075, 0.42 - (i % 2) * 0.12, i));
   }
   return g;
@@ -1299,6 +1334,375 @@ function teddy(color = "#b9875a", size = 0.32) {
   g.scale.setScalar(size / 0.66);
   return g;
 }
+
+// ---------- more interior pieces (round 14), each in a few styles ----------
+
+// A gingham / plain cloth texture.
+function clothTex(base, line = null, cells = 8) {
+  const t = paint(128, 128, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    if (!line) return;
+    g.fillStyle = line;
+    const s = w / cells;
+    for (let i = 0; i < cells; i += 2) { g.globalAlpha = 0.55; g.fillRect(i * s, 0, s, h); g.fillRect(0, i * s, w, s); }
+    g.globalAlpha = 1;
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// A big monstera in a pot: split leaves on long stems.
+function monstera(style = "base") {
+  const rand = seeded(404);
+  const g = new THREE.Group();
+  g.add(contact(0.34));
+  if (style === "basket") {
+    const weave = mat("basket", () => std("#c9a26a", 0.95, 0, { map: clothTex("#c9a26a", "#a07a44", 16) }));
+    g.add(at(cyl(0.24, 0.2, 0.42, weave, 28), 0, 0.21, 0));
+    g.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.02, 8, 28), mat("basketrim", () => std("#a07a44", 0.9))), 0, 0.42, 0));
+    g.children.at(-1).rotation.x = Math.PI / 2;
+  } else {
+    const color = style === "terra" ? "#c0704a" : "#f2ede4";
+    g.add(lathe([[0, 0], [0.18, 0], [0.24, 0.4], [0.25, 0.42], [0.23, 0.42], [0, 0.38]], mat(`bigpot-${color}`, () => std(color, style === "terra" ? 0.85 : 0.3)), 32));
+  }
+  const soil = new THREE.Mesh(new THREE.CircleGeometry(0.22, 20), mat("soil", () => std("#3b2b20", 1)));
+  soil.rotation.x = -Math.PI / 2; soil.position.y = 0.39;
+  g.add(soil);
+  // One leaf: a heart shape with slits, bent a little.
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.bezierCurveTo(0.2, 0.02, 0.24, 0.24, 0, 0.36);
+  shape.bezierCurveTo(-0.24, 0.24, -0.2, 0.02, 0, 0);
+  for (const [y, side] of [[0.1, 1], [0.18, 1], [0.26, 1], [0.12, -1], [0.21, -1]]) {
+    const hole = new THREE.Path();
+    hole.moveTo(side * 0.06, y); hole.lineTo(side * 0.17, y + 0.03); hole.lineTo(side * 0.17, y + 0.045); hole.lineTo(side * 0.06, y + 0.02); hole.lineTo(side * 0.06, y);
+    shape.holes.push(hole);
+  }
+  const leafGeo = new THREE.ShapeGeometry(shape, 10);
+  const leafM = mat("monstera", () => std("#3f6f3c", 0.5, 0, { side: THREE.DoubleSide }));
+  const stemM = mat("monsterastem", () => std("#4f7a45", 0.6));
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + rand() * 0.4, tilt = 0.35 + rand() * 0.5, len = 0.55 + rand() * 0.5;
+    const holder = new THREE.Group();
+    holder.position.y = 0.4;
+    holder.rotation.y = a;
+    const stem = cyl(0.008, 0.012, len, stemM, 6);
+    stem.position.set(0, len / 2 * Math.cos(tilt), len / 2 * Math.sin(tilt));
+    stem.rotation.x = tilt;
+    const leaf = shadowed(new THREE.Mesh(leafGeo, leafM));
+    leaf.position.set(0, len * Math.cos(tilt), len * Math.sin(tilt));
+    leaf.rotation.x = -1.1 - rand() * 0.4;
+    leaf.scale.setScalar(0.8 + rand() * 0.45);
+    holder.add(stem, leaf);
+    g.add(holder);
+  }
+  return g;
+}
+
+// A round cloth over a café table (its top is at 0.76).
+function tablecloth(style = "base") {
+  const m = mat(`cloth-${style}`, () => style === "base"
+    ? std("#ffffff", 0.9, 0, { map: clothTex("#fff6ee", "#d9455a", 10), side: THREE.DoubleSide })
+    : style === "lace"
+      ? std("#fbf7ee", 0.85, 0, { side: THREE.DoubleSide })
+      : std("#a8c3a8", 0.95, 0, { side: THREE.DoubleSide }));
+  const top = new THREE.Mesh(new THREE.CircleGeometry(0.405, 40), m);
+  top.rotation.x = -Math.PI / 2; top.position.y = 0.764;
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.405, 0.43, 0.2, 40, 1, true), m);
+  skirt.position.y = 0.664;
+  const g = group(shadowed(top, false, true), shadowed(skirt));
+  if (style === "lace") {
+    // A scalloped hem.
+    const hem = mat("lacehem", () => std("#ffffff", 0.8));
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), hem), Math.cos(a) * 0.43, 0.56, Math.sin(a) * 0.43));
+      g.children.at(-1).scale.set(1, 0.6, 0.35);
+      g.children.at(-1).rotation.y = -a;
+    }
+  }
+  return g;
+}
+
+// A pendant over a table, hanging `drop` from the ceiling (no light of its own: the bulb glows).
+function tableLamp(style = "base", drop = 1.2) {
+  const cord = cyl(0.004, 0.004, drop, mat("cord", () => std("#1d1d1f", 0.6)), 6);
+  cord.position.y = -drop / 2; cord.castShadow = false;
+  const bulbM = mat("bulb", () => new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: "#ffd79a", emissiveIntensity: 6 }));
+  let shade;
+  if (style === "rattan") {
+    shade = lathe([[0.02, 0], [0.06, -0.03], [0.2, -0.17], [0.21, -0.18], [0.02, -0.02]], mat("rattanshade", () => std("#c9a26a", 0.9, 0, { map: clothTex("#c9a26a", "#9a7442", 12), side: THREE.DoubleSide })), 32);
+  } else if (style === "glass") {
+    shade = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16), mat("glassball", () => std("#e8f4f0", 0.05, 0, { transparent: true, opacity: 0.35 })));
+    shade.position.y = -0.12;
+  } else {
+    shade = lathe([[0.02, 0], [0.09, -0.02], [0.15, -0.09], [0.16, -0.15], [0.155, -0.15], [0.02, -0.03]], mat("domeshade", () => std("#f6f3ee", 0.4, 0, { side: THREE.DoubleSide })), 32);
+  }
+  const holder = group(shade);
+  holder.position.y = -drop;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.04, 14, 10), bulbM);
+  bulb.position.y = -drop - 0.11;
+  return group(cord, holder, bulb);
+}
+
+// A cake under a glass dome on a footed plate.
+function cakeStand(style = "base") {
+  const g = new THREE.Group();
+  const plate = mat("cakeplate", () => std("#f6f3ee", 0.25));
+  g.add(lathe([[0, 0], [0.08, 0], [0.03, 0.02], [0.025, 0.1], [0.16, 0.11], [0.17, 0.125], [0, 0.12]], plate, 32));
+  if (style === "macaron") {
+    const colors = ["#f6c6cf", "#c9e4d6", "#fbe3a6", "#d8c8ee", "#f6c6cf", "#c9e4d6"];
+    for (let layer = 0; layer < 4; layer++) {
+      const r = 0.13 - layer * 0.03, n = Math.max(3, Math.round(r * 50));
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + layer;
+        const c = colors[(i + layer) % colors.length];
+        g.add(at(cyl(0.024, 0.024, 0.026, mat(`macaron-${c}`, () => std(c, 0.6)), 14), Math.cos(a) * r, 0.14 + layer * 0.03, Math.sin(a) * r));
+      }
+    }
+  } else {
+    const [sponge, cream, top] = style === "choco" ? ["#6b4030", "#4a2a1e", "#3a2016"] : ["#f3dcb0", "#fff6ee", "#f2a7b0"];
+    g.add(at(cyl(0.12, 0.12, 0.1, mat(`sponge-${sponge}`, () => std(sponge, 0.7)), 32), 0, 0.175, 0));
+    g.add(at(cyl(0.122, 0.122, 0.012, mat(`cream-${cream}`, () => std(cream, 0.6)), 32), 0, 0.17, 0));
+    g.add(at(cyl(0.123, 0.123, 0.02, mat(`icing-${top}`, () => std(top, 0.45)), 32), 0, 0.232, 0));
+    const berry = mat(style === "choco" ? "chocobit" : "berry", () => std(style === "choco" ? "#f2d17a" : "#d9364a", 0.4));
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), berry), Math.cos(a) * 0.08, 0.255, Math.sin(a) * 0.08)); }
+  }
+  const dome = lathe([[0.165, 0], [0.165, 0.18], [0.14, 0.28], [0.08, 0.33], [0, 0.345]], mat("cakedome", () => std("#eef6f4", 0.04, 0, { transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })), 32);
+  dome.position.y = 0.12; dome.castShadow = false;
+  g.add(dome, at(new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), mat("domeknob", () => std("#c9a25a", 0.3, 0.8))), 0, 0.47, 0));
+  return g;
+}
+
+// A leaning A-frame ladder with small pots on its steps.
+function plantLadder(woodColor = "#a07850") {
+  const wood = mat(`ladder-${woodColor}`, () => std(woodColor, 0.6));
+  const g = new THREE.Group();
+  g.add(contact(0.35, 0.3, 0.25));
+  for (const x of [-0.3, 0.3]) for (const z of [-0.22, 0.22]) {
+    const leg = rbox(0.04, 1.25, 0.04, 0.01, wood);
+    leg.position.set(x, 0.6, z * 0.55);
+    leg.rotation.x = z > 0 ? -0.18 : 0.18;
+    g.add(leg);
+  }
+  const pots = ["#d7cbb8", "#c0704a", "#e9e3d8", "#9cc7b4", "#f0c0c8"];
+  for (let i = 0; i < 3; i++) {
+    const y = 0.32 + i * 0.36, depth = 0.2 - i * 0.045;
+    for (const side of [-1, 1]) {
+      g.add(at(rbox(0.64, 0.025, 0.09, 0.006, wood), 0, y, side * depth));
+      if (i < 2 || side > 0) g.add(at(smallPot(i * 2 + side + 3, pots[(i * 2 + (side > 0 ? 1 : 0)) % pots.length]), (side * 0.13), y + 0.012, side * depth));
+    }
+  }
+  return g;
+}
+
+// A bucket by the door with three closed umbrellas.
+function umbrellaStand(style = "base") {
+  const g = new THREE.Group();
+  g.add(contact(0.18));
+  g.add(at(cyl(0.12, 0.11, 0.38, mat("umbrellabucket", () => std("#3a3a3e", 0.4, 0.6)), 24), 0, 0.19, 0));
+  const colors = style === "yellow" ? ["#f2c14e", "#f6d26a", "#e9a83a"] : style === "clear" ? ["#dfe7ea", "#e8eef0", "#d6e2e6"] : ["#d9455a", "#2f3b55", "#d9455a"];
+  const clear = style === "clear";
+  colors.forEach((c, i) => {
+    const u = new THREE.Group();
+    const canopy = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.62, 8), mat(`umbrella-${c}`, () => std(c, clear ? 0.1 : 0.7, 0, clear ? { transparent: true, opacity: 0.55 } : {})));
+    canopy.rotation.x = Math.PI; canopy.position.y = 0.42;
+    const shaft = cyl(0.007, 0.007, 0.2, mat("steel", () => std("#d8d8dc", 0.22, 1)), 6);
+    shaft.position.y = 0.82;
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.01, 8, 16, Math.PI), mat("umbrellahandle", () => std("#6b4a33", 0.5)));
+    handle.position.set(0.035, 0.92, 0); handle.rotation.z = 0;
+    u.add(canopy, shaft, handle);
+    u.position.set((i - 1) * 0.05, 0.05, (i % 2) * 0.04 - 0.02);
+    u.rotation.set((i - 1) * 0.12, i * 1.3, (i - 1) * -0.15);
+    g.add(u);
+  });
+  return g;
+}
+
+// A fireplace with a mantel, logs and a flickering fire (built facing +z).
+function fireplace(style = "base") {
+  const g = new THREE.Group();
+  const bodyM = style === "marble" ? mat("fpmarble", () => std("#ffffff", 0.2, 0, { map: marble().map }))
+    : style === "iron" ? mat("fpiron", () => std("#2e2e33", 0.45, 0.6))
+    : mat("fpbrick", () => std("#ffffff", 0.85, 0, { map: paint(256, 256, (c, w, h) => {
+      c.fillStyle = "#d9cbb8"; c.fillRect(0, 0, w, h);
+      for (let row = 0; row < 12; row++) for (let col = -1; col < 6; col++) {
+        c.fillStyle = ["#a8553d", "#b5634a", "#9a4a35"][(row * 3 + col + 9) % 3];
+        c.fillRect(col * 48 + (row % 2) * 24 + 2, row * 21 + 2, 44, 17);
+      }
+    }) }));
+  g.add(at(rbox(1.1, 1.05, 0.34, 0.02, bodyM), 0, 0.525, 0));
+  g.add(at(rbox(1.3, 0.06, 0.42, 0.015, mat(style === "iron" ? "fpmantel-dark" : "fpmantel", () => std(style === "iron" ? "#1d1d20" : "#6b4a33", 0.5))), 0, 1.08, 0.03));
+  const hole = rbox(0.62, 0.55, 0.06, 0.04, mat("firebox", () => std("#1a1412", 0.9)));
+  g.add(at(hole, 0, 0.36, 0.15));
+  const logs = mat("logs", () => std("#5a3a28", 0.9));
+  for (const [x, r] of [[-0.1, 0.3], [0.1, -0.3]]) { const l = cyl(0.04, 0.04, 0.4, logs, 10); l.rotation.set(0, r, Math.PI / 2); l.position.set(x * 0.3, 0.14, 0.2); g.add(l); }
+  const flameM = mat("flame", () => new THREE.MeshStandardMaterial({ color: "#ffb347", emissive: "#ff8a2c", emissiveIntensity: 3, transparent: true, opacity: 0.9 }));
+  const flames = [];
+  for (const [x, s] of [[-0.08, 1], [0.06, 0.8], [0, 1.2]]) {
+    const f = new THREE.Mesh(new THREE.ConeGeometry(0.06 * s, 0.22 * s, 10), flameM);
+    f.position.set(x, 0.24 + 0.05 * s, 0.21);
+    f.castShadow = false;
+    g.add(f); flames.push(f);
+  }
+  const light = new THREE.PointLight("#ff9a4a", 1.4, 3, 1.6);
+  light.position.set(0, 0.4, 0.5);
+  g.add(light);
+  // On the mantel: two candles and a little frame.
+  const wax = mat("candle", () => std("#fbf3e4", 0.6));
+  for (const x of [-0.45, -0.33]) g.add(at(cyl(0.025, 0.025, 0.12 + (x > -0.4 ? 0.05 : 0), wax, 12), x, 1.17 + (x > -0.4 ? 0.025 : 0), 0.05));
+  g.add(at(rbox(0.22, 0.26, 0.03, 0.008, mat("goldframe", () => std("#c9a25a", 0.3, 0.8))), 0.32, 1.24, -0.02));
+  g.userData.flames = flames;
+  return g;
+}
+
+// Two soft bean bags round a low pouf (built facing +z).
+function beanbags(style = "base") {
+  const [c1, c2, floor] = style === "mint" ? ["#9cc7b4", "#5e8f7a", "#f2ede4"] : style === "lavender" ? ["#b39ddb", "#f0b8c4", "#f6efe6"] : ["#d9a441", "#c0704a", "#efe4cf"];
+  const g = new THREE.Group();
+  g.add(contact(0.75, 0.5, 0.22));
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(0.72, 40), mat(`bbrug-${floor}`, () => std(floor, 0.95)));
+  rug.rotation.x = -Math.PI / 2; rug.position.y = 0.008; rug.receiveShadow = true;
+  g.add(rug);
+  [[-0.42, 0.4, c1], [0.42, -0.4, c2]].forEach(([x, ry, c]) => {
+    const bag = new THREE.Group();
+    bag.add(at(ellipsoid(0.32, 0.2, 0.3, mat(`beanbag-${c}`, () => std(c, 0.95)), 20), 0, 0.18, 0));
+    bag.add(at(ellipsoid(0.26, 0.22, 0.12, mat(`beanbag-${c}`, () => std(c, 0.95)), 20), 0, 0.33, -0.2));
+    bag.position.x = x; bag.rotation.y = ry;
+    g.add(bag);
+  });
+  g.add(at(cyl(0.16, 0.16, 0.2, mat("pouf", () => std("#c9a26a", 0.95, 0, { map: clothTex("#c9a26a", "#a07a44", 16) })), 24), 0, 0.1, 0.35));
+  g.add(at(cup("#f6f3ee"), 0.04, 0.2, 0.35));
+  return g;
+}
+
+// Three small frames hung together: coffee drawings, botanical prints or animal portraits (built facing +z).
+function gallery(theme = "base") {
+  const draw = (kind, i) => paint(160, 200, (c, w, h) => {
+    const bg = { base: ["#f3e6d0", "#efe0c4", "#f6ead8"], plant: ["#eef3ea", "#f4f0e4", "#e8f0e6"], animal: ["#fbefd8", "#e8f0f6", "#fbe3e6"] }[kind][i];
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    if (kind === "plant") {
+      c.strokeStyle = "#4f7a45"; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(w / 2, h * 0.9); c.lineTo(w / 2, h * 0.2); c.stroke();
+      c.fillStyle = ["#5f9a5a", "#7fa58c", "#4f7a45"][i];
+      for (let k = 0; k < 5; k++) for (const s of [-1, 1]) { c.beginPath(); c.ellipse(w / 2 + s * 22, h * (0.3 + k * 0.12), 22, 9, s * 0.5, 0, Math.PI * 2); c.fill(); }
+    } else if (kind === "animal") {
+      const fur = ["#e9dcc8", "#a3a3a6", "#9a6c4a"][i];
+      c.fillStyle = fur;
+      c.beginPath(); c.arc(w / 2, h * 0.55, 46, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(w / 2 - 44, h * 0.42); c.lineTo(w / 2 - 30, h * 0.22); c.lineTo(w / 2 - 12, h * 0.38); c.fill();
+      c.beginPath(); c.moveTo(w / 2 + 44, h * 0.42); c.lineTo(w / 2 + 30, h * 0.22); c.lineTo(w / 2 + 12, h * 0.38); c.fill();
+      c.fillStyle = "#2a211d"; c.beginPath(); c.arc(w / 2 - 16, h * 0.53, 5, 0, Math.PI * 2); c.arc(w / 2 + 16, h * 0.53, 5, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#c98b86"; c.beginPath(); c.arc(w / 2, h * 0.6, 5, 0, Math.PI * 2); c.fill();
+    } else {
+      c.fillStyle = "#6b4030";
+      if (i === 1) { c.beginPath(); c.ellipse(w / 2, h / 2, 34, 50, 0.3, 0, Math.PI * 2); c.fill(); c.strokeStyle = "#f3e6d0"; c.lineWidth = 5; c.beginPath(); c.moveTo(w / 2 - 6, h / 2 - 44); c.quadraticCurveTo(w / 2 + 14, h / 2, w / 2 + 4, h / 2 + 44); c.stroke(); }
+      else {
+        c.fillStyle = "#fffaf1"; c.fillRect(w / 2 - 36, h * 0.45, 72, 56); c.strokeStyle = "#6b4030"; c.lineWidth = 6; c.strokeRect(w / 2 - 36, h * 0.45, 72, 56);
+        c.beginPath(); c.arc(w / 2 + 40, h * 0.58, 14, -Math.PI / 2, Math.PI / 2); c.stroke();
+        c.strokeStyle = "#b99a7a"; c.lineWidth = 4; for (const dx of [-14, 0, 14]) { c.beginPath(); c.moveTo(w / 2 + dx, h * 0.4); c.quadraticCurveTo(w / 2 + dx + 10, h * 0.32, w / 2 + dx, h * 0.24); c.stroke(); }
+      }
+    }
+  });
+  const frameM = mat("galleryframe", () => std("#2a211d", 0.5));
+  const g = new THREE.Group();
+  [[-0.17, 0.32, 0.26, 0.32], [0.17, 0.36, 0.26, 0.32], [0, -0.06, 0.52, 0.36]].forEach(([x, y, w, h], i) => {
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.06, h - 0.06), std("#ffffff", 0.85, 0, { map: draw(theme, i) }));
+    pic.position.set(x, y, 0.016);
+    g.add(at(rbox(w, h, 0.025, 0.006, i === 2 ? mat("goldframe", () => std("#c9a25a", 0.3, 0.8)) : frameM), x, y, 0), pic);
+  });
+  return g;
+}
+
+// A round cushion with a cat curled up on it.
+function catBed(style = "base") {
+  const m = mat(`catbed-${style}`, () => style === "check" ? std("#ffffff", 0.95, 0, { map: clothTex("#f4efe6", "#7f93a6", 8) }) : std(style === "pink" ? "#f0c0c8" : "#efe4cf", 0.95));
+  const g = new THREE.Group();
+  g.add(contact(0.36));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.09, 12, 32), m);
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.09; rim.castShadow = true;
+  g.add(rim, at(cyl(0.27, 0.28, 0.06, m, 32), 0, 0.03, 0));
+  const kitty = animal({ kind: style === "pink" ? "graycat" : "cat", sit: true, seed: style === "check" ? 61 : 58 });
+  kitty.scale.setScalar(0.38);
+  kitty.position.set(0, 0.06, 0);
+  kitty.rotation.y = 0.6;
+  g.add(kitty);
+  return g;
+}
+
+// A standing A-frame board: today's menu in chalk, a whiteboard in marker, or a cork board with notes.
+function easel(style = "base") {
+  const art = paint(256, 320, (c, w, h) => {
+    if (style === "cork") {
+      c.fillStyle = "#c9a06a"; c.fillRect(0, 0, w, h);
+      c.fillStyle = "rgba(120,80,40,0.25)"; for (let i = 0; i < 400; i++) c.fillRect((i * 97) % w, (i * 53) % h, 2, 2);
+      [["#fff7c2", 24, 26, -0.08], ["#ffd6de", 130, 40, 0.1], ["#d8f0e0", 40, 160, 0.06], ["#ffffff", 136, 170, -0.05]].forEach(([col, x, y, r]) => {
+        c.save(); c.translate(x + 45, y + 50); c.rotate(r); c.fillStyle = col; c.fillRect(-45, -50, 90, 100);
+        c.fillStyle = "#8a6a4a"; for (let k = 0; k < 3; k++) c.fillRect(-32, -24 + k * 18, 64 - k * 12, 5);
+        c.fillStyle = "#d9455a"; c.beginPath(); c.arc(0, -42, 6, 0, Math.PI * 2); c.fill(); c.restore();
+      });
+      return;
+    }
+    const white = style === "white";
+    c.fillStyle = white ? "#f6f3ee" : "#2f3b33"; c.fillRect(0, 0, w, h);
+    c.fillStyle = white ? "#3f7fa8" : "#f6f3ee";
+    c.font = "700 34px sans-serif"; c.textAlign = "center"; c.fillText("MENU", w / 2, 56);
+    const inks = white ? ["#d9455a", "#2f7a4e", "#3b2a1e"] : ["#f2d17a", "#f6c6cf", "#c9e4d6"];
+    for (let i = 0; i < 4; i++) {
+      c.fillStyle = inks[i % 3];
+      c.fillRect(34, 96 + i * 50, 120, 9);
+      c.fillRect(190, 96 + i * 50, 34, 9);
+    }
+    c.strokeStyle = inks[0]; c.lineWidth = 4; c.beginPath(); c.arc(w / 2, 300, 14, Math.PI, 0); c.stroke();
+  });
+  const wood = mat("easelwood", () => std("#8a5a3c", 0.6));
+  const g = new THREE.Group();
+  g.add(contact(0.32, 0.22, 0.22));
+  const board = group(at(rbox(0.62, 0.8, 0.03, 0.01, wood), 0, 0, 0), at(new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.7), std("#ffffff", style === "white" ? 0.3 : 0.9, 0, { map: art })), 0, 0, 0.017));
+  board.position.set(0, 0.62, 0.12);
+  board.rotation.x = -0.2;
+  g.add(board);
+  const back = rbox(0.05, 1.1, 0.03, 0.01, wood);
+  back.position.set(0, 0.52, -0.16); back.rotation.x = 0.3;
+  g.add(back);
+  for (const x of [-0.28, 0.28]) { const leg = rbox(0.04, 1.15, 0.03, 0.01, wood); leg.position.set(x, 0.55, 0.08); leg.rotation.x = -0.2; g.add(leg); }
+  return g;
+}
+
+// Interior styles (data.js DECOR[].styles): what each style changes in its piece's builder. A missing entry is the
+// builder's own default (the first style), and pieces with their own named looks get the style id itself.
+const STYLES = Object.fromEntries(DECOR.filter((item) => item.styles).map((item) => [item.id, item.styles.map(([id]) => id)]));
+const LOOK = {
+  "sill-plants": { terra: ["#c0704a", "#b5643f", "#d08a5f"], pastel: ["#f0c0c8", "#bfe0d0", "#f6e0a0"] },
+  "string-lights": { color: ["#ff8a8a", "#8ad0ff", "#9be29b", "#ffd36a"], star: ["#e8f0ff", "#fff6e0", "#dfe9ff"] },
+  "floor-lamp": { black: { metal: "#2a2a2e", metalness: 0.5, shade: "#f6f3ee" }, wood: { metal: "#a07850", metalness: 0, shade: "#e3ecd9" } },
+  "hanging-plants": { macrame: { pot: "#e9dcc6", net: true }, terra: { pot: "#c0704a" } },
+  "table-flowers": { sunflower: ["#f2c14e", "#f0b43a", "#f6cf5a", "#e9a83a"], lavender: ["#b39ddb", "#9f86cc", "#c8b6e6", "#f4f1ea"] },
+  "mug-shelf": {
+    white: { wood: "#efe9df", mugs: ["#f6f3ee", "#dfe7ea", "#f6f3ee", "#e9e2d6", "#f6f3ee", "#dfe7ea"] },
+    blue: { wood: "#5a7fa8", mugs: ["#f6f3ee", "#2f4a6a", "#f2c14e", "#f6f3ee", "#9fc2e0", "#e9e2d6"] },
+  },
+  "wall-clock": { white: "#f2ede4", gold: "#c9a25a" },
+  curtains: { sage: ["#b5cdb5", "#a3bea3", "#5e7c69"], rose: ["#f0c0c6", "#e5aab2", "#b8453a"] },
+  "record-player": { cream: "#efe4cf", red: "#b8453a" },
+  mirror: { black: { metal: "#2a2a2e", metalness: 0.5 }, pearl: { metal: "#f2ede4", metalness: 0 } },
+  bookshelf: { white: "#efe9df", mint: "#9cc7b4" },
+  sofa: { mustard: ["#e0ae4c", "#cf9c3a"], pink: ["#eaa6b1", "#dc909d"], navy: ["#4a5d84", "#3d4f73"] },
+  "neon-sign": { love: ["Love", "#ff6fae", "#ffb3d6"], open: ["Open", "#5ec4ff", "#b3e4ff"] },
+  piano: { white: "#f2ede4", wood: "#8a5a3c" },
+  aquarium: { wood: "#8a5a3c", mint: "#a8d4c4" },
+  bunting: { pastel: ["#f6c6cf", "#c9e4d6", "#fbe3a6", "#cfe0f6", "#f3d6c0"], cherry: ["#d9455a", "#fff4ee"] },
+  painting: { sea: "sea", flower: "flower" },
+  "xmas-tree": {
+    snow: { fir: "#dfe9e6", balls: ["#5ea9d6", "#c9d6e6", "#ffffff", "#9fc2e0"], pot: "#e9e3d8" },
+    pink: { fir: "#efb6c2", balls: ["#ffffff", "#f2c14e", "#e0607a", "#c98fb8"], pot: "#f4efe6" },
+  },
+  "cat-tower": { pink: { pad: "#f0c0c8", cat: "cat" }, gray: { pad: "#9aa0a6", cat: "cat" } },
+  teddy: { pastel: ["#f0c0c8", "#cfe0f6", "#fbe3a6", "#c9e4d6"], white: ["#f4efe6", "#ece4d6", "#f8f4ec", "#efe6d8"] },
+  chandelier: { black: { metal: "#2a2a2e", metalness: 0.5 }, silver: { metal: "#cfd3d8", metalness: 1 } },
+  trophy: { silver: "#d0d4da", rose: "#e0a08a" },
+  "plant-ladder": { white: "#efe9df", black: "#2e2e33" },
+};
 
 // ---------- staff who move about and work ----------
 
@@ -2127,46 +2531,68 @@ export class CafeScene {
     block(up(at(bookshelf(), -W / 2 + 0.17, F2, 0.2, Math.PI / 2)), 0.55);
     up(group(...[[-4.0, -3.0], [-1.4, -3.0], [1.3, -3.0], [-1.4, -0.3], [-4.0, 2.6], [1.4, 2.6]].map(([x, z], i) => at(pendant(0.9, i % 2 === 0), x, F2 + WALL2_H, z))), null, "back");
 
-    // Interior pieces (decor). Each is shown once it is bought.
-    const decor = (object, id, wall) => { const o = add(object, [`decor:${id}`, 1]); if (wall) o.userData.wall = wall; o.userData.decor = id; return o; };
-    decor(at(sillPlants(), -W / 2 + 0.13, 0.92, WIN_Z), "sill-plants", "left");
-    block(decor(at(floorLamp(), -W / 2 + 0.3, 0, -0.15), "floor-lamp"), 0.25);
-    this.wallClock = decor(at(wallClock(), -W / 2 + 0.01, 2.35, -1.0, Math.PI / 2), "wall-clock", "left");
-    this.record = decor(at(recordPlayer(), backX + 2.4, BACK_H, -D / 2 + 0.32, 0.2), "record-player");
-    block(decor(at(bookshelf(), -W / 2 + 0.17, 0, D / 2 - 0.65, Math.PI / 2), "bookshelf"), 0.55);
-    decor(at(neonSign(), BAR_R + 1.3, 2.4, -D / 2 + 0.02), "neon-sign", "back");
-    this.tank = block(decor(at(aquarium(), -W / 2 + 0.24, 0, -0.95, Math.PI / 2), "aquarium"), 0.58);
-    decor(at(painting(), -W / 2 + 0.02, 2.45, D / 2 - 0.65, Math.PI / 2), "painting", "left");
-    block(decor(at(catTower(), W / 2 - 0.5, 0, D / 2 - 0.55, -Math.PI / 2), "cat-tower"), 0.48);
-    decor(at(chandelier(), -2.6, WALL_H, 1.8), "chandelier");
-    decor(at(trophy(), backX + 0.2, 2.37, -D / 2 + 0.13), "trophy", "back");
+    // Interior pieces (decor). Each is shown once it is bought, in the style picked for it: every style of a piece is
+    // built in its place and only the one that is out shows (setLevel, "look:<piece>:<style>").
+    const decor = (object, id, wall, style) => {
+      const o = add(object, [`decor:${id}`, 1]);
+      if (wall) o.userData.wall = wall;
+      o.userData.decor = id;
+      if (style) o.userData.lookNeed = [`look:${id}:${style}`, 1];
+      return o;
+    };
+    const upDecor = (object, id, wall, style) => { const o = decor(object, id, wall, style); o.userData.floor = 2; return o; };
+    const each = (id, make) => STYLES[id].map((style) => make(LOOK[id]?.[style], style));
+    each("sill-plants", (p, s) => decor(at(sillPlants(p), -W / 2 + 0.13, 0.92, WIN_Z), "sill-plants", "left", s));
+    each("floor-lamp", (p, s) => block(decor(at(floorLamp(p), -W / 2 + 0.3, 0, -0.15), "floor-lamp", null, s), 0.25));
+    this.wallClocks = each("wall-clock", (p, s) => decor(at(wallClock(p), -W / 2 + 0.01, 2.35, -1.0, Math.PI / 2), "wall-clock", "left", s));
+    this.records = each("record-player", (p, s) => decor(at(recordPlayer(p), backX + 2.4, BACK_H, -D / 2 + 0.32, 0.2), "record-player", null, s));
+    each("bookshelf", (p, s) => block(decor(at(bookshelf(p), -W / 2 + 0.17, 0, D / 2 - 0.65, Math.PI / 2), "bookshelf", null, s), 0.55));
+    each("neon-sign", (p, s) => decor(at(neonSign(p), BAR_R + 1.3, 2.4, -D / 2 + 0.02), "neon-sign", "back", s));
+    this.tanks = each("aquarium", (p, s) => block(decor(at(aquarium(p), -W / 2 + 0.24, 0, -0.95, Math.PI / 2), "aquarium", null, s), 0.58));
+    each("painting", (p, s) => decor(at(painting(p), -W / 2 + 0.02, 2.45, D / 2 - 0.65, Math.PI / 2), "painting", "left", s));
+    each("cat-tower", (p, s) => block(decor(at(catTower(p), W / 2 - 0.5, 0, D / 2 - 0.55, -Math.PI / 2), "cat-tower", null, s), 0.48));
+    each("chandelier", (p, s) => decor(at(chandelier(p), -2.6, WALL_H, 1.8), "chandelier", null, s));
+    each("trophy", (p, s) => decor(at(trophy(p), backX + 0.2, 2.37, -D / 2 + 0.13), "trophy", "back", s));
     // Round 12 pieces: lights and flags along the walls, plants and curtains at the window, and upstairs a mirror, a
     // sofa, a piano by the stairwell, a Christmas tree in the corner and plush bears on the window sills.
-    const lights = group(at(stringLights(4.6, 0.3), -2.9, 0, 0), at(stringLights(4.4, 0.28), 1.6, 0, 0));
-    decor(at(lights, 0, 2.98, -D / 2 + 0.01), "string-lights", "back");
-    decor(group(...[[-0.85, 0.55, 1], [0, 0.75, 2], [0.85, 0.5, 3]].map(([dz, drop, seed]) => at(hangingPlant(seed, drop), -W / 2 + 0.6, WALL_H, WIN_Z + dz))), "hanging-plants");
-    decor(at(mugShelf(), -W / 2 + 0.01, 1.42, -2.15, Math.PI / 2), "mug-shelf", "left");
-    decor(at(curtains(2.75, 1.95), -W / 2 + 0.01, 0.82, WIN_Z, Math.PI / 2), "curtains", "left");
-    decor(at(bunting(4.4, 0.2), -W / 2 + 0.01, 3.0, 1.45, Math.PI / 2), "bunting", "left");
-    const upDecor = (object, id, wall) => { const o = decor(object, id, wall); o.userData.floor = 2; return o; };
-    upDecor(at(bunting(3.6, 0.22), -1.4, F2 + 2.55, -D / 2 + 0.01), "bunting", "back");
-    upDecor(at(archMirror(), -1.4, F2 + 1.05, -D / 2 + 0.01), "mirror", "back");
-    block(upDecor(at(sofaCorner(), 4.85, F2, 0.85, -Math.PI / 2), "sofa"), 0.9);
-    block(upDecor(at(piano(), 5.08, F2, -2.05, Math.PI / 2), "piano"), 0.45);
-    block(upDecor(at(xmasTree(), 4.95, F2, 3.9), "xmas-tree"), 0.5);
-    upDecor(group(
-      at(teddy("#b9875a", 0.3), -W / 2 + 0.12, F2 + 0.82, -1.95, Math.PI / 2), at(teddy("#e8d3b0", 0.26), -W / 2 + 0.12, F2 + 0.82, -1.35, Math.PI / 2),
-      at(teddy("#8a5a3c", 0.3), -W / 2 + 0.12, F2 + 0.82, 2.3, Math.PI / 2),
-    ), "teddy");
-    upDecor(at(teddy("#f0c0c8", 0.26), 4.8, F2 + 0.49, 1.21, -Math.PI / 2), "teddy").userData.alsoNeeds = ["decor:sofa", 1];
-    // Flowers on every table (they show with their table).
-    this.vases = [];
+    each("string-lights", (p, s) => decor(at(group(at(stringLights(4.6, 0.3, p), -2.9, 0, 0), at(stringLights(4.4, 0.28, p), 1.6, 0, 0)), 0, 2.98, -D / 2 + 0.01), "string-lights", "back", s));
+    each("hanging-plants", (p = {}, s) => decor(group(...[[-0.85, 0.55, 1], [0, 0.75, 2], [0.85, 0.5, 3]].map(([dz, drop, seed]) => at(hangingPlant(seed, drop, p.pot, p.net), -W / 2 + 0.6, WALL_H, WIN_Z + dz))), "hanging-plants", null, s));
+    each("mug-shelf", (p, s) => decor(at(mugShelf(p), -W / 2 + 0.01, 1.42, -2.15, Math.PI / 2), "mug-shelf", "left", s));
+    each("curtains", (p, s) => decor(at(curtains(2.75, 1.95, p), -W / 2 + 0.01, 0.82, WIN_Z, Math.PI / 2), "curtains", "left", s));
+    each("bunting", (p, s) => decor(at(bunting(4.4, 0.2, p), -W / 2 + 0.01, 3.0, 1.45, Math.PI / 2), "bunting", "left", s));
+    each("bunting", (p, s) => upDecor(at(bunting(3.6, 0.22, p), -1.4, F2 + 2.55, -D / 2 + 0.01), "bunting", "back", s));
+    each("mirror", (p, s) => upDecor(at(archMirror(p), -1.4, F2 + 1.05, -D / 2 + 0.01), "mirror", "back", s));
+    each("sofa", (p, s) => block(upDecor(at(sofaCorner(p), 4.85, F2, 0.85, -Math.PI / 2), "sofa", null, s), 0.9));
+    each("piano", (p, s) => block(upDecor(at(piano(p), 5.08, F2, -2.05, Math.PI / 2), "piano", null, s), 0.45));
+    each("xmas-tree", (p, s) => block(upDecor(at(xmasTree(p), 4.95, F2, 3.9), "xmas-tree", null, s), 0.5));
+    each("teddy", (p = ["#b9875a", "#e8d3b0", "#8a5a3c", "#f0c0c8"], s) => {
+      upDecor(group(
+        at(teddy(p[0], 0.3), -W / 2 + 0.12, F2 + 0.82, -1.95, Math.PI / 2), at(teddy(p[1], 0.26), -W / 2 + 0.12, F2 + 0.82, -1.35, Math.PI / 2),
+        at(teddy(p[2], 0.3), -W / 2 + 0.12, F2 + 0.82, 2.3, Math.PI / 2),
+      ), "teddy", null, s);
+      upDecor(at(teddy(p[3], 0.26), 4.8, F2 + 0.49, 1.21, -Math.PI / 2), "teddy", null, s).userData.alsoNeeds = ["decor:sofa", 1];
+    });
+    // Round 14 pieces: a monstera and a plant ladder at the front, an umbrella stand by the door, a cake on the bar;
+    // upstairs a fireplace, bean bags, a picture wall, a sleeping cat and a menu easel.
+    each("monstera", (p, s) => block(decor(at(monstera(s), 0.15, 0, 4.0, 0.4), "monstera", null, s), 0.35));
+    each("plant-ladder", (p, s) => block(decor(at(plantLadder(p), 2.75, 0, 4.0, 0.15), "plant-ladder", null, s), 0.4));
+    each("umbrella", (p, s) => block(decor(at(umbrellaStand(s), W / 2 - 0.3, 0, 1.2), "umbrella", null, s), 0.2));
+    each("cake-stand", (p, s) => decor(at(cakeStand(s), BAR_R - 1.1, BAR_H, barZ + 0.02), "cake-stand", null, s));
+    this.fires = each("fireplace", (p, s) => block(upDecor(at(fireplace(s), -W / 2 + 0.19, F2, -3.2, Math.PI / 2), "fireplace", "left", s), 0.45));
+    each("beanbag", (p, s) => block(upDecor(at(beanbags(s), 0, F2, 3.55), "beanbag", null, s), 0.6));
+    each("gallery", (p, s) => upDecor(at(gallery(s), 1.7, F2 + 1.5, -D / 2 + 0.01), "gallery", "back", s));
+    each("cat-bed", (p, s) => block(upDecor(at(catBed(s), -2.7, F2, 3.85), "cat-bed", null, s), 0.35));
+    each("easel", (p, s) => block(upDecor(at(easel(s), 2.7, F2, 3.85, 0.5), "easel", null, s), 0.35));
+    // On every table (they show with their table): flowers, a cloth, and downstairs a pendant overhead.
+    this.tableBits = [];
+    let n = 0;
     for (const piece of list) {
       if (!piece.object.userData.seats) continue;
-      const v = at(vase(this.vases.length + 3), 0.02, 0.74, -0.02);
-      v.visible = false;
-      piece.object.add(v);
-      this.vases.push(v);
+      const bit = (object, look) => { object.visible = false; piece.object.add(object); this.tableBits.push({ object, look }); };
+      n++;
+      each("table-flowers", (p, s) => bit(at(vase(n + 3, p), 0.02, 0.74, -0.02), `look:table-flowers:${s}`));
+      each("tablecloth", (p, s) => bit(tablecloth(s), `look:tablecloth:${s}`));
+      if (piece.object.userData.floor !== 2) each("table-lamps", (p, s) => bit(at(tableLamp(s, WALL_H - 1.85), 0, WALL_H, 0), `look:table-lamps:${s}`));
     }
     return list;
   }
@@ -2217,15 +2643,15 @@ export class CafeScene {
     const t = this.clock.getElapsedTime();
     for (const piece of this.pieces) {
       const was = piece.shown;
-      piece.shown = meets(piece.need) && meets(piece.object.userData.alsoNeeds);
+      piece.shown = meets(piece.need) && meets(piece.object.userData.alsoNeeds) && meets(piece.object.userData.lookNeed);
       piece.object.visible = piece.shown && !this.hiddenWalls?.[piece.object.userData.wall];
       // Something new set down in the shop pops into place (not on first load).
       if (this.levelSet && piece.shown && !was) { piece.popAt = t; piece.base ||= piece.object.scale.clone(); this.wake(); }
     }
     this.levelSet = true;
-    for (const v of this.vases) v.visible = counts["decor:table-flowers"] > 0;
-    this.flow.decor = Object.keys(counts).filter((id) => id.startsWith("decor:") && counts[id] > 0).map((id) => id.slice(6));
-    this.flow.setLevel(Object.fromEntries(Object.entries(counts).filter(([id]) => !id.startsWith("decor:"))));
+    for (const bit of this.tableBits) bit.object.visible = counts[bit.look] > 0;
+    this.flow.decor = Object.keys(counts).filter((id) => id.startsWith("decor:") && !id.includes(":", 6) && counts[id] > 0).map((id) => id.slice(6));
+    this.flow.setLevel(Object.fromEntries(Object.entries(counts).filter(([id]) => !id.startsWith("decor:") && !id.startsWith("look:"))));
   }
 
   // A hand-made coffee: the owner lifts an arm for a moment.
@@ -2609,15 +3035,20 @@ export class CafeScene {
 
   // Small life in the interior pieces: the clock tells the real time, the record spins, fish swim; new pieces pop in.
   animateDecor(t) {
-    if (this.wallClock.visible) {
+    const clock = this.wallClocks.find((c) => c.visible);
+    if (clock) {
       const now = new Date();
       const m = now.getMinutes() + now.getSeconds() / 60;
-      this.wallClock.userData.hands.minute.rotation.z = -(m / 60) * Math.PI * 2;
-      this.wallClock.userData.hands.hour.rotation.z = -(((now.getHours() % 12) + m / 60) / 12) * Math.PI * 2;
+      clock.userData.hands.minute.rotation.z = -(m / 60) * Math.PI * 2;
+      clock.userData.hands.hour.rotation.z = -(((now.getHours() % 12) + m / 60) / 12) * Math.PI * 2;
     }
-    if (this.record.visible) this.record.userData.vinyl.rotation.y = -t * 3.5;
-    if (this.tank.visible) {
-      for (const f of this.tank.userData.fish) {
+    const record = this.records.find((r) => r.visible);
+    if (record) record.userData.vinyl.rotation.y = -t * 3.5;
+    const fire = this.fires.find((f) => f.visible);
+    if (fire) fire.userData.flames.forEach((f, i) => { const k = 1 + Math.sin(t * (7 + i * 2.3) + i) * 0.12 + Math.sin(t * 13.1 + i * 4) * 0.06; f.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k)); });
+    const tank = this.tanks.find((x) => x.visible);
+    if (tank) {
+      for (const f of tank.userData.fish) {
         const { y, speed, phase } = f.userData;
         const k = t * speed * 0.5 + phase;
         f.position.set(Math.sin(k) * 0.34, y + Math.sin(k * 2.3) * 0.02, Math.cos(k * 0.7) * 0.08);

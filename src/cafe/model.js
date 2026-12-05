@@ -1,5 +1,5 @@
 import {
-  ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR, DECOR_BONUS, FEVER_MS, FEVER_X, GROWTH, LOGIN_REWARD_MIN, LOGIN_REWARD_SEC,
+  ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR, DECOR_BONUS, STYLE_BONUS, STYLE_PRICE, FEVER_MS, FEVER_X, GROWTH, LOGIN_REWARD_MIN, LOGIN_REWARD_SEC,
   MISSION_REWARD_MIN, MISSION_REWARD_SEC, MISSION_TEMPLATES, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES,
   GUESTS, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
 } from "./data.js";
@@ -59,16 +59,27 @@ export function validateSave(value) {
     looks: cleanLooks(value.looks, value.decor),
   };
 }
-// The wall and floor style in use: only styles you own, and only for their own place.
+// The wall and floor style in use, and each piece of furniture's style: only what you own, and only in its own place.
 function cleanLooks(looks, decor) {
   const out = {};
   const own = new Set(Array.isArray(decor) ? decor : []);
-  if (looks && typeof looks === "object") for (const kind of ["wall", "floor"]) {
-    const id = looks[kind];
-    if (typeof id === "string" && own.has(id) && decorById.get(id)?.kind === kind) out[kind] = id;
+  if (looks && typeof looks === "object") for (const [kind, id] of Object.entries(looks)) {
+    if (typeof id !== "string") continue;
+    if (kind === "wall" || kind === "floor") { if (own.has(id) && decorById.get(id)?.kind === kind) out[kind] = id; continue; }
+    if (own.has(kind) && styleOf(kind, id) && (id === baseStyle(kind) || own.has(`${kind}:${id}`))) out[kind] = id;
   }
   return out;
 }
+// Furniture styles: [id, name, swatch]; the first comes with the piece.
+export const styleOf = (piece, style) => decorById.get(piece)?.styles?.find(([id]) => id === style) || null;
+export const baseStyle = (piece) => decorById.get(piece)?.styles?.[0]?.[0] || null;
+export const styleCost = (piece) => (decorById.get(piece)?.cost || 0) * STYLE_PRICE;
+// Is this style of a piece yours (the first one always is, once you own the piece)?
+export const hasStyle = (save, piece, style) => placed(save, piece) && !!styleOf(piece, style) && (style === baseStyle(piece) || placed(save, `${piece}:${style}`));
+// The style that is out now.
+export const styleNow = (save, piece) => { const id = save.looks?.[piece]; return id && hasStyle(save, piece, id) ? id : baseStyle(piece); };
+// Extra styles bought (not counting the ones that come with a piece).
+export const stylesOwned = (save) => (save.decor || []).filter((entry) => { const [piece, style] = entry.split(":"); return style && placed(save, piece) && styleOf(piece, style) && style !== baseStyle(piece); }).length;
 function cleanCounts(value) {
   const out = {};
   if (value && typeof value === "object") for (const [key, n] of Object.entries(value)) if (recipeById.has(key) && Number.isInteger(n) && n > 0) out[key] = n;
@@ -86,7 +97,7 @@ export const owned = (save, id) => save.staff[id] || 0;
 export const has = (save, id) => save.upgrades.includes(id);
 export const placed = (save, id) => (save.decor || []).includes(id);
 // All sales multiplier from the interior pieces you own.
-export const decorMultiplier = (save) => 1 + DECOR_BONUS * (save.decor || []).filter((id) => decorById.has(id)).length;
+export const decorMultiplier = (save) => 1 + DECOR_BONUS * (save.decor || []).filter((id) => decorById.has(id)).length + STYLE_BONUS * stylesOwned(save);
 const achievementById = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));
 export const achieveMultiplier = (save) => 1 + ACHIEVE_BONUS * (save.achieved || []).filter((id) => achievementById.has(id)).length;
 
@@ -264,8 +275,22 @@ export function buyDecor(save, id, now = Date.now()) {
   const looks = item.kind ? { ...(current.looks || {}), [item.kind]: id } : current.looks;
   return addXp({ ...current, cash: current.cash - item.cost, decor: [...(current.decor || []), id], looks }, XP.decor);
 }
-// Switch the wall or floor to a style you own (null = the shop's original).
+// Another style for a piece of furniture you own: bought once, then put out straight away.
+export function buyStyle(save, piece, style, now = Date.now()) {
+  if (!styleOf(piece, style)) throw new Error("없는 스타일입니다.");
+  const current = advance(save, now);
+  const cost = styleCost(piece);
+  if (!placed(current, piece) || hasStyle(current, piece, style) || current.cash < cost) return current;
+  return addXp({ ...current, cash: current.cash - cost, decor: [...current.decor, `${piece}:${style}`], looks: { ...(current.looks || {}), [piece]: style } }, Math.round(XP.decor / 2));
+}
+// Switch the wall or floor to a style you own (null = the shop's original), or a piece of furniture to one of its styles.
 export function setLook(save, kind, id) {
+  if (decorById.get(kind)?.styles) {
+    if (!hasStyle(save, kind, id)) return save;
+    const looks = { ...(save.looks || {}) };
+    if (id === baseStyle(kind)) delete looks[kind]; else looks[kind] = id;
+    return { ...save, looks };
+  }
   if (kind !== "wall" && kind !== "floor") return save;
   if (id !== null && (!placed(save, id) || decorById.get(id)?.kind !== kind)) return save;
   const looks = { ...(save.looks || {}) };
@@ -398,7 +423,8 @@ export function achievementValue(save, stat) {
   if (stat === "allTime") return save.allTime;
   if (stat === "towns") return save.towns;
   if (stat === "level") return levelOf(save);
-  if (stat === "decor") return (save.decor || []).length;
+  if (stat === "decor") return (save.decor || []).filter((id) => decorById.has(id)).length;
+  if (stat === "styles") return stylesOwned(save);
   if (stat === "staffRun") return Object.values(save.staff || {}).reduce((a, b) => a + b, 0);
   return statNow(save, stat);
 }

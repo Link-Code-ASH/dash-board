@@ -113,3 +113,26 @@ test("wall and floor styles: buying one puts it up, owned ones can be switched, 
   // A save edited by hand cannot wear a style it does not own.
   assert.deepEqual(validateSave({ ...save, looks: { wall: "wall-night", floor: "floor-hex" } }).looks, {});
 });
+
+test("furniture styles: the first comes with the piece, others are bought, switched, kept valid and add sales", async () => {
+  const { buyDecor, buyStyle, setLook, styleNow, styleCost, decorMultiplier, achievementValue } = await import("../src/cafe/model.js");
+  let save = { ...newSave(T0), cash: 1e12 };
+  assert.equal(buyStyle(save, "sofa", "pink", T0).cash, save.cash, "not before the sofa itself");
+  save = buyDecor(save, "sofa", T0);
+  assert.equal(styleNow(save, "sofa"), "base");
+  const before = decorMultiplier(save);
+  const cash = save.cash;
+  save = buyStyle(save, "sofa", "pink", T0);
+  assert.ok(Math.abs(cash - save.cash - styleCost("sofa")) < 1e6, "costs half the piece (a level-up gift may come back)");
+  assert.equal(styleNow(save, "sofa"), "pink", "a new style goes out straight away");
+  assert.ok(decorMultiplier(save) > before);
+  assert.equal(achievementValue(save, "styles"), 1);
+  assert.equal(achievementValue(save, "decor"), 1, "styles are not counted as pieces");
+  assert.equal(buyStyle(save, "sofa", "pink", T0).cash, save.cash, "the same style twice");
+  save = setLook(save, "sofa", "base");
+  assert.equal(styleNow(save, "sofa"), "base");
+  assert.equal(setLook(save, "sofa", "navy"), save, "not owned");
+  save = setLook(save, "sofa", "pink");
+  assert.equal(validateSave(save).looks.sofa, "pink");
+  assert.deepEqual(validateSave({ ...save, looks: { sofa: "navy", piano: "white" } }).looks, {}, "hand-edited looks are dropped");
+});

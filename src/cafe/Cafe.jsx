@@ -4,6 +4,7 @@ import {
   Flame, Gift, Globe, Hand, Heart, Lock, LocateFixed, Sparkles, Sprout, Star, Store, Timer, TrendingUp, UserRound, Users, X, Zap,
   BookOpen, Cat, Check, Clock, Disc3, Fish, Flower2, Frame, Gem, LampFloor, Lightbulb, Sofa, Trophy,
   Blinds, Flag, Grid3x3, Leaf, PaintRoller, PawPrint, Piano, TreePine,
+  Umbrella, Image, Presentation, CakeSlice, LampCeiling, Table2, Palette, Armchair as Beanbag,
   BarChart3, CalendarCheck, Medal, ScrollText, Settings,
   Camera, CloudRain, CloudSnow, CloudSun, Moon, Music, PartyPopper, Sun, Sunrise, Sunset, ArrowUp, ArrowDown,
 } from "lucide-react";
@@ -16,7 +17,7 @@ import {
 import {
   COMBO_GAP_MS, REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, catchBean, checkAchievements,
   EVENT_REWARD_MIN, claimEvent, claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
-  owned, price, rates, regularDelay, nextMilestone, milestonesCrossed, buyDecor, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
+  owned, price, rates, regularDelay, nextMilestone, milestonesCrossed, buyDecor, buyStyle, hasStyle, styleNow, styleCost, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
   upgradesOnOffer, won, pokeGuest, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, canFill,
 } from "./model.js";
 import { BakeryDialog, LevelChip, LevelUp, WelcomeDialog } from "./Kitchen.jsx";
@@ -100,8 +101,10 @@ function Scene({ save, sceneRef, soundRef, onTap, onPoke, insets, prefs }) {
   insetsRef.current = insets;
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
-  // What the room shows: staff/equipment counts plus "decor:<id>" for each interior piece you own.
+  // What the room shows: staff/equipment counts, "decor:<id>" for each interior piece you own and
+  // "look:<id>:<style>" for the style each piece of furniture is wearing.
   const counts = { ...(save?.staff || {}), ...Object.fromEntries((save?.decor || []).map((id) => [`decor:${id}`, 1])) };
+  if (save) for (const item of DECOR) if (item.styles && placed(save, item.id)) counts[`look:${item.id}:${styleNow(save, item.id)}`] = 1;
   const key = JSON.stringify(counts);
   const looks = save?.looks || {};
   const looksRef = useRef(looks);
@@ -268,11 +271,61 @@ const DECOR_LOOK = {
   "string-lights": [Lightbulb, "#e0a13a"], "hanging-plants": [Leaf, "#5f9a5a"], "mug-shelf": [Coffee, "#d77a8f"], curtains: [Blinds, "#a07850"],
   mirror: [Gem, "#7fa8c0"], sofa: [Sofa, "#6f8f7a"], piano: [Piano, "#3b2a1e"], bunting: [Flag, "#e0607a"],
   "xmas-tree": [TreePine, "#2f7a4e"], teddy: [PawPrint, "#b9875a"],
+  monstera: [Leaf, "#3f7a4a"], tablecloth: [Table2, "#d9455a"], "table-lamps": [LampCeiling, "#c9a25a"], "cake-stand": [CakeSlice, "#e07a8f"],
+  "plant-ladder": [Sprout, "#a07850"], umbrella: [Umbrella, "#d9455a"], fireplace: [Flame, "#e0703a"], beanbag: [Beanbag, "#d9a441"],
+  gallery: [Image, "#7fa58c"], "cat-bed": [Cat, "#c98b86"], easel: [Presentation, "#3f5d4a"],
 };
+
+// One piece of furniture: buy it, then pick its style from the swatches (owned ones switch at once, others show a price).
+function PieceCard({ live, item, onBuy, onStyle, onLook }) {
+  const [icon, color] = DECOR_LOOK[item.id] || [Sofa, "#8a5a3c"];
+  const own = placed(live, item.id);
+  const now = own ? styleNow(live, item.id) : item.styles[0][0];
+  const [pick, setPick] = useState(null);
+  useEffect(() => setPick(null), [now]);
+  const chosen = pick || now;
+  const chosenName = item.styles.find(([id]) => id === chosen)?.[1];
+  const mine = item.styles.filter(([id]) => hasStyle(live, item.id, id)).length;
+  if (!own) {
+    const can = live.cash >= item.cost;
+    return (
+      <button className={`cf-upgrade${can ? " is-ready" : ""}`} disabled={!can} onClick={(event) => onBuy(item.id, event)}>
+        <span className="cf-upgrade-top"><Badge icon={icon} color={color} /><span className="cf-tag">+{Math.round(DECOR_BONUS * 100)}%</span></span>
+        <b>{item.name}</b>
+        <span className="cf-swatches is-preview">{item.styles.map(([id, name, swatch]) => <i key={id} className="cf-sw" style={{ background: swatch }} title={name} />)}</span>
+        <span className="cf-buy">{won(item.cost)}</span>
+      </button>
+    );
+  }
+  const cost = styleCost(item.id);
+  const locked = !hasStyle(live, item.id, chosen);
+  const can = locked && live.cash >= cost;
+  return (
+    <div className={`cf-upgrade is-piece${can ? " is-ready" : ""}`}>
+      <span className="cf-upgrade-top"><Badge icon={icon} color={color} /><span className="cf-tag is-green"><Palette size={13} strokeWidth={2.6} />{mine}/{item.styles.length}</span></span>
+      <b>{item.name}</b>
+      <span className="cf-swatches" role="radiogroup" aria-label={`${item.name} 스타일`}>
+        {item.styles.map(([id, name, swatch]) => {
+          const have = hasStyle(live, item.id, id);
+          return (
+            <button key={id} role="radio" aria-checked={id === chosen} aria-label={name} title={name}
+              className={`cf-sw${id === chosen ? " is-pick" : ""}${have ? "" : " is-locked"}`} style={{ background: swatch }}
+              onClick={() => { if (have) { setPick(null); if (id !== now) onLook(item.id, id); } else setPick(id); }}>
+              {!have && <Lock size={10} strokeWidth={3} />}
+            </button>
+          );
+        })}
+      </span>
+      {locked
+        ? <button className={`cf-buy${can ? " is-can" : ""}`} disabled={!can} onClick={(event) => onStyle(item.id, chosen, event)}><small>{chosenName}</small>{won(cost)}</button>
+        : <span className="cf-buy is-done"><small>{chosenName}</small><Check size={16} strokeWidth={3} /></span>}
+    </div>
+  );
+}
 
 // Interior: furniture (the next few to buy, then what you own), and wall and floor styles you can buy and switch.
 const DECOR_PARTS = [["piece", "가구", Sofa], ["wall", "벽지", PaintRoller], ["floor", "바닥", Grid3x3]];
-function DecorList({ live, onBuy, onLook }) {
+function DecorList({ live, onBuy, onStyle, onLook }) {
   const [part, setPart] = useState("piece");
   const sorted = [...DECOR].sort((a, b) => a.cost - b.cost);
   const looks = live.looks || {};
@@ -282,18 +335,7 @@ function DecorList({ live, onBuy, onLook }) {
     const pieces = sorted.filter((item) => !item.kind);
     const mine = pieces.filter((item) => placed(live, item.id));
     const next = pieces.filter((item) => !placed(live, item.id)).slice(0, 4);
-    body = [...next, ...mine].map((item) => {
-      const [icon, color] = DECOR_LOOK[item.id] || [Sofa, "#8a5a3c"];
-      const done = placed(live, item.id);
-      const can = !done && live.cash >= item.cost;
-      return (
-        <button key={item.id} className={`cf-upgrade${can ? " is-ready" : ""}${done ? " is-done" : ""}`} disabled={!can} onClick={(event) => onBuy(item.id, event)}>
-          <span className="cf-upgrade-top"><Badge icon={icon} color={color} /><span className="cf-tag">+{Math.round(DECOR_BONUS * 100)}%</span></span>
-          <b>{item.name}</b>
-          {done ? <span className="cf-buy is-done"><Check size={18} strokeWidth={3} /></span> : <span className="cf-buy">{won(item.cost)}</span>}
-        </button>
-      );
-    });
+    body = [...next, ...mine].map((item) => <PieceCard key={item.id} live={live} item={item} onBuy={onBuy} onStyle={onStyle} onLook={onLook} />);
   } else {
     const styles = sorted.filter((item) => item.kind === part);
     const on = looks[part] || null;
@@ -648,6 +690,7 @@ function CafeGame() {
   };
   const look = (kind, id) => { play((current) => setLook(current, kind, id)); sfx("pop"); };
   const decorate = (id, event) => { play((current, t) => buyDecor(current, id, t)); celebrateAt(event); sfx("twinkle"); };
+  const restyle = (id, style, event) => { play((current, t) => buyStyle(current, id, style, t)); celebrateAt(event); sfx("twinkle"); };
   const upgrade = (id, event) => { play((current, t) => buyUpgrade(current, id, t)); celebrateAt(event); sfx("pluck"); };
   const serve = () => {
     let result;
@@ -820,7 +863,7 @@ function CafeGame() {
             <div className="cf-panel-body">
               {tab === "staff" && <StaffList save={live} live={live} step={step} onBuy={buy} />}
               {tab === "upgrades" && <UpgradeList live={live} onBuy={upgrade} />}
-              {tab === "decor" && <DecorList live={live} onBuy={decorate} onLook={look} />}
+              {tab === "decor" && <DecorList live={live} onBuy={decorate} onStyle={restyle} onLook={look} />}
               {tab === "town" && <TownCard live={live} onMove={move} />}
             </div>
           )}

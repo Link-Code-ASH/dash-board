@@ -186,3 +186,14 @@ worker on first use; any missing clip, and the machine/cup/till sounds the libra
 - Clicking a figure (`CafeScene.figureAt`, a screen-space capsule from feet to head) makes it hop and answer (`pokeGuest` / `pokeStaff` lines). The first click on a guest each visit calls `onPoke("guest")`: `pokeGuest()` in model.js pays a small tip, 2 XP and counts toward the 손님과 인사 achievement. The click still brews a cup.
 - Interior has three parts: 가구 (pieces placed in the room), 벽지 and 바닥 (`kind: "wall" | "floor"` in DECOR). Buying a style puts it up; owned styles switch for free (`setLook`, `save.looks`, cleaned in `validateSave`). The scene swaps the wall and floor maps (`setLooks`; walls use metre UVs from `metreUV`, textures from `wallpaper()` / `floorPattern()` in textures.js).
 - New pieces: string lights and bunting on the walls, hanging plants and curtains at the window, a mug shelf; upstairs an arched mirror, a sofa, a piano by the stairwell, a Christmas tree and plush bears.
+
+## Furniture styles (round 14)
+- 44 interior items: 33 pieces of furniture and 11 wall/floor styles. Every piece of furniture has 3 (sofa 4) styles in
+  `DECOR[].styles` (`[id, name, swatch]`). The first comes with the piece; the others cost `STYLE_PRICE` × the piece and
+  add `STYLE_BONUS` each. Owned extra styles live in `save.decor` as `"piece:style"` (so they move with you to a new town);
+  `save.looks[piece]` is the one that is out (missing = the first). `buyStyle`, `setLook(save, piece, style)`,
+  `styleNow`, `hasStyle`; `validateSave` drops looks you do not own.
+- Scene: `buildPieces` builds every style of a piece in its place (`each(id, make)`, colours in `LOOK`); Cafe.jsx sends
+  `look:<piece>:<style>` in the counts and only that copy shows (`userData.lookNeed`). Table cloths, flowers and the
+  downstairs table pendants are added to each table (`tableBits`).
+- Interior tab: an owned piece's card shows round swatches; tap an owned one to switch, a locked one to see its price.
