@@ -4,6 +4,7 @@ import {
   Flame, Gift, Globe, Hand, Heart, Lock, LocateFixed, Sparkles, Sprout, Star, Store, Timer, TrendingUp, UserRound, Users, X, Zap,
   BookOpen, Cat, Check, Clock, Disc3, Fish, Flower2, Frame, Gem, LampFloor, Lightbulb, Sofa, Trophy,
   BarChart3, CalendarCheck, Medal, ScrollText, Settings,
+  Camera, CloudRain, CloudSnow, CloudSun, Moon, Music, PartyPopper, Sun, Sunrise, Sunset,
 } from "lucide-react";
 import { useHubRuntime } from "../hub/context.jsx";
 import { registerBackupProvider } from "../hub/moduleRegistry.js";
@@ -13,11 +14,12 @@ import {
 } from "./data.js";
 import {
   COMBO_GAP_MS, REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, catchBean, checkAchievements,
-  claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
+  EVENT_REWARD_MIN, claimEvent, claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
   owned, price, rates, regularDelay, buyDecor, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
   upgradesOnOffer, won,
 } from "./model.js";
 import { createCafeStore } from "./store.js";
+import { clockLabel, nextEvent, worldAt } from "./world.js";
 import { cafeLock, localCafeStorage } from "./storage.js";
 import { cafeCloud } from "./cloud.js";
 import { AchievementsDialog, Dock, GoldenBean, LoginDialog, MissionsDialog, SettingsDialog, StatsDialog, missionState } from "./Extras.jsx";
@@ -105,6 +107,7 @@ function Scene({ save, sceneRef, onTap, insets, prefs }) {
         scene.setInsets(insetsRef.current);
         scene.setBubbles(prefsRef.current.bubbles);
         scene.setQuality(prefsRef.current.quality);
+        scene.setWorld(worldAt(Date.now()));
         scene.onClick = (point) => tapRef.current?.(point);
         sceneRef.current = scene;
         if (import.meta.env.DEV) window.__cafeScene = scene;
@@ -318,6 +321,8 @@ function CafeGame() {
   const [notices, setNotices] = useState([]);
   const [dialog, setDialog] = useState(null);
   const [prefs, setPrefsState] = useState(loadPrefs);
+  const [eventCups, setEventCups] = useState({ key: null, n: 0 }); // hand-made cups during the current street event
+  const eventRef = useRef({ key: null, n: 0 });
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
   const live = useMemo(() => (save ? advance(save, now) : null), [save, now]);
@@ -426,6 +431,11 @@ function CafeGame() {
     return () => observer.disconnect();
   }, [ready, open]);
 
+  // The town's clock, weather and events move the scene's light and guests.
+  const world = worldAt(now);
+  const minute = Math.floor(now / 2500);
+  useEffect(() => { sceneRef.current?.setWorld(worldAt(Date.now())); }, [minute]);
+
   if (!ready || !live) return <div className="cf-room"><div className="cf-game"><p className="cf-loading">{status}</p></div></div>;
 
   const r = rates(live);
@@ -448,7 +458,21 @@ function CafeGame() {
     c.n = t - c.at < COMBO_GAP_MS ? c.n + 1 : 1;
     c.at = t;
     setCombo({ n: c.n, at: t });
-    const mult = comboMultiplier(c.n) * (fever && fever.until > t ? FEVER_X : 1);
+    const here = worldAt(t);
+    const mult = comboMultiplier(c.n) * (fever && fever.until > t ? FEVER_X : 1) * here.x;
+    // Street events with a goal count the cups made while they last.
+    const ev = here.event;
+    if (ev?.goal && live.eventDone !== ev.key) {
+      const counted = eventRef.current;
+      const n = (counted.key === ev.key ? counted.n : 0) + 1;
+      eventRef.current = { key: ev.key, n };
+      setEventCups({ key: ev.key, n });
+      if (n >= ev.goal) {
+        let result;
+        play((current, time) => { result = claimEvent(current, ev, time); return result.save; });
+        if (result?.amount > 0) say(`${ev.name} 성공! +${won(result.amount)}원`, "gold");
+      }
+    }
     const gained = tapValue(live, t, mult);
     const n = c.n;
     play((current, time) => tap(current, time, 1, { mult, combo: n }));
@@ -529,6 +553,7 @@ function CafeGame() {
               {rush && <span className="cf-rush"><Zap size={15} strokeWidth={2.6} />×{live.rush.x} {rushLeft}초</span>}
               {feverOn && <span className="cf-fever"><Flame size={15} strokeWidth={2.6} />×{FEVER_X} {Math.ceil((fever.until - now) / 1000)}초</span>}
               {comboOn && <span className="cf-combo">콤보 {combo.n} ×{comboMultiplier(combo.n).toFixed(1)}</span>}
+              <WorldPills world={world} now={now} />
             </div>
             {goal && (
               <div className="cf-goal" title={goal.line.name}>
@@ -540,6 +565,11 @@ function CafeGame() {
           <Dock items={dock} onOpen={setDialog} />
         </div>
 
+        {world.event && (
+          <EventCard event={world.event} now={now} done={live.eventDone === world.event.key} cups={eventCups.key === world.event.key ? eventCups.n : 0}
+            reward={world.event.goal ? Math.max(EVENT_REWARD_MIN, r.perSec * world.event.rewardSec) : 0}
+            style={{ left: `calc((100% - ${insets.right}px) / 2)`, bottom: insets.bottom ? insets.bottom - 14 : 16 }} />
+        )}
         <div className="cf-corner">
           {regular && <button className="cf-regular" onClick={serve}><Sparkles size={20} strokeWidth={2.4} />단골 손님!</button>}
           <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={22} strokeWidth={2.4} /></button>
@@ -597,6 +627,45 @@ function CafeGame() {
         {dialog === "settings" && <SettingsDialog prefs={prefs} setPrefs={setPrefs} status={status} synced={synced} onClose={close} />}
       </div>
     </div>
+  );
+}
+
+// Time, weather and busy hours, as pills under the income.
+const PHASE_ICON = { night: Moon, dawn: Sunrise, morning: Sun, day: Sun, evening: Sunset };
+const WEATHER_ICON = { cloudy: CloudSun, rain: CloudRain, snow: CloudSnow };
+const EVENT_LOOK = {
+  busking: [Music, "#8a6fb0"], group: [Users, "#3f7fa8"], influencer: [Camera, "#d0613f"],
+  festival: [PartyPopper, "#e0a13a"], delivery: [Bike, "#5f8a6e"],
+};
+function WorldPills({ world, now }) {
+  const TimeIcon = PHASE_ICON[world.phase.id] || Sun;
+  const WeatherIcon = WEATHER_ICON[world.weather.id];
+  const next = world.event ? null : nextEvent(now);
+  const NextIcon = next ? EVENT_LOOK[next.id][0] : null;
+  const wait = next ? Math.max(0, Math.ceil((next.start - now) / 1000)) : 0;
+  return (
+    <>
+      <span className={`cf-clock is-${world.phase.id}`}><TimeIcon size={15} strokeWidth={2.6} />{clockLabel(world.hour)}</span>
+      {WeatherIcon && <span className={`cf-weather is-${world.weather.id}`}><WeatherIcon size={15} strokeWidth={2.6} />{world.weather.name}{world.weather.x > 1 && ` ×${world.weather.x}`}</span>}
+      {world.rush && <span className="cf-busy"><Zap size={14} strokeWidth={2.6} />{world.rush.name} ×{world.rush.x}</span>}
+      {next && <span className="cf-next" title={next.name}><NextIcon size={14} strokeWidth={2.6} />{Math.floor(wait / 60)}:{String(wait % 60).padStart(2, "0")}</span>}
+    </>
+  );
+}
+// The street event now on: name, time left, and the goal (cups made) with its reward, or the boost it gives.
+function EventCard({ event, now, done, cups, reward, style }) {
+  const [Icon, color] = EVENT_LOOK[event.id] || [Sparkles, "#d0613f"];
+  const left = Math.max(0, Math.ceil((event.end - now) / 1000));
+  const share = event.goal ? Math.min(1, (done ? event.goal : cups) / event.goal) : (event.end - now) / (event.end - event.start);
+  return (
+    <section className={`cf-event${done ? " is-done" : ""}`} style={{ "--hue": color, ...style }}>
+      <span className="cf-event-ico"><Icon size={22} strokeWidth={2.4} /></span>
+      <span className="cf-event-main">
+        <span className="cf-event-top"><b>{event.name}</b><span className="cf-event-time"><Timer size={13} strokeWidth={2.6} />{left}초</span></span>
+        <span className="cf-event-bar"><i style={{ width: `${Math.round(share * 100)}%` }} />{event.goal && <span>{done ? <Check size={13} strokeWidth={3.2} /> : `${cups}/${event.goal}`}</span>}</span>
+      </span>
+      {event.goal ? <span className="cf-event-prize">+{won(reward)}</span> : <span className="cf-event-prize is-boost">×{event.x}</span>}
+    </section>
   );
 }
 

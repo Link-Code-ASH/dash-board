@@ -51,7 +51,7 @@ blur, a gentle grade and SMAA, rendered at 1.5–2× pixel ratio. No screen-spac
 ("자글거림") when the camera moved.
 Staff and guests are original flocked-fur animal figurines (cat, gray cat, bear, rabbit, dog, panda) with bead eyes
 and cloth outfits. They are all the same sculpted, rigged body: see "Figures" below.
-The room is 9 × 7.4 m (`W`, `D`); free-standing things keep their old place in proportion (`sx`, `sz`).
+The room is 11 × 8.8 m (`W`, `D`) with a 5.4 m bar; free-standing things keep their old place in proportion (`sx`, `sz`).
 Camera: drag to orbit (a drag across the stage is a full turn), right-drag or shift-drag to pan, wheel or pinch to zoom, the button to reset (no double-click).
 Dragging moves the view directly with the pointer; only wheel zoom and reset ease (`easeView`). While the view moves
 the scene renders every frame, otherwise ~30 fps (`wake`). Walls facing the camera hide themselves (`updateWalls`).
@@ -59,15 +59,35 @@ Guests are simulated by `CustomerFlow`: they come in the door, queue at the regi
 stay a while and leave; more lines mean more guests and faster service, and a tap or rush serves the head of the line.
 They talk in HTML speech bubbles pinned above their heads (`Bubbles`, `LINES`): orders, staff replies, thanks, table
 chats between two guests; at most three at a time, stacked so they don't cover each other.
-Staff (`StaffCrew`) stand on a raised wooden deck behind the bar (`PLATFORM`, `STEP_H`) and walk between stations
-(`STATIONS`: back counter, espresso, grinder, register) with working hand motions. Someone always heads to the register
-when guests queue, and orders are taken only while someone stands there. The cashier (parttimer 1) and the floor
-server (parttimer 10) step down through the gap at the bar's end to bring treats to seated guests or wipe empty tables.
+Staff (`StaffCrew`) work on a raised wooden deck behind the bar (`PLATFORM`, `STEP_H`). The deck has two lanes: the
+bar side (drip, espresso, grinder, hand-off, till) and the back counter (cups, beans, syrup, cake), with a walking lane
+between them (`LANE_Z`). Orders are real: a guest orders at the till (`flow.orders`), a barista walks to a free brewing
+station (`BREW`), brews for 2–3.4 s, carries the cup to the hand-off (`PICKUP`) and the guest takes it there. Staff
+without an order restock at the back counter or rest. The cashier (parttimer 1) and the floor server (parttimer 10)
+step down at the bar's end (`DECK_EXIT`) to bring treats to seated guests or wipe empty tables.
 `setLevel(staffCounts)` shows each piece once its line reaches a count (see `buildPieces`); `pour()` plays the
 hand-brew moment (an arm lift).
-The deck is one lane, so staff only move to a station nobody stands in front of (`canReach`) and never pass
-through each other. On the floor, walkers step round each other, each to their own right (`walkStep`, `MOVERS`), and
-guests waiting for their cup each get a spot of their own along the bar.
+On the floor and the deck, walkers step round each other, each to their own right (`walkStep`, `MOVERS`).
+
+## Street (`city.js`)
+The room is the corner shop of a busy city block, with pavements, a crossing, a
+two-way road with cars that stop at traffic lights (`signalPhase`, 26 s cycle) and queue behind each other, street lamps,
+other shops and flats around (canvas facades, windows lit at night), and passers-by walking along the pavements.
+Buildings between the camera and the shop hide themselves (`updateView`). The shop front has a glass door
+(`city.door`) that swings open when someone comes near; guests arrive along the street (`STREET`), go in through the
+door and leave the same way. `city.onBell` fires when the door opens (hook for the door bell sound).
+
+## Time, weather and street events (`world.js`)
+Worked out from the clock alone (same sky on every device, nothing saved): a day in town is 24 real minutes.
+- Phases 밤/새벽/아침/낮/저녁: the sun, sky, fog, lamps, window glow and the city's lit windows ease between them
+  (`setWorld`, `applyMood`). Guests are fewer at night.
+- Rush hours (출근 러시, 점심시간, 퇴근길): hand-made coffee ×1.3–1.5, more guests.
+- Weather every 6 game hours: 맑음, 흐림, 비 (rain streaks, wet road, umbrellas, guests stay longer), 눈 (winter months).
+- Street events, three a day, 90 s each: 버스킹 공연 (a busker plays by the door) and 거리 축제 (bunting) boost hand-made
+  coffee; 단체 손님, 인플루언서 방문, 배달 주문 폭주 ask for N hand-made cups while they last and pay minutes of sales
+  (`claimEvent`, at least `EVENT_REWARD_MIN`). Only `save.eventDone` (the last claimed event key) and `stats.events`
+  are stored. Achievement 거리 이벤트 counts them.
+- HUD: clock, weather and next-event pills in the income row; an event card at the bottom centre while one runs.
 
 ## Figures (`figures.js`, `figures.glb`, `tools/cafe/`)
 One base figure made in Blender, with small variations on top (애쉬's request, 2026-12-05).

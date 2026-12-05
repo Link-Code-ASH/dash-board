@@ -228,6 +228,16 @@ export function catchBean(save, now = Date.now(), random = Math.random) {
   return { save: { ...current, stats }, kind: "fever", amount: FEVER_MS, x: FEVER_X };
 }
 
+// ---- street events ----
+// A goal event met in time pays some minutes of sales, once per event (`eventDone` keeps the last one's key).
+export const EVENT_REWARD_MIN = 2e4;
+export function claimEvent(save, event, now = Date.now()) {
+  if (!event?.goal || save.eventDone === event.key) return { save, amount: 0 };
+  const current = advance(save, now);
+  const amount = Math.max(EVENT_REWARD_MIN, rates(current).perSec * event.rewardSec);
+  return { save: { ...earn(current, amount), eventDone: event.key, stats: bump(current, "events") }, amount };
+}
+
 // ---- daily missions and attendance ----
 export function dayKey(now = Date.now()) {
   const d = new Date(now);
