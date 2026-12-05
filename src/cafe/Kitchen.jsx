@@ -138,7 +138,7 @@ export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, 
               const [glyph, color] = RECIPE_LOOK[id] || [Cookie, "#b9773a"];
               return (
                 <li key={id} className="cf-shelf-item">
-                  <Icon icon={glyph} color={color} size={38} />
+                  <Icon icon={glyph} color={color} size={40} />
                   <b>{recipeOf(id)?.name}</b>
                   <span className="cf-count">{n}</span>
                 </li>
@@ -168,12 +168,12 @@ export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, 
                     <span className="cf-order-items">
                       {Object.entries(order.items).map(([id, n]) => {
                         const have = stock[id] || 0;
-                        if (have >= n) return <Piece key={id} id={id} n={n} have={have} size={36} />;
+                        if (have >= n) return <Piece key={id} id={id} n={n} have={have} size={40} />;
                         const baking = (coming[id] || 0) > 0;
                         return (
                           <button key={id} className="cf-piece-btn" onClick={(event) => bakeFor(id, event)} disabled={baking}
                             title={baking ? "굽는 중" : `${recipeOf(id)?.name} 굽기`}>
-                            <Piece id={id} n={n} have={have} size={36} />
+                            <Piece id={id} n={n} have={have} size={40} />
                             <span className={`cf-piece-go${baking ? " is-baking" : ""}`}>{baking ? <Hourglass size={12} strokeWidth={3} /> : <Flame size={12} strokeWidth={3} />}</span>
                           </button>
                         );

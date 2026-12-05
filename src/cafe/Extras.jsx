@@ -24,7 +24,7 @@ const ACHIEVE_LOOK = {
 const count = (n) => Math.floor(n).toLocaleString("ko-KR");
 const short = (stat, n) => (stat === "allTime" ? `${won(n)}원` : count(n));
 
-export function Icon({ icon: Glyph, color, size = 46, done = false, locked = false }) {
+export function Icon({ icon: Glyph, color, size = 48, done = false, locked = false }) {
   return (
     <span className={`cf-ico${locked ? " is-locked" : ""}${done ? " is-gold" : ""}`} style={{ "--hue": color, width: size, height: size }}>
       {locked ? <Lock size={size * 0.4} strokeWidth={2.6} /> : <Glyph size={size * 0.46} strokeWidth={2.4} />}
@@ -156,7 +156,7 @@ export function AchievementsDialog({ live, onClose }) {
           const value = achievementValue(live, a.stat);
           return (
             <div key={a.id} className={`cf-ach${got ? " is-done" : ""}`}>
-              <Icon icon={glyph} color={got ? "#d9a23c" : color} size={42} done={got} />
+              <Icon icon={glyph} color={got ? "#d9a23c" : color} size={44} done={got} />
               <span className="cf-ach-main">
                 <b>{a.name}</b>
                 <small>{a.label} {short(a.stat, a.goal)}</small>
@@ -222,32 +222,32 @@ export function SettingsDialog({ prefs, setPrefs, status, synced, onClose }) {
     <Dialog title="설정" icon={Settings} onClose={onClose}>
       <ul className="cf-settings">
         <li>
-          <Icon icon={MessageCircle} color="#5f8a6e" size={42} />
+          <Icon icon={MessageCircle} color="#5f8a6e" size={44} />
           <b>말풍선</b>
           <Toggle on={prefs.bubbles} onChange={(bubbles) => setPrefs({ ...prefs, bubbles })} />
         </li>
         <li>
-          <Icon icon={MonitorSmartphone} color="#5a7a9a" size={42} />
+          <Icon icon={MonitorSmartphone} color="#5a7a9a" size={44} />
           <b>화질</b>
           <Toggle on={prefs.quality === "high"} onChange={(high) => setPrefs({ ...prefs, quality: high ? "high" : "normal" })} labels={["보통", "높음"]} />
         </li>
         <li>
-          <Icon icon={Volume2} color="#c0703f" size={42} />
+          <Icon icon={Volume2} color="#c0703f" size={44} />
           <b>효과음</b>
           <Toggle on={prefs.sfx} onChange={(sfx) => setPrefs({ ...prefs, sfx })} />
         </li>
         <li>
-          <Icon icon={Building2} color="#6f7f8f" size={42} />
+          <Icon icon={Building2} color="#6f7f8f" size={44} />
           <b>환경음</b>
           <Toggle on={prefs.ambience} onChange={(ambience) => setPrefs({ ...prefs, ambience })} />
         </li>
         <li>
-          <Icon icon={Music} color="#9a6fb0" size={42} />
+          <Icon icon={Music} color="#9a6fb0" size={44} />
           <b>음악</b>
           <Toggle on={prefs.music} onChange={(music) => setPrefs({ ...prefs, music })} />
         </li>
         <li>
-          <Icon icon={synced ? Cloud : CloudOff} color={synced ? "#3f7fa8" : "#a8927a"} size={42} />
+          <Icon icon={synced ? Cloud : CloudOff} color={synced ? "#3f7fa8" : "#a8927a"} size={44} />
           <b>저장</b>
           <small className="cf-sync-text">{/동기화됨|연결됨|불러왔습니다/.test(status || "") ? "계정에 저장됨" : /이 기기에 저장/.test(status || "") ? "이 기기에만 저장" : status}</small>
         </li>

@@ -1352,7 +1352,9 @@ export class StaffCrew {
       path.push(DECK_EXIT[0].clone(), DECK_EXIT[1].clone());
       from = DECK_EXIT[1];
     }
-    path.push(...route(from, [spot]));
+    // Already (almost) there: no shuffle step that would turn them round; they just turn to the new spot's direction.
+    if (!path.length && Math.hypot(spot.x - from.x, spot.z - from.z) < 0.3) path.length = 0;
+    else path.push(...route(from, [spot]));
     m.station = null;
     m.path = path;
     m.state = "walk";
@@ -1408,13 +1410,14 @@ export class StaffCrew {
     }
     const tables = [...new Set(this.flow.seats.filter((seat) => !seat.up).map((seat) => seat.table))].filter((table) => table.visible
       && !this.flow.seats.some((seat) => seat.table === table && seat.taken)
-      && !this.active().some((o) => o.job?.table === table));
+      && !this.active().some((o) => o.job?.table === table) && !(this.t - (table.userData.wipedAt ?? -99) < 60));
     if (tables.length) {
       const table = tables[Math.floor(Math.random() * tables.length)];
       const place = this.besideTable(table, this.flow.seats.find((seat) => seat.table === table));
       if (!place) return false;
       const { spot, face } = place;
       m.job = { kind: "wipe", face, table };
+      table.userData.wipedAt = this.t;
       this.goFloor(m, spot, "job");
       return true;
     }
@@ -1449,7 +1452,7 @@ export class StaffCrew {
       }
       if (m.role === "cashier" && !queue && Math.random() < 0.25 && !this.active().some((o) => o.role === "floor") && this.floorJob(m)) return;
     } else {
-      if (this.floorJob(m)) return;
+      if (Math.random() < 0.75 && this.floorJob(m)) return;
       this.goFloor(m, FLOOR_HOME.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.8, 0, (Math.random() - 0.5) * 1.2)), "rest");
       return;
     }
@@ -1492,8 +1495,8 @@ export class StaffCrew {
           if (m.then === "work") { m.state = "work"; m.face = m.station.face; m.wait = m.station.register ? 1.5 : 2.5 + Math.random() * 3.5; }
           else if (m.then === "brew") { m.state = "brew"; m.face = m.station.face; m.wait = 2 + Math.random() * 1.4; this.brewSound(m.station); }
           else if (m.then === "hand") { m.state = "hand"; m.face = m.station.face; m.wait = 1.1; }
-          else if (m.then === "job") { m.state = "job"; m.face = m.job.face; m.wait = m.job.kind === "wipe" ? 2.6 : 1.6; }
-          else { m.state = "rest"; m.wait = 2 + Math.random() * 3; m.face = Math.PI * 0.85; }
+          else if (m.then === "job") { m.state = "job"; m.face = m.job.face; m.wait = m.job.kind === "wipe" ? 4.5 + Math.random() * 1.5 : 2.4; }
+          else { m.state = "rest"; m.wait = m.role === "floor" ? 5 + Math.random() * 4 : 2 + Math.random() * 3; m.face = Math.PI * 0.85; }
         }
       } else if (m.state === "work") {
         m.working = m.station?.work || "reach";
@@ -1530,7 +1533,8 @@ export class StaffCrew {
           m.cup.visible = false;
           if (this.talk(fig, pick(LINES.deliver), { kind: "treat" }) && m.job.guest.state === "sit") this.talk(m.job.guest.fig, pick(LINES.delivered), { delay: 1.3, force: true, kind: "love" });
         }
-        if (m.wait <= 0) { m.job = null; this.decide(m); }
+        // Done: stay put a moment (still facing the table) before looking for the next thing to do.
+        if (m.wait <= 0) { m.job = null; m.state = "rest"; m.wait = 3 + Math.random() * 4; }
       } else {
         m.wait -= dt;
         if (m.wait <= 0) this.decide(m);
