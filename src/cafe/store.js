@@ -31,7 +31,8 @@ export function createCafeStore(owner, { storage, cloud, lock, now = () => Date.
     const away = catchUp(record.save, now());
     if (away.away < 60000) return null;
     record.save = away.save;
-    return away.gained > 0 ? { away: away.away, gained: away.gained } : null;
+    // Worth a welcome card when the shop earned something or you were gone a while (ovens and orders may be waiting).
+    return away.gained > 0 || away.away >= 5 * 60000 ? { away: away.away, gained: away.gained } : null;
   };
   const guarded = async (action) => {
     try { return await lock(owner, async () => { check(); return action(); }); }

@@ -21,6 +21,24 @@ and when the shop is big enough, reopen in a new town for permanent reputation s
 - Pacing was tuned with a simulated player (4 five-minute sessions a day): ~5 lines on day 1, first useful move to a
   new town around day 4–6, every line in roughly two weeks.
 
+## Level, kitchen and orders (round 10)
+애쉬's goal for the game: "가끔 들어와서 이것저것 처리할 컨텐츠가 많고, 성장하는 맛이 확확 느껴지고, 아기자기한 카페 감성".
+- **카페 레벨** (`levelInfo`, `addXp`, `XP` and `xpToNext` in `data.js`): nearly every action gives XP (a cup 1, a unit 2,
+  an upgrade 15, decor 40, a mission 50, a batch or an order more). Each level adds +5% to all sales (`levelMultiplier`), pays
+  5 minutes of sales (`levelGift`) and may open something (`unlocksAt`: a recipe, an oven slot, a bigger order board).
+  XP is kept for good, also when moving to a new town. A level-up shows a banner (`LevelUp` in `Kitchen.jsx`) for a few seconds.
+- **주방** (`RECIPES`, `OVEN_LEVELS`): 1–5 ovens; a batch bakes in real time (1 minute to 8 hours) and waits in the oven
+  until you take it out (`bake`, `collectOvens`). Pieces go to the showcase (`save.stock`); one piece is worth 40% of the
+  shop's sales over the baking time (`pieceValue`), sold with `sellStock`.
+- **주문 게시판** (`refillOrders`, `makeOrder`): animal guests leave an order every 6 minutes while the board has room
+  (3–6 slots by level), also while you are away. Orders are made from the order number and the level, so every device
+  sees the same ones. Filling an order pays 2.2× the pieces' worth plus XP (`deliverOrder`); `skipOrder` drops one.
+  Every action first puts the arrived orders on the board (`play` in `Cafe.jsx`), and the screen shows them live.
+- **어서 와요**: after 5+ minutes away (or any earnings) a card shows the money made and what is waiting (finished ovens,
+  empty ovens, orders) with buttons to open them. The attendance card comes after it.
+- Save fields: `xp`, `ovens` (`{ r, end }` or null per slot), `stock`, `orders` (`{ id, guest, items }`), `orderSeq`,
+  `orderAt`. All optional; `validateSave` fills them and drops unknown recipes.
+
 ## Data
 - Supabase `cafe_saves` (`supabase/cafe.sql`): one row per account (`payload` = the save, `revision` checked on every
   write). Never `hub_user_data`.

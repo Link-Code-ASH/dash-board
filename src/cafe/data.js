@@ -115,6 +115,8 @@ export const MISSION_TEMPLATES = [
   { id: "regular", name: "단골 손님 {n}명 맞이하기", stat: "regulars", goals: [1, 2, 3] },
   { id: "bean", name: "황금 원두 {n}개 줍기", stat: "beans", goals: [1, 2, 4] },
   { id: "combo", name: "콤보 {n} 달성하기", stat: "combo", goals: [20, 40, 70] },
+  { id: "bake", name: "오븐에서 {n}판 꺼내기", stat: "bakes", goals: [3, 6, 10] },
+  { id: "order", name: "주문 {n}건 배달하기", stat: "orders", goals: [2, 4, 6] },
 ];
 export const MISSION_REWARD_SEC = 600; // each mission pays 10 minutes of sales (at least MISSION_REWARD_MIN)
 export const MISSION_REWARD_MIN = 2e4;
@@ -136,6 +138,9 @@ export const ACHIEVEMENTS = [
   ...achieve("beans", "황금 원두", [1, 10, 50], ["반짝이는 원두", "원두 사냥꾼", "황금 손"]),
   ...achieve("combo", "최고 콤보", [30, 60, 100], ["리듬 타기", "손이 안 보여", "콤보 마스터"]),
   ...achieve("events", "거리 이벤트", [1, 10, 50], ["동네 소문", "이벤트 단골", "거리의 명물"]),
+  ...achieve("level", "카페 레벨", [5, 10, 20, 30], ["새싹 사장님", "어엿한 카페", "동네 명소", "전설의 카페"]),
+  ...achieve("bakes", "구운 빵", [10, 100, 500], ["첫 오븐", "빵 굽는 향기", "제빵 명장"]),
+  ...achieve("orders", "배달한 주문", [5, 50, 300], ["주문 받았어요", "단골 주문", "주문 폭주"]),
   ...achieve("staffRun", "한 가게 직원·설비", [50, 200, 500], ["작은 팀", "북적이는 가게", "대형 매장"]),
 ];
 
@@ -144,3 +149,41 @@ export const BEAN_EVERY_MS = [70000, 160000];
 export const BEAN_STAY_MS = 11000;
 export const FEVER_X = 10; // hand-made coffee ×10 for a while
 export const FEVER_MS = 15000;
+
+// ---- cafe level (kept for good, also when moving to a new town) ----
+// Almost everything you do gives XP. Each level: +LEVEL_BONUS to all sales, a cash gift, and sometimes something new.
+export const LEVEL_BONUS = 0.05;
+export const LEVEL_GIFT_SEC = 300; // a level-up pays 5 minutes of sales (at least LEVEL_GIFT_MIN × level)
+export const LEVEL_GIFT_MIN = 2e4;
+export const XP = { cup: 1, hire: 2, upgrade: 15, decor: 40, mission: 50, login: 30, regular: 20, bean: 15, event: 60, sell: 0 };
+// XP needed to go from `level` to the next one.
+export const xpToNext = (level) => Math.round(30 + 18 * level ** 1.55);
+
+// ---- kitchen: bake in the oven, collect later ----
+// `sec` baking time, `yield` pieces per batch, `level` cafe level that unlocks it, `xp` per batch collected,
+// `min` the least a piece is worth. Pieces fill the showcase; orders want them, or sell them.
+export const RECIPES = [
+  { id: "cookie", name: "쿠키", sec: 60, yield: 4, level: 1, xp: 6, min: 1500 },
+  { id: "scone", name: "스콘", sec: 300, yield: 3, level: 2, xp: 14, min: 6000 },
+  { id: "muffin", name: "머핀", sec: 900, yield: 3, level: 4, xp: 28, min: 2e4 },
+  { id: "croissant", name: "크루아상", sec: 2400, yield: 4, level: 6, xp: 50, min: 5e4 },
+  { id: "donut", name: "도넛", sec: 4500, yield: 4, level: 8, xp: 75, min: 9e4 },
+  { id: "cheesecake", name: "치즈케이크", sec: 7200, yield: 2, level: 10, xp: 110, min: 2.5e5 },
+  { id: "strawberry", name: "딸기 케이크", sec: 14400, yield: 2, level: 13, xp: 170, min: 5e5 },
+  { id: "macaron", name: "마카롱 타워", sec: 28800, yield: 1, level: 16, xp: 280, min: 2e6 },
+];
+export const PIECE_SHARE = 0.4; // a batch sold piece by piece is worth 40% of the shop's sales over its baking time
+export const ORDER_X = 2.2; // an order pays this many times what its pieces would sell for
+// Oven slots open with the level.
+export const OVEN_LEVELS = [1, 3, 7, 12, 18];
+
+// ---- order board: guests leave orders over time, even while you are away ----
+export const ORDER_EVERY_MS = 6 * 60 * 1000;
+export const ORDER_SLOTS = [[1, 3], [5, 4], [11, 5], [20, 6]]; // [from level, board size]
+export const GUESTS = [
+  { id: "rabbit", name: "토끼" }, { id: "cat", name: "고양이" }, { id: "dog", name: "강아지" }, { id: "bear", name: "곰" },
+  { id: "squirrel", name: "다람쥐" }, { id: "bird", name: "참새" }, { id: "turtle", name: "거북이" }, { id: "panda", name: "판다" },
+];
+
+// Things that open at a level, for the level-up card (recipes and oven slots are added from the tables above).
+export const LEVEL_PERKS = [[5, "orders"], [11, "orders"], [20, "orders"]];

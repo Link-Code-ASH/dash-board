@@ -689,7 +689,7 @@ html body #root .hub-app .cf-room {
 
 
   /* Left dock under the HUD: round game buttons with a small label. */
-  & .cf-dock { display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+  & .cf-dock { display: grid; grid-template-columns: repeat(2, 64px); gap: 10px 8px; pointer-events: auto; }
   & .cf-dock-btn {
     position: relative;
     display: flex;
@@ -959,6 +959,183 @@ html body #root .hub-app .cf-room {
   & .cf-seg.is-inline { margin: 0; flex: none; & button { flex: none; min-width: 64px; white-space: nowrap; } }
   & .cf-sync-text { font-size: 16px; color: var(--muted); text-align: right; line-height: 1.2; }
 
+
+  /* Cafe level: a chip with a thin XP bar inside, next to the shop name. */
+  & .cf-level {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 9px 0 10px;
+    border-radius: 999px;
+    border: 2px solid #2f6f9a;
+    background: #e3f0fa;
+    color: #22577a;
+    font-size: 15px;
+    line-height: 1;
+    white-space: nowrap;
+    & b { font-weight: 400; font-variant-numeric: tabular-nums; }
+  }
+  & .cf-xp { position: relative; width: 46px; height: 9px; border-radius: 999px; background: #fff; border: 1.5px solid #2f6f9a; overflow: hidden; }
+  & .cf-xp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #7cc4f0, #3f93c8); transition: width 0.3s ease; }
+
+  /* Level-up banner: top centre, taps through to close, gone by itself. */
+  & .cf-levelup {
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    translate: -50% 0;
+    z-index: 7;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: calc(100% - 28px);
+    padding: 10px 18px 10px 10px;
+    border: 3px solid var(--outline);
+    border-radius: 24px;
+    background: linear-gradient(180deg, #fffaf0, #fff0c8);
+    box-shadow: 0 5px 0 var(--outline), 0 16px 32px rgba(59, 42, 30, 0.25);
+    animation: cf-dialog-in 0.3s cubic-bezier(.3, 1.4, .5, 1) both;
+    cursor: pointer;
+  }
+  & .cf-levelup-badge {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 62px;
+    height: 62px;
+    border-radius: 999px;
+    border: 3px solid var(--outline);
+    background: radial-gradient(circle at 35% 30%, #9fd6f6, #3f93c8 75%);
+    color: #fff;
+    & svg { position: absolute; inset: 0; margin: auto; width: 54px; height: 54px; color: rgba(255, 255, 255, 0.35); fill: rgba(255, 255, 255, 0.18); }
+    & b { position: relative; font-size: 27px; font-weight: 400; line-height: 1; text-shadow: 0 2px 0 #22577a; }
+  }
+  & .cf-levelup-main { display: flex; flex-direction: column; gap: 7px; min-width: 0; & > b { font-size: 24px; font-weight: 400; line-height: 1; color: #22577a; } }
+  & .cf-levelup-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  & .cf-levelup .cf-tag { height: 27px; padding: 0 9px; font-size: 14px; }
+  & .cf-tag.is-new { border-color: var(--hue); background: color-mix(in srgb, var(--hue) 14%, #fff); color: color-mix(in srgb, var(--hue) 80%, #000); & svg { fill: none; color: var(--hue); } }
+
+  /* Kitchen: oven slots, recipe picker, showcase. */
+  & .cf-ovens { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+  & .cf-oven {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 148px;
+    padding: 10px 8px;
+    border: 2.5px solid var(--outline);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 3px 0 var(--outline);
+    color: var(--outline);
+    & > b { font-size: 16px; font-weight: 400; line-height: 1.1; white-space: nowrap; }
+    &.is-locked { border-color: #cdb89a; box-shadow: none; background: #f6eedf; color: #b8a184; border-style: dashed; }
+    &.is-empty { border-style: dashed; background: #fffaf2; color: #b98a5a; & b { font-size: 28px; line-height: 0.6; } }
+    &.is-empty:hover, &.is-picking { background: #fff1d6; border-style: solid; }
+    &.is-baking:disabled { opacity: 1; background: linear-gradient(180deg, #fff, #fff4e2); }
+    &.is-done { background: linear-gradient(180deg, #fff3c4, #ffe08a); border-color: var(--outline); animation: cf-glow 2.4s ease-in-out infinite; }
+  }
+  & .cf-oven-bar {
+    position: relative;
+    width: 100%;
+    height: 20px;
+    border-radius: 999px;
+    border: 2px solid var(--outline);
+    background: var(--tan);
+    overflow: hidden;
+    & i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #ffb35c, #f08a2c); }
+    & span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
+  }
+  & .cf-oven-take { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--green); color: #fff; font-size: 15px; line-height: 1; }
+  & .cf-take-all { width: 100%; margin-top: 10px; }
+  & .cf-recipes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; padding: 10px; border-radius: 18px; background: #fff1d6; border: 2.5px solid var(--outline); }
+  & .cf-recipe {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 4px 9px;
+    border: 2.5px solid var(--outline);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 3px 0 var(--outline);
+    & > b { font-size: 15.5px; font-weight: 400; line-height: 1; white-space: nowrap; }
+    &:active:not(:disabled) { box-shadow: 0 0 0 var(--outline); translate: 0 2px; }
+    &.is-locked { border-color: #cdb89a; box-shadow: none; background: #f6eedf; color: #a8927a; opacity: 1; }
+    & .cf-tag { height: 22px; font-size: 12.5px; padding: 0 8px; }
+  }
+  & .cf-recipe-meta { display: flex; gap: 6px; font-size: 13px; line-height: 1; color: var(--muted); & span { display: inline-flex; align-items: center; gap: 2px; } }
+  & .cf-shelf {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 12px;
+    border: 2.5px solid var(--outline);
+    border-radius: 18px;
+    background: linear-gradient(180deg, #fbf3e4, #f2e4cc);
+    & .cf-btn { align-self: flex-end; height: 42px; font-size: 16px; padding: 0 16px; }
+  }
+  & .cf-shelf-title { display: inline-flex; align-items: center; gap: 6px; font-size: 17px; line-height: 1; color: var(--outline); }
+  & .cf-shelf-row { display: flex; flex-wrap: wrap; gap: 8px; min-height: 64px; align-items: center; }
+  & .cf-shelf-empty { color: #d2bb98; padding-left: 6px; }
+  & .cf-piece {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    & b { font-size: 14px; font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; color: var(--outline); }
+    &.is-ok b { color: var(--green-dark); }
+    &.is-short b { color: var(--red); }
+  }
+  & .cf-next-recipe { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+
+  /* Order board. */
+  & .cf-board-top { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; & .cf-to-kitchen { margin-left: auto; height: 40px; padding: 0 14px; font-size: 16px; } }
+  & .cf-orders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  & .cf-order {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 1fr auto;
+    gap: 8px 10px;
+    padding: 12px;
+    border: 2.5px solid var(--outline);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 3px 0 var(--outline);
+    &.is-ready { background: #f6fbf1; }
+    & .cf-claim { grid-column: 1 / -1; width: 100%; height: 48px; }
+  }
+  & .cf-order-who { display: flex; flex-direction: column; align-items: center; gap: 4px; & small { font-size: 13px; line-height: 1; color: var(--muted); } }
+  & .cf-order-items { display: flex; flex-wrap: wrap; align-content: center; gap: 8px; min-width: 0; padding-right: 18px; }
+  & .cf-order-prize { display: flex; align-items: center; gap: 10px; & span { display: inline-flex; align-items: center; gap: 4px; } & small { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; opacity: 0.85; } }
+  & .cf-order-skip {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 2px solid #cdb89a;
+    border-radius: 9px;
+    background: #fbf4e8;
+    color: #a8927a;
+    &:hover { border-color: var(--outline); color: var(--outline); }
+  }
+
+  /* Welcome back. */
+  & .cf-welcome-money { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 4px 0 16px; }
+  & .cf-welcome-gain { display: inline-flex; align-items: center; gap: 9px; & b { font-size: 40px; font-weight: 400; line-height: 1; color: var(--green-dark); font-variant-numeric: tabular-nums; } }
+  & .cf-welcome-foot { display: flex; justify-content: center; margin-top: 16px; }
+
   /* Phones and narrow windows: the panel becomes a bottom sheet. */
   @media (max-width: 899px) {
     & .cf-game { height: clamp(520px, calc(100dvh - 156px), 1200px); border-radius: 16px; }
@@ -968,11 +1145,11 @@ html body #root .hub-app .cf-room {
     & .cf-coin { width: 32px; height: 32px; font-size: 16px; }
     & .cf-goal-bar { min-width: 120px; }
     /* The dock moves to the right edge, under the view button. */
-    & .cf-dock { position: absolute; top: 0; right: 0; }
-    & .cf-left { right: 10px; max-width: none; }
-    & .cf-dock { top: 116px; gap: 8px; }
-    & .cf-dock-btn { width: 46px; & .cf-dot { top: -7px; right: -6px; } }
-    & .cf-dock-ico { width: 44px; height: 44px; border-radius: 14px; & svg { width: 21px; height: 21px; } }
+    /* The dock becomes one row under the money. */
+    & .cf-left { right: 10px; max-width: none; gap: 8px; }
+    & .cf-dock { display: flex; flex-direction: row; flex-wrap: wrap; gap: 5px; }
+    & .cf-dock-btn { width: 44px; & .cf-dot { top: -7px; right: -6px; } }
+    & .cf-dock-ico { width: 42px; height: 42px; border-radius: 14px; & svg { width: 20px; height: 20px; } }
     & .cf-dock-label { display: none; }
     & .cf-corner { top: 10px; right: 10px; }
     & .cf-corner .cf-round { width: 46px; height: 46px; }
@@ -983,6 +1160,12 @@ html body #root .hub-app .cf-room {
     & .cf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     & .cf-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     & .cf-day { height: 88px; }
+    & .cf-ovens { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    & .cf-oven { height: 132px; }
+    & .cf-recipes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    & .cf-orders { grid-template-columns: minmax(0, 1fr); }
+    & .cf-levelup { top: 22%; left: 50%; }
+    & .cf-xp { width: 34px; }
   }
   @media (max-width: 480px) {
     & .cf-stage-name { max-width: 150px; }

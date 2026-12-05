@@ -10,19 +10,21 @@ import { useHubRuntime } from "../hub/context.jsx";
 import { registerBackupProvider } from "../hub/moduleRegistry.js";
 import { celebrate } from "../hub/celebrate.js";
 import {
-  ACHIEVE_BONUS, BEAN_EVERY_MS, BEAN_STAY_MS, DECOR, DECOR_BONUS, FEVER_X, STAFF, STAR_BONUS, TIER_OWN,
+  ACHIEVE_BONUS, BEAN_EVERY_MS, BEAN_STAY_MS, DECOR, DECOR_BONUS, FEVER_X, OVEN_LEVELS, RECIPES, STAFF, STAR_BONUS, TIER_OWN,
 } from "./data.js";
 import {
   COMBO_GAP_MS, REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, catchBean, checkAchievements,
   EVENT_REWARD_MIN, claimEvent, claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
   owned, price, rates, regularDelay, buyDecor, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
-  upgradesOnOffer, won,
+  upgradesOnOffer, won, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, canFill,
 } from "./model.js";
+import { KitchenDialog, LevelChip, LevelUp, OrdersDialog, WelcomeDialog } from "./Kitchen.jsx";
 import { createCafeStore } from "./store.js";
 import { clockLabel, nextEvent, worldAt } from "./world.js";
 import { CafeSound } from "./sound.js";
 import { cafeLock, localCafeStorage } from "./storage.js";
 import { cafeCloud } from "./cloud.js";
+import { ChefHat, ClipboardList } from "lucide-react";
 import { AchievementsDialog, Dock, GoldenBean, LoginDialog, MissionsDialog, SettingsDialog, StatsDialog, missionState } from "./Extras.jsx";
 import "./cafe.css";
 
@@ -301,6 +303,8 @@ function loadPrefs() {
   catch { return defaults; }
 }
 const SETTLED = /동기화됨|연결됨|이 기기에 저장|불러왔습니다/;
+const recipeName = (id) => RECIPES.find((recipe) => recipe.id === id)?.name || id;
+const OVEN_LEVELS_OPEN = (save) => OVEN_LEVELS.filter((level) => levelInfo(save.xp).level >= level).length;
 const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
 
 function CafeGame() {
@@ -331,7 +335,9 @@ function CafeGame() {
   const eventRef = useRef({ key: null, n: 0 });
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
-  const live = useMemo(() => (save ? advance(save, now) : null), [save, now]);
+  // What you see: sales up to now, and the orders that have arrived since the last action.
+  const live = useMemo(() => (save ? refillOrders(advance(save, now), now) : null), [save, now]);
+  const [levelUp, setLevelUp] = useState(null); // { level, gift, unlocks, key }
   const setPrefs = (next) => {
     setPrefsState(next);
     soundRef.current?.setPrefs(next);
@@ -343,14 +349,25 @@ function CafeGame() {
     setTimeout(() => setNotices((list) => list.filter((n) => n.id !== id)), 4200);
   };
   // Every game action: start today's mission count if needed, apply it, then record any achievement it reached.
+  // Orders that arrived meanwhile are put on the board first; a level reached shows the level-up banner.
   const play = (transform) => {
     let fresh = [];
+    let from = 1;
     const next = store.act((current, t) => {
-      const result = checkAchievements(transform(startDay(current, t), t));
+      const before = refillOrders(startDay(current, t), t);
+      from = levelInfo(before.xp).level;
+      const result = checkAchievements(transform(before, t));
       fresh = result.fresh;
       return result.save;
     });
     for (const a of fresh) say(`${a.name} +${Math.round(ACHIEVE_BONUS * 100)}%`, "award");
+    const to = levelInfo(next.xp).level;
+    if (to > from) {
+      const levels = Array.from({ length: to - from }, (_, i) => from + 1 + i);
+      const unlocks = levels.flatMap(unlocksAt);
+      setLevelUp({ level: to, gift: levels.reduce((sum, level) => sum + levelGift(next, level), 0), unlocks, key: Date.now() });
+      sfx(unlocks.length ? "fanfare" : "twinkle");
+    }
     return next;
   };
 
@@ -403,6 +420,16 @@ function CafeGame() {
     return () => clearTimeout(timer);
   }, [fever]);
 
+  useEffect(() => {
+    if (!levelUp) return;
+    const timer = setTimeout(() => setLevelUp(null), levelUp.unlocks.length ? 5200 : 3400);
+    return () => clearTimeout(timer);
+  }, [levelUp?.key]);
+  // Coming back after a while: one card with the money made and what is waiting (ovens, orders).
+  useEffect(() => {
+    if (ready && welcome && !dialog) setDialog("welcome");
+  }, [ready, !!welcome]);
+
   // Achievements that come from time passing (total sales) are checked every few seconds.
   useEffect(() => {
     if (!ready) return;
@@ -416,12 +443,12 @@ function CafeGame() {
 
   // Attendance pops up once a day, after the account's save has been checked (never over a fresh, unsynced one).
   useEffect(() => {
-    if (!ready || !live || dialog || !SETTLED.test(status || "")) return;
+    if (!ready || !live || dialog || welcome || !SETTLED.test(status || "")) return;
     const day = dayKey(now);
     if (askedLogin.current === day || !loginDue(live, now)) return;
     askedLogin.current = day;
     setDialog("login");
-  }, [ready, status, live?.login?.day, dialog, dayKey(now)]);
+  }, [ready, status, live?.login?.day, dialog, !!welcome, dayKey(now)]);
 
   // Sound starts with the first press (browsers keep audio locked until then) and stops when the cafe closes.
   useEffect(() => {
@@ -534,6 +561,23 @@ function CafeGame() {
     play((current, t) => { result = claimLogin(current, t); return result.save; });
     if (result.amount > 0) { celebrateAt(event); sfx("fanfare"); say(`출석 ${result.streak}일째 +${won(result.amount)}원`, "gold"); }
   };
+  const bakeIt = (slot, id, event) => { play((current, t) => bake(current, slot, id, t)); celebrateAt(event); sfx("pluck"); };
+  const collect = (slot, event) => {
+    let result;
+    play((current, t) => { result = collectOvens(current, t, slot); return result.save; });
+    if (result?.batches) { celebrateAt(event); sfx("twinkle"); say(`${Object.entries(result.got).map(([id, n]) => `${recipeName(id)} ${n}`).join(" · ")} · XP +${result.xp}`, "gold"); }
+  };
+  const sell = (event) => {
+    let result;
+    play((current, t) => { result = sellStock(current, t); return result.save; });
+    if (result?.amount > 0) { celebrateAt(event); sfx("coin"); say(`판매 +${won(result.amount)}원`, "gold"); }
+  };
+  const deliver = (id, event) => {
+    let result;
+    play((current, t) => { result = deliverOrder(current, id, t); return result.save; });
+    if (result?.amount > 0) { celebrateAt(event); sfx("flip"); say(`주문 완료 +${won(result.amount)}원 · XP +${result.xp}`, "gold"); sceneRef.current?.cheer(); }
+  };
+  const skip = (id) => { play((current, t) => skipOrder(current, id, t)); sfx("click"); };
   const move = () => {
     const before = live.stars;
     const next = play((current, t) => openNewTown(current, t));
@@ -550,7 +594,12 @@ function CafeGame() {
   const synced = !/실패|필요|이 기기에 저장/.test(status || "");
   const missions = missionState(live, now);
   const due = loginDue(live, now);
+  const ovensReady = (live.ovens || []).filter((oven) => oven && oven.end <= now).length;
+  const ovensIdle = Math.max(0, (OVEN_LEVELS_OPEN(live)) - (live.ovens || []).filter(Boolean).length);
+  const fillable = (live.orders || []).filter((order) => canFill(live, order)).length;
   const dock = [
+    { id: "kitchen", label: "주방", icon: ChefHat, color: "#c4703a", dot: ovensReady || (ovensIdle ? true : 0) },
+    { id: "orders", label: "주문", icon: ClipboardList, color: "#3f7fa8", dot: fillable || 0 },
     { id: "missions", label: "미션", icon: ScrollText, color: "#d0613f", dot: missions.ready },
     { id: "login", label: "출석", icon: CalendarCheck, color: "#3f7fa8", dot: due },
     { id: "achieve", label: "업적", icon: Medal, color: "#c68f22", dot: 0 },
@@ -571,6 +620,7 @@ function CafeGame() {
         <div className="cf-left">
           <header className="cf-hud">
             <div className="cf-hud-top">
+              <LevelChip xp={live.xp} />
               <span className="cf-stage-name">{stage.name}</span>
               <span className="cf-stars" title="명성 별"><Star size={15} strokeWidth={2.4} />{live.stars}</span>
               <span className="cf-sync" title={status}>{synced ? <Cloud size={15} /> : <CloudOff size={15} />}</span>
@@ -608,14 +658,9 @@ function CafeGame() {
           <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={22} strokeWidth={2.4} /></button>
         </div>
 
-        {(welcome || notices.length > 0) && (
+        {levelUp && <LevelUp up={levelUp} style={insets.right ? { left: `calc((100% - ${insets.right}px) / 2)` } : undefined} onClose={() => setLevelUp(null)} />}
+        {notices.length > 0 && (
           <div className="cf-toasts">
-            {welcome && (
-              <div className="cf-toast" role="status">
-                <span><Timer size={16} />{duration(welcome.away)} <b>+{won(welcome.gained)}원</b></span>
-                <button className="cf-icon" onClick={() => store.dismissWelcome()} aria-label="닫기"><X size={16} /></button>
-              </div>
-            )}
             {notices.map((n) => (
               <div key={n.id} className={`cf-toast${n.kind ? ` is-${n.kind}` : ""}`} role="status">
                 <span>{n.kind === "award" && <Medal size={18} strokeWidth={2.6} />}{n.kind === "award" ? `업적 · ${n.text}` : n.text}</span>
@@ -653,6 +698,10 @@ function CafeGame() {
           )}
         </aside>
 
+        {dialog === "welcome" && welcome && <WelcomeDialog welcome={welcome} live={live} now={now}
+          onOpen={(id) => { store.dismissWelcome(); sfx("pop"); setDialog(id); }} onClose={() => { store.dismissWelcome(); close(); }} />}
+        {dialog === "kitchen" && <KitchenDialog live={live} now={now} onBake={bakeIt} onCollect={collect} onSell={sell} onClose={close} />}
+        {dialog === "orders" && <OrdersDialog live={live} now={now} onDeliver={deliver} onSkip={skip} onKitchen={() => { sfx("pop"); setDialog("kitchen"); }} onClose={close} />}
         {dialog === "missions" && <MissionsDialog live={live} now={now} onClaim={claim} onClose={close} />}
         {dialog === "login" && <LoginDialog live={live} now={now} due={due} onClaim={attend} onClose={close} />}
         {dialog === "achieve" && <AchievementsDialog live={live} onClose={close} />}

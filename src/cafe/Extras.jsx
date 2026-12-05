@@ -22,7 +22,7 @@ const ACHIEVE_LOOK = {
 const count = (n) => Math.floor(n).toLocaleString("ko-KR");
 const short = (stat, n) => (stat === "allTime" ? `${won(n)}원` : count(n));
 
-function Icon({ icon: Glyph, color, size = 46, done = false, locked = false }) {
+export function Icon({ icon: Glyph, color, size = 46, done = false, locked = false }) {
   return (
     <span className={`cf-ico${locked ? " is-locked" : ""}${done ? " is-gold" : ""}`} style={{ "--hue": color, width: size, height: size }}>
       {locked ? <Lock size={size * 0.4} strokeWidth={2.6} /> : <Glyph size={size * 0.46} strokeWidth={2.4} />}
@@ -30,7 +30,7 @@ function Icon({ icon: Glyph, color, size = 46, done = false, locked = false }) {
   );
 }
 
-function Meter({ value, goal, fmt = count }) {
+export function Meter({ value, goal, fmt = count }) {
   const share = Math.max(0, Math.min(1, value / goal));
   return (
     <span className="cf-meter">
