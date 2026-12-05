@@ -9,20 +9,43 @@ export const STAR_UNIT = 1e12; // stars = cube root of lifetime sales / STAR_UNI
 export const OFFLINE_CAP_MS = 12 * 3600 * 1000;
 
 // Interior pieces bought once with money. Each one appears in the room and adds DECOR_BONUS to all sales.
-// They are furniture you own, so they move with you to a new town.
+// They are furniture you own, so they move with you to a new town. `kind` "wall" and "floor" are styles: owning one
+// lets you dress the whole shop with it (save.looks picks which one is on; any owned style can be switched for free).
+// `swatch` is the CSS background of the style's preview tile.
 export const DECOR_BONUS = 0.03;
 export const DECOR = [
   { id: "sill-plants", name: "창가 화분", cost: 3e4 },
+  { id: "wall-mint", name: "민트 페인트", cost: 8e4, kind: "wall", swatch: "#cfe5d8" },
+  { id: "string-lights", name: "가랜드 전구", cost: 1.5e5 },
   { id: "floor-lamp", name: "스탠드 조명", cost: 4e5 },
+  { id: "floor-checker", name: "체커 타일", cost: 1e6, kind: "floor", swatch: "repeating-conic-gradient(#c7674a 0 25%, #f1e8d8 0 50%) 0 0 / 22px 22px" },
+  { id: "hanging-plants", name: "행잉 플랜트", cost: 2e6 },
   { id: "table-flowers", name: "테이블 꽃병", cost: 5e6 },
+  { id: "wall-stripe", name: "줄무늬 벽지", cost: 1.2e7, kind: "wall", swatch: "repeating-linear-gradient(90deg, #f3ead8 0 6px, #c9d6be 6px 16px, #f3ead8 16px 22px)" },
+  { id: "mug-shelf", name: "머그컵 선반", cost: 2.5e7 },
   { id: "wall-clock", name: "벽시계", cost: 6e7 },
+  { id: "floor-parquet", name: "바스켓 마루", cost: 1.5e8, kind: "floor", swatch: "repeating-conic-gradient(#b8865a 0 25%, #a0703f 0 50%) 0 0 / 22px 22px" },
+  { id: "curtains", name: "창가 커튼", cost: 3e8 },
   { id: "record-player", name: "레코드 플레이어", cost: 8e8 },
+  { id: "wall-gingham", name: "깅엄 벽지", cost: 2e9, kind: "wall", swatch: "repeating-linear-gradient(0deg, rgba(231,150,160,.4) 0 7px, transparent 7px 14px), repeating-linear-gradient(90deg, rgba(231,150,160,.4) 0 7px, #fbf1ec 7px 14px)" },
+  { id: "mirror", name: "아치 거울", cost: 4e9 },
   { id: "bookshelf", name: "책장", cost: 1e10 },
+  { id: "floor-terrazzo", name: "테라조 바닥", cost: 2.5e10, kind: "floor", swatch: "radial-gradient(circle at 30% 30%, #d9846a 0 3px, transparent 4px), radial-gradient(circle at 70% 60%, #7fa58c 0 3px, transparent 4px), radial-gradient(circle at 45% 80%, #e8c06a 0 2px, transparent 3px) #ece6dc" },
+  { id: "sofa", name: "소파 코너", cost: 6e10 },
   { id: "neon-sign", name: "네온 사인", cost: 1.5e11 },
+  { id: "wall-flower", name: "꽃무늬 벽지", cost: 4e11, kind: "wall", swatch: "radial-gradient(circle at 30% 35%, #f2a7a2 0 4px, transparent 5px), radial-gradient(circle at 72% 70%, #ffffff 0 4px, transparent 5px) #f6e9c6" },
+  { id: "piano", name: "업라이트 피아노", cost: 8e11 },
   { id: "aquarium", name: "어항", cost: 2e12 },
+  { id: "floor-hex", name: "육각 타일", cost: 5e12, kind: "floor", swatch: "radial-gradient(circle, #f3f1ea 0 7px, #b7c9bf 8px) 0 0 / 16px 16px" },
+  { id: "bunting", name: "가랜드 깃발", cost: 1e13 },
   { id: "painting", name: "명화 액자", cost: 3e13 },
+  { id: "wall-brick", name: "붉은 벽돌", cost: 7e13, kind: "wall", swatch: "repeating-linear-gradient(0deg, #d9cbb8 0 2px, #a8553d 2px 11px)" },
+  { id: "xmas-tree", name: "크리스마스 트리", cost: 1.5e14 },
   { id: "cat-tower", name: "고양이 타워", cost: 5e14 },
+  { id: "floor-dark", name: "월넛 마루", cost: 9e14, kind: "floor", swatch: "repeating-linear-gradient(0deg, #3a2416 0 1px, #5a3a26 1px 9px)" },
+  { id: "teddy", name: "곰인형 친구들", cost: 2e15 },
   { id: "chandelier", name: "샹들리에", cost: 8e15 },
+  { id: "wall-night", name: "밤하늘 벽지", cost: 3e16, kind: "wall", swatch: "radial-gradient(circle at 30% 40%, #f3d27a 0 1.5px, transparent 2px), radial-gradient(circle at 70% 70%, #fff0c8 0 1.5px, transparent 2px) #2f3b5a" },
   { id: "trophy", name: "황금 원두 트로피", cost: 1.2e17 },
 ];
 
@@ -141,13 +164,14 @@ export const ACHIEVEMENTS = [
   ...achieve("allTime", "누적 매출", [1e6, 1e9, 1e12, 1e15, 1e18], ["백만장자 사장님", "10억 카페", "1조 클럽", "천조 그룹", "커피 제국"]),
   ...achieve("regulars", "단골 손님", [5, 25, 100], ["단골 생김", "동네 사랑방", "모두의 아지트"]),
   ...achieve("towns", "이사 횟수", [1, 5, 10], ["첫 이사", "떠돌이 사장님", "전국 투어"]),
-  ...achieve("decor", "인테리어", [3, 6, 12], ["꾸미기 시작", "감성 카페", "인테리어 완성"]),
+  ...achieve("decor", "인테리어", [3, 6, 12, 20, 33], ["꾸미기 시작", "감성 카페", "인테리어 장인", "꾸미기 달인", "인테리어 완성"]),
   ...achieve("beans", "황금 원두", [1, 10, 50], ["반짝이는 원두", "원두 사냥꾼", "황금 손"]),
   ...achieve("combo", "최고 콤보", [30, 60, 100], ["리듬 타기", "손이 안 보여", "콤보 마스터"]),
   ...achieve("events", "거리 이벤트", [1, 10, 50], ["동네 소문", "이벤트 단골", "거리의 명물"]),
   ...achieve("level", "카페 레벨", [5, 10, 20, 30], ["새싹 사장님", "어엿한 카페", "동네 명소", "전설의 카페"]),
   ...achieve("bakes", "구운 빵", [10, 100, 500], ["첫 오븐", "빵 굽는 향기", "제빵 명장"]),
   ...achieve("orders", "배달한 주문", [5, 50, 300], ["주문 받았어요", "단골 주문", "주문 폭주"]),
+  ...achieve("pokes", "손님과 인사", [10, 100, 500], ["반가워요", "인기 사장님", "동네 연예인"]),
   ...achieve("staffRun", "한 가게 직원·설비", [50, 200, 500], ["작은 팀", "북적이는 가게", "대형 매장"]),
 ];
 
@@ -162,7 +186,7 @@ export const FEVER_MS = 15000;
 export const LEVEL_BONUS = 0.05;
 export const LEVEL_GIFT_SEC = 300; // a level-up pays 5 minutes of sales (at least LEVEL_GIFT_MIN × level)
 export const LEVEL_GIFT_MIN = 2e4;
-export const XP = { cup: 1, hire: 2, upgrade: 15, decor: 40, mission: 50, login: 30, regular: 20, bean: 15, event: 60, sell: 0 };
+export const XP = { poke: 2,  cup: 1, hire: 2, upgrade: 15, decor: 40, mission: 50, login: 30, regular: 20, bean: 15, event: 60, sell: 0 };
 // XP needed to go from `level` to the next one.
 export const xpToNext = (level) => Math.round(30 + 18 * level ** 1.55);
 

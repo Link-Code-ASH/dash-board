@@ -7,7 +7,7 @@ import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { chalkboard, marble, plaster, seeded, slats, softDot, subwayTiles, windowView, woodPlanks } from "./textures.js";
+import { chalkboard, floorPattern, marble, plaster, seeded, slats, softDot, subwayTiles, wallpaper, windowView, woodPlanks } from "./textures.js";
 import { figure, loadFigures } from "./figures.js";
 import { City } from "./city.js";
 
@@ -477,24 +477,75 @@ export function animal(options = {}) {
 
 // ---------- customers that come and go ----------
 
-// What people say. Guests order, thank, chat at their table; staff greet and call out orders.
+// What people say. Guests order, thank, chat at their table (often about the weather, the hour, a street event or
+// a piece of the interior they notice); staff greet, call out orders and chat with each other; anyone you click reacts.
 const LINES = {
-  greet: ["어서 오세요!", "어서 오세요~", "안녕하세요!"],
-  order: ["아메리카노 한 잔이요", "따뜻한 라떼 주세요", "아이스로 부탁해요", "바닐라 라떼 하나요", "오늘의 원두는 뭐예요?", "카푸치노 한 잔이요", "디카페인 되나요?"],
-  orderCake: ["케이크도 하나 주세요", "라떼랑 치즈케이크요"],
-  okay: ["네, 금방 드릴게요", "잠시만 기다려 주세요", "좋은 선택이에요"],
-  ready: ["주문하신 커피 나왔습니다", "라떼 나왔어요~", "맛있게 드세요!"],
-  thanks: ["감사합니다!", "와, 향 좋다", "고마워요"],
+  greet: ["어서 오세요!", "어서 오세요~", "안녕하세요!", "오늘도 와 주셨네요!", "반가워요~", "자리 편하신 데 앉으세요"],
+  order: [
+    "아메리카노 한 잔이요", "따뜻한 라떼 주세요", "아이스로 부탁해요", "바닐라 라떼 하나요", "오늘의 원두는 뭐예요?", "카푸치노 한 잔이요",
+    "디카페인 되나요?", "샷 추가해 주세요", "카라멜 마키아토요", "제일 인기 있는 걸로요", "플랫화이트 있어요?", "콜드브루 한 잔이요",
+    "우유는 오트로 바꿔 주세요", "시럽 조금만요", "말차 라떼 주세요", "두 잔이요, 하나는 아이스로",
+  ],
+  orderCake: ["케이크도 하나 주세요", "라떼랑 치즈케이크요", "오늘 빵 뭐 있어요?", "쿠키 하나 추가요", "크루아상 데워 주세요"],
+  okay: ["네, 금방 드릴게요", "잠시만 기다려 주세요", "좋은 선택이에요", "네~ 바로 준비할게요", "오늘 원두 진짜 좋아요", "탁월한 선택!"],
+  ready: ["주문하신 커피 나왔습니다", "라떼 나왔어요~", "맛있게 드세요!", "뜨거우니 조심하세요", "하트 그려 드렸어요", "오늘의 한 잔 나왔어요"],
+  thanks: ["감사합니다!", "와, 향 좋다", "고마워요", "하트다!", "잘 마실게요~", "역시 여기야"],
   pairs: [
     ["여기 분위기 좋다", "그치? 자주 오자"], ["이 집 라떼 진짜 맛있어", "다음엔 케이크도 먹어보자"],
     ["오늘 날씨 좋네", "커피 마시기 딱 좋은 날이야"], ["주말에 뭐 해?", "여기서 책 읽으려고"],
     ["원두 향 너무 좋아", "직접 볶는대"], ["사장님 고양이 귀엽다", "쉿, 들리겠어"],
+    ["한 입만 줘", "딱 한 입이다?"], ["나 요즘 여기 매일 와", "나도 그래 ㅎㅎ"], ["이거 무슨 원두야?", "에티오피아래, 산뜻하지?"],
   ],
-  alone: ["음, 향 좋다", "한 잔 더 마실까", "여기 자주 와야겠다", "조용해서 좋네"],
-  bye: ["잘 마셨어요!", "또 올게요~"],
-  deliver: ["주문하신 케이크 나왔어요", "따뜻한 물 드릴게요", "서비스 쿠키예요!", "리필해 드릴게요"],
-  delivered: ["와, 감사해요!", "고마워요~", "우와!"],
-  work: ["원두 채워 놓을게요", "우유 스팀 중~", "컵 정리 끝!", "샷 추출 완료"],
+  // Longer conversations at a shared table, spoken in turn.
+  convos: [
+    ["우리 처음 만난 데가 여기였지?", "맞아, 그때도 비 왔잖아", "그날 라떼 맛 아직 기억나", "오늘도 같은 걸로 시켰어 ㅎㅎ"],
+    ["시험 끝나면 뭐 할 거야?", "여기서 하루 종일 쉴래", "케이크 세 개 먹자", "좋아, 약속!"],
+    ["나 바리스타 해 볼까?", "갑자기?", "라떼 아트가 너무 멋있어서", "일단 하트부터 연습해 봐"],
+    ["이 컵 예쁘다", "굿즈로 판대", "하나 살까?", "두 개 사서 하나 줘 ㅎㅎ"],
+    ["오늘 일 너무 많았어…", "고생했어, 달달한 거 먹자", "마카롱 시킬까?", "최고야"],
+    ["저 그림 누가 그렸을까", "사장님이 직접 골랐대", "취향 좋다", "카페도 사장님 닮았네"],
+  ],
+  alone: ["음, 향 좋다", "한 잔 더 마실까", "여기 자주 와야겠다", "조용해서 좋네", "책이 술술 읽힌다", "오늘 일기 써야지", "아, 행복해", "노트북 충전해야지", "이 자리 명당이다", "한숨 돌리자"],
+  bye: ["잘 마셨어요!", "또 올게요~", "내일 봐요!", "다음엔 친구 데려올게요", "덕분에 힘 났어요"],
+  deliver: ["주문하신 케이크 나왔어요", "따뜻한 물 드릴게요", "서비스 쿠키예요!", "리필해 드릴게요", "갓 구운 빵이에요", "맛있게 드세요~"],
+  delivered: ["와, 감사해요!", "고마워요~", "우와!", "센스 최고!", "빵 냄새 좋다"],
+  work: ["원두 채워 놓을게요", "우유 스팀 중~", "컵 정리 끝!", "샷 추출 완료", "테이블 정리할게요", "오븐 확인!", "얼음 채웠어요", "시럽 새로 꺼냈어요"],
+  // Staff chatting with each other now and then.
+  crew: [
+    ["오늘 손님 많네요", "힘내요, 우리!"], ["라떼 아트 늘었네요", "어제 연습했어요 ㅎㅎ"], ["원두 새로 들어왔어요", "향 미쳤다…"],
+    ["쉬는 시간에 뭐 먹을래요?", "크루아상이요!"], ["사장님 오늘 기분 좋아 보여요", "매출 오르나 봐요"], ["오븐 타이머 울렸어요", "제가 꺼낼게요!"],
+    ["단골 손님 오셨어요", "늘 드시던 걸로!"], ["컵이 모자라요", "창고에서 가져올게요"],
+  ],
+  // Said by a guest or staff member you click.
+  pokeGuest: ["헤헤", "간지러워요!", "사장님 안녕하세요!", "커피 맛있어요", "또 올게요!", "여기 최고예요", "꺄!", "앗, 놀랐잖아요", "오늘 기분 좋아요", "사장님 멋져요"],
+  pokeStaff: ["네, 사장님!", "열심히 할게요!", "오늘도 화이팅!", "맡겨만 주세요", "헤헤, 칭찬이죠?", "커피 한 잔 하실래요?", "손님 많아서 신나요"],
+  // Context: the town's weather and hour, a street event, the interior.
+  weather: {
+    clear: ["햇살 좋다", "창가 자리 따뜻해", "산책하다 들렀어요", "아이스 마시기 좋은 날"],
+    cloudy: ["좀 흐리네", "이런 날엔 따뜻한 게 좋아", "비 오려나?"],
+    rain: ["빗소리 좋다", "우산 깜빡했어…", "비 오는 날엔 라떼지", "비 그칠 때까지 있어야겠다", "창밖 보니까 운치 있다"],
+    snow: ["눈 온다!", "손 시려워…", "눈사람 만들고 싶다", "따뜻한 코코아 있어요?", "하얗게 쌓였네"],
+  },
+  phase: {
+    dawn: ["일찍 일어났다", "첫 손님인가?"],
+    morning: ["모닝커피 없인 못 살아", "출근 전에 한 잔!", "아침 빵 냄새 좋다", "잠 깨야지…"],
+    day: ["점심 먹고 커피 한 잔", "오후엔 졸려…", "디저트 타임!"],
+    evening: ["노을 예쁘다", "퇴근했다!", "저녁엔 디카페인"],
+    night: ["밤 카페 분위기 좋다", "야근이야…", "조명 아늑해", "밤에 마셔도 될까"],
+  },
+  event: {
+    busking: ["밖에 노래 좋다", "버스킹 하나 봐", "이 노래 알아!"],
+    group: ["우리 열 명이에요!", "자리 붙여 주세요~", "단체 사진 찍자!"],
+    influencer: ["여기 SNS에서 봤어요", "사진 찍어도 돼요?", "인증샷 필수!"],
+    festival: ["축제 구경하고 왔어", "사람 엄청 많아!", "풍선 받았다~"],
+    delivery: ["배달 엄청 들어오네", "바쁘다 바빠"],
+  },
+  decor: {
+    "sill-plants": ["화분 싱그럽다", "식물 잘 키우시네"], "floor-lamp": ["조명 아늑하다"], "table-flowers": ["꽃 향기 난다", "생화다!"],
+    "wall-clock": ["벌써 시간이…", "시계 귀엽다"], "record-player": ["이 노래 뭐예요?", "LP 소리 좋다"], bookshelf: ["책 빌려 봐도 돼요?", "이 책 재밌어"],
+    "neon-sign": ["간판 예쁘다", "사진 찍자!"], aquarium: ["물고기 귀여워", "어항 좀 봐!"], painting: ["그림 멋있다", "누구 그림이지?"],
+    "cat-tower": ["고양이 타워다!", "고양이는 어디 갔지?"], chandelier: ["샹들리에 반짝반짝", "조명 진짜 예쁘다"], trophy: ["황금 트로피다!", "대회 우승했대"],
+  },
 };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -656,6 +707,18 @@ export class CustomerFlow {
   }
 
   people() { return this.pool.map((c) => c.fig); }
+  // Something to say alone at a table: often about the weather, the hour, the street event or a piece of the interior.
+  chatter() {
+    const w = this.world;
+    const pools = [LINES.alone];
+    if (w) {
+      pools.push(LINES.weather[w.weather?.id] || [], LINES.phase[w.phase?.id] || []);
+      if (w.event) pools.push(LINES.event[w.event.id] || [], LINES.event[w.event.id] || []);
+    }
+    for (const id of this.decor || []) if (LINES.decor[id]) pools.push(LINES.decor[id]);
+    const usable = pools.filter((list) => list.length);
+    return pick(pick(usable));
+  }
 
   // A click brews a cup: the first customer in line is served at once.
   rush() {
@@ -683,6 +746,7 @@ export class CustomerFlow {
     c.ordered = false;
     c.served = false;
     c.waited = 0;
+    c.poked = false;
     this.queue.push(c);
     c.slot = this.queue.length - 1;
     c.path = [...way.slice(1).map((p) => p.clone()), OUTSIDE_DOOR.clone(), DOOR.clone(), ...route(DOOR, [HALL, QUEUE[c.slot]])];
@@ -708,7 +772,10 @@ export class CustomerFlow {
       // Pop in and out like a figure set down on the board.
       if (c.grow < 1 && c.state !== "exit") { c.grow = Math.min(1, c.grow + dt * 3); fig.scale.setScalar(fig.userData.size * easeOut(c.grow)); }
       if (c.state === "enter" || c.state === "shuffle") {
-        if (c.state === "enter" && !c.greeted && c.grow >= 1) { c.greeted = true; if (Math.random() < 0.6) this.talk(this.staff(), pick(LINES.greet), { kind: "staff" }); }
+        if (c.state === "enter" && !c.greeted && c.grow >= 1) {
+          c.greeted = true;
+          if (Math.random() < 0.6 && this.talk(this.staff(), pick(LINES.greet), { kind: "staff" }) && Math.random() < 0.4) this.talk(fig, this.chatter(), { delay: 1.6, force: true });
+        }
         if (this.step(c, dt)) { c.state = "queue"; c.wait = c.slot === 0 ? this.level.serve : Infinity; c.face = Math.PI; }
       } else if (c.state === "queue") {
         if (c.slot === 0) {
@@ -778,9 +845,14 @@ export class CustomerFlow {
           c.chat = 7 + Math.random() * 9;
           const mate = this.pool.find((o) => o !== c && o.state === "sit" && o.seat?.table === c.seat.table);
           if (mate) {
-            const [a, b] = pick(LINES.pairs);
-            if (this.talk(fig, a)) { this.talk(mate.fig, b, { delay: 1.9, force: true }); mate.chat = Math.max(mate.chat, 6); }
-          } else if (Math.random() < 0.35) this.talk(fig, pick(LINES.alone));
+            // A short exchange, or now and then a longer conversation spoken in turn.
+            const lines = Math.random() < 0.35 ? pick(LINES.convos) : Math.random() < 0.4 ? [this.chatter(), pick(LINES.thanks.concat(["그러게", "맞아 맞아", "진짜?", "ㅎㅎ 그치"]))] : pick(LINES.pairs);
+            if (this.talk(fig, lines[0])) {
+              lines.slice(1).forEach((line, i) => this.talk(i % 2 ? fig : mate.fig, line, { delay: 2.2 * (i + 1), force: true }));
+              c.chat = Math.max(c.chat, 2.4 * lines.length + 4);
+              mate.chat = Math.max(mate.chat, 2.4 * lines.length + 4);
+            }
+          } else if (Math.random() < 0.55) this.talk(fig, this.chatter());
         }
         if (c.wait <= 0 || !c.seat.table.visible) {
           if (Math.random() < 0.25) this.talk(fig, pick(LINES.bye), { kind: "love" });
@@ -1047,6 +1119,187 @@ function trophy() {
   return group(cupM, ...handles, bean);
 }
 
+// ---------- more interior pieces (round 12) ----------
+
+// A swag of warm bulbs on a dark cord, `len` long, sagging `sag` in the middle (built facing +z, along x).
+function stringLights(len = 4, sag = 0.28, count = 14) {
+  const g = new THREE.Group();
+  const curve = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const k = i / 8; return new THREE.Vector3(-len / 2 + k * len, -sag * 4 * k * (1 - k), 0.02); }));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.006, 5), mat("cord", () => std("#1d1d1f", 0.6))));
+  const hues = ["#ffd79a", "#ffc27a", "#fff0c8"];
+  for (let i = 1; i < count; i++) {
+    const p = curve.getPoint(i / count);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), mat(`garland-${i % 3}`, () => new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: hues[i % 3], emissiveIntensity: 4 })));
+    bulb.scale.y = 1.3;
+    g.add(at(bulb, p.x, p.y - 0.045, p.z));
+  }
+  return g;
+}
+
+// Little triangle flags on a string (bunting), built facing +z along x.
+function bunting(len = 3, sag = 0.22) {
+  const g = new THREE.Group();
+  const curve = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const k = i / 8; return new THREE.Vector3(-len / 2 + k * len, -sag * 4 * k * (1 - k), 0.02); }));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 30, 0.005, 5), mat("twine", () => std("#d9c7a6", 0.9))));
+  const colors = ["#e0607a", "#f2c14e", "#63b37c", "#5ea9d6", "#f08a5c"];
+  const flag = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.08, 0, 0), new THREE.Vector3(0.08, 0, 0), new THREE.Vector3(0, -0.17, 0)]);
+  flag.computeVertexNormals();
+  const n = Math.round(len / 0.22);
+  for (let i = 1; i < n; i++) {
+    const p = curve.getPoint(i / n);
+    g.add(at(new THREE.Mesh(flag, mat(`flag-${i % 5}`, () => std(colors[i % 5], 0.8, 0, { side: THREE.DoubleSide }))), p.x, p.y, p.z + 0.01));
+  }
+  return g;
+}
+
+// Pots hanging on cords with trailing leaves.
+function hangingPlant(seed = 1, drop = 0.7) {
+  const rand = seeded(seed * 31 + 7);
+  const g = new THREE.Group();
+  g.add(at(cyl(0.004, 0.004, drop, mat("cord", () => std("#1d1d1f", 0.6)), 5), 0, -drop / 2, 0));
+  const pot = lathe([[0, 0], [0.11, 0], [0.13, 0.16], [0.12, 0.17], [0, 0.15]], mat("hangpot", () => std("#e9dcc6", 0.8)), 24);
+  g.add(at(pot, 0, -drop - 0.17, 0));
+  const leaf = new THREE.SphereGeometry(1, 8, 5);
+  const leafM = mat("leaf", () => std("#4f7a45", 0.55, 0, { side: THREE.DoubleSide }));
+  for (let i = 0; i < 26; i++) {
+    const a = rand() * Math.PI * 2, r = 0.08 + rand() * 0.07, y = -drop - 0.02 - rand() * 0.45;
+    const l = shadowed(new THREE.Mesh(leaf, leafM));
+    l.scale.set(0.045, 0.01, 0.03);
+    l.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+    l.rotation.set(rand(), -a, rand());
+    g.add(l);
+  }
+  return g;
+}
+
+// A plank shelf on two brackets with a row of mugs (built facing +z).
+function mugShelf() {
+  const wood = mat("shelfwood", () => std("#6b4a33", 0.55));
+  const g = group(at(rbox(0.95, 0.035, 0.2, 0.008, wood), 0, 0, 0.1), at(rbox(0.95, 0.035, 0.2, 0.008, wood), 0, 0.36, 0.1));
+  for (const x of [-0.38, 0.38]) g.add(at(rbox(0.03, 0.42, 0.03, 0.005, mat("blackmetal", () => std("#26262a", 0.35, 0.8))), x, 0.18, 0.02));
+  const colors = ["#e0607a", "#f6f3ee", "#5ea9d6", "#f2c14e", "#63b37c", "#e9e2d6"];
+  colors.forEach((c, i) => g.add(at(cup(c, 1.25), -0.36 + i * 0.145, 0.02, 0.1, 0.5)));
+  for (let i = 0; i < 4; i++) g.add(at(cyl(0.035, 0.035, 0.12 + (i % 2) * 0.04, mat(`jar-${i}`, () => std(["#c9a25a", "#8a5a3c", "#e0d6c4", "#b9773a"][i], 0.4)), 14), -0.3 + i * 0.2, 0.46 + (i % 2) * 0.02, 0.1));
+  return g;
+}
+
+// Linen curtains gathered at both sides of a window `width` wide, on a rod (built facing +z).
+function curtains(width = 2.7, height = 1.95) {
+  const cloth = mat("curtain", () => std("#f0e2c8", 0.95));
+  const cloth2 = mat("curtain2", () => std("#e6d3b1", 0.95));
+  const g = group(at(cyl(0.015, 0.015, width + 0.4, mat("brass", () => std("#b89252", 0.3, 0.9)), 10), 0, height, 0.08));
+  g.children[0].rotation.z = Math.PI / 2;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const fold = cyl(0.045, 0.06, height - 0.05, i % 2 ? cloth2 : cloth, 10);
+      fold.position.set(side * (width / 2 + 0.05 - i * 0.075), (height - 0.05) / 2, 0.07 + (i % 2) * 0.02);
+      g.add(fold);
+    }
+    g.add(at(rbox(0.36, 0.05, 0.08, 0.02, mat("tieback", () => std("#a8452f", 0.7))), side * (width / 2 - 0.1), height * 0.42, 0.1));
+  }
+  return g;
+}
+
+// An arched wall mirror in a brass frame with a little shelf and a plant (built facing +z).
+function archMirror() {
+  const brass = mat("brass", () => std("#b89252", 0.3, 0.9));
+  const glassM = mat("mirror", () => std("#dfe7ea", 0.04, 1, { envMapIntensity: 1.4 }));
+  const w = 0.7, h = 0.85;
+  const shape = new THREE.Shape();
+  shape.moveTo(-w / 2, 0); shape.lineTo(w / 2, 0); shape.lineTo(w / 2, h); shape.absarc(0, h, w / 2, 0, Math.PI, false); shape.lineTo(-w / 2, 0);
+  const glass = new THREE.Mesh(new THREE.ShapeGeometry(shape, 24), glassM);
+  glass.position.z = 0.02;
+  const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.01, bevelSegments: 2, curveSegments: 24 }), brass);
+  frame.scale.set(1, 1, 1);
+  const g = group(frame, glass, at(rbox(0.8, 0.03, 0.14, 0.008, mat("shelfwood", () => std("#6b4a33", 0.55))), 0, -0.08, 0.07));
+  g.add(at(smallPot(5, "#e9e3d8"), -0.25, -0.065, 0.08));
+  return g;
+}
+
+// A two-seat sofa with cushions, a round coffee table with a cup and a little rug (built facing +z).
+function sofaCorner() {
+  const fabric = mat("sofa", () => std("#6f8f7a", 0.9));
+  const fabric2 = mat("sofa2", () => std("#5e7c69", 0.9));
+  const legs = mat("shelfwood", () => std("#6b4a33", 0.55));
+  const g = new THREE.Group();
+  g.add(contact(0.9, 0.5, 0.25));
+  g.add(at(rbox(1.5, 0.22, 0.7, 0.06, fabric2), 0, 0.27, 0));
+  for (const x of [-0.36, 0.36]) g.add(at(rbox(0.7, 0.12, 0.58, 0.05, fabric), x, 0.43, 0.04));
+  g.add(at(rbox(1.5, 0.45, 0.16, 0.06, fabric2), 0, 0.6, -0.28));
+  for (const x of [-0.78, 0.78]) g.add(at(rbox(0.16, 0.32, 0.7, 0.06, fabric2), x, 0.48, 0));
+  for (const [x, z] of [[-0.68, -0.28], [0.68, -0.28], [-0.68, 0.28], [0.68, 0.28]]) g.add(at(cyl(0.025, 0.02, 0.16, legs, 8), x, 0.08, z));
+  g.add(at(rbox(0.36, 0.3, 0.12, 0.06, mat("pillow", () => std("#f2c14e", 0.9))), -0.5, 0.62, -0.13));
+  g.add(at(rbox(0.34, 0.3, 0.12, 0.06, mat("pillow2", () => std("#e7969f", 0.9))), 0.52, 0.62, -0.13));
+  const table = group(at(cyl(0.3, 0.3, 0.035, legs, 28), 0, 0.42, 0), at(cyl(0.03, 0.04, 0.4, legs, 10), 0, 0.2, 0), at(cyl(0.18, 0.2, 0.025, legs, 20), 0, 0.012, 0), at(cup("#f6f3ee"), 0.08, 0.44, 0));
+  g.add(at(table, 0, 0, 0.85));
+  const rug = rbox(2.0, 0.012, 1.5, 0.005, mat("rugsofa", () => std("#d8c3a0", 0.95)));
+  g.add(at(rug, 0, 0.006, 0.45));
+  return g;
+}
+
+// An upright piano with a bench (built facing +z, keys toward the viewer).
+function piano() {
+  const body = mat("piano", () => std("#2a1d17", 0.25, 0.1));
+  const g = new THREE.Group();
+  g.add(contact(0.75, 0.4, 0.25));
+  g.add(at(rbox(1.35, 1.15, 0.5, 0.03, body), 0, 0.575, 0));
+  g.add(at(rbox(1.25, 0.06, 0.26, 0.01, body), 0, 0.72, 0.36));
+  g.add(at(rbox(1.15, 0.025, 0.14, 0.004, mat("keys", () => std("#f6f1e6", 0.3))), 0, 0.765, 0.36));
+  for (let i = 0; i < 16; i++) if (![2, 6, 9, 13].includes(i % 16)) g.add(at(rbox(0.035, 0.02, 0.08, 0.003, mat("blackkeys", () => std("#141414", 0.3))), -0.52 + i * 0.07, 0.786, 0.33));
+  g.add(at(rbox(0.9, 0.04, 0.35, 0.02, body), 0, 0.46, 0.85));
+  for (const [x, z] of [[-0.4, 0.72], [0.4, 0.72], [-0.4, 0.98], [0.4, 0.98]]) g.add(at(cyl(0.02, 0.02, 0.44, body, 8), x, 0.22, z));
+  g.add(at(rbox(0.22, 0.28, 0.02, 0.005, mat("sheet", () => std("#fbf7ee", 0.9))), 0, 0.95, 0.27));
+  g.add(at(cyl(0.05, 0.06, 0.12, mat("brass", () => std("#b89252", 0.3, 0.9)), 14), 0.5, 1.21, 0.05));
+  return g;
+}
+
+// A decorated fir tree in a pot, with a star and warm lights.
+function xmasTree() {
+  const rand = seeded(1225);
+  const g = new THREE.Group();
+  g.add(contact(0.45));
+  g.add(at(cyl(0.2, 0.17, 0.3, mat("treepot", () => std("#a8452f", 0.6)), 20), 0, 0.15, 0));
+  const fir = mat("fir", () => std("#2f5d3f", 0.75));
+  [[0.62, 0.55, 0.55], [0.5, 0.5, 0.95], [0.36, 0.45, 1.3], [0.22, 0.38, 1.6]].forEach(([r, h, y]) => g.add(at(shadowed(new THREE.Mesh(new THREE.ConeGeometry(r, h, 14), fir)), 0, y, 0)));
+  const colors = ["#e0607a", "#f2c14e", "#5ea9d6", "#ffffff"];
+  for (let i = 0; i < 26; i++) {
+    const y = 0.4 + rand() * 1.25, r = (0.62 - (y - 0.35) * 0.4) * (0.9 + rand() * 0.1), a = rand() * Math.PI * 2;
+    const glow = i % 2 === 0;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(glow ? 0.025 : 0.04, 10, 8), glow
+      ? mat("treelight", () => new THREE.MeshStandardMaterial({ color: "#fff3d6", emissive: "#ffd79a", emissiveIntensity: 4 }))
+      : mat(`ornament-${i % 4}`, () => std(colors[i % 4], 0.25, 0.3)));
+    g.add(at(ball, Math.cos(a) * r, y, Math.sin(a) * r));
+  }
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), mat("star", () => new THREE.MeshStandardMaterial({ color: "#f6d26a", emissive: "#f2c14e", emissiveIntensity: 1.5, metalness: 0.6, roughness: 0.3 })));
+  g.add(at(star, 0, 1.86, 0));
+  for (let i = 0; i < 3; i++) {
+    const box = rbox(0.2, 0.15, 0.2, 0.01, mat(`gift-${i}`, () => std(["#e0607a", "#5ea9d6", "#f2c14e"][i], 0.6)));
+    g.add(at(box, -0.3 + i * 0.3, 0.075, 0.42 - (i % 2) * 0.12, i));
+  }
+  return g;
+}
+
+// A small plush bear sitting down (`size` metres tall).
+function teddy(color = "#b9875a", size = 0.32) {
+  const fur = mat(`teddy-${color}`, () => std(color, 0.95));
+  const pale = mat("teddymuzzle", () => std("#efdcc0", 0.95));
+  const dark = mat("teddyeye", () => std("#1d1410", 0.3));
+  const g = new THREE.Group();
+  g.add(at(ellipsoid(0.17, 0.2, 0.15, fur, 16), 0, 0.2, 0));
+  g.add(at(ellipsoid(0.15, 0.14, 0.14, fur, 16), 0, 0.48, 0.02));
+  g.add(at(ellipsoid(0.06, 0.045, 0.05, pale, 12), 0, 0.45, 0.14));
+  for (const x of [-0.11, 0.11]) {
+    g.add(at(ellipsoid(0.055, 0.055, 0.03, fur, 12), x, 0.6, 0.0));
+    g.add(at(ellipsoid(0.06, 0.06, 0.1, fur, 12), x * 1.1, 0.06, 0.12));
+    g.add(at(ellipsoid(0.05, 0.09, 0.05, fur, 12), x * 1.6, 0.25, 0.04));
+    g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), dark), x * 0.45, 0.52, 0.13));
+  }
+  g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), dark), 0, 0.47, 0.19));
+  g.add(at(rbox(0.2, 0.04, 0.05, 0.015, mat("ribbon", () => std("#e0607a", 0.6))), 0, 0.36, 0.11));
+  g.scale.setScalar(size / 0.66);
+  return g;
+}
+
 // ---------- staff who move about and work ----------
 
 // From the deck to the floor: along the lane, past the bar's right end, down the step.
@@ -1209,6 +1462,17 @@ export class StaffCrew {
 
   update(t, dt) {
     this.t = t;
+    // Now and then two of the staff chat.
+    this.chatAt ??= t + 18;
+    if (t > this.chatAt) {
+      this.chatAt = t + 22 + Math.random() * 26;
+      const crew = this.active().filter((m) => m.state !== "walk");
+      if (crew.length >= 2) {
+        const a = pick(crew), b = pick(crew.filter((m) => m !== a));
+        const [x, y] = pick(LINES.crew);
+        if (this.talk(a.fig, x, { kind: "staff" })) this.talk(b.fig, y, { delay: 1.9, force: true, kind: "staff" });
+      }
+    }
     // Orders whose guest has gone are dropped.
     this.flow.orders = this.flow.orders.filter((o) => o.guest.state === "queue" || o.guest.state === "pickup" || o.guest.state === "shuffle");
     for (const m of this.members) {
@@ -1487,7 +1751,25 @@ function buildRoom(root) {
   bar(0.04, 0.04, 2.45, -W / 2 + 0.03, 2.05, WIN_Z);
   // Sill.
   leftG.add(at(rbox(0.22, 0.04, 2.6, 0.01, std("#9c6c46", 0.5)), -W / 2 + 0.11, 0.9, WIN_Z));
-  return { back: backG, left: leftG };
+  metreUV(wallM, backG, leftG);
+  return { back: backG, left: leftG, wallM, floorM, floorBase: { map: floorTex.map, roughnessMap: floorTex.roughnessMap } };
+}
+
+// Wall UVs in metres (u along the wall, v up), so a patterned wallpaper keeps one size across every wall piece.
+function metreUV(material, ...groups) {
+  const v = new THREE.Vector3(), n = new THREE.Vector3();
+  for (const g of groups) g.traverse((mesh) => {
+    if (!mesh.isMesh || mesh.material !== material) return;
+    const { position: pos, normal: nor, uv } = mesh.geometry.attributes;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).add(mesh.position);
+      n.fromBufferAttribute(nor, i);
+      uv.setXY(i, Math.abs(n.x) > 0.5 ? v.z : v.x, v.y);
+    }
+    uv.needsUpdate = true;
+  });
+  // The plain plaster stays as broad as it was.
+  material.map.repeat.set(1 / 6, 1 / 3.2);
 }
 
 function buildBar(root) {
@@ -1609,7 +1891,8 @@ function buildUpstairs(root) {
   for (let z = STAIR.bottom - 0.32; z > STAIR.top; z -= 0.4) below.push({ x: STAIR_X, z, r: 0.42 });
   const above = [];
   for (let z = HOLE.z1 - 0.25; z > HOLE.z0 + 0.1; z -= 0.4) above.push({ x: STAIR_X, z, r: 0.58 });
-  return { group: g, walls: { back: backG, left: leftG }, below, above };
+  metreUV(wallM, backG, leftG, g);
+  return { group: g, walls: { back: backG, left: leftG }, below, above, wallM, floorM: top, floorBase: { map: planks.map, roughnessMap: planks.roughnessMap } };
 }
 
 // ---------- the scene class ----------
@@ -1853,6 +2136,25 @@ export class CafeScene {
     block(decor(at(catTower(), W / 2 - 0.5, 0, D / 2 - 0.55, -Math.PI / 2), "cat-tower"), 0.48);
     decor(at(chandelier(), -2.6, WALL_H, 1.8), "chandelier");
     decor(at(trophy(), backX + 0.2, 2.37, -D / 2 + 0.13), "trophy", "back");
+    // Round 12 pieces: lights and flags along the walls, plants and curtains at the window, and upstairs a mirror, a
+    // sofa, a piano by the stairwell, a Christmas tree in the corner and plush bears on the window sills.
+    const lights = group(at(stringLights(4.6, 0.3), -2.9, 0, 0), at(stringLights(4.4, 0.28), 1.6, 0, 0));
+    decor(at(lights, 0, 2.98, -D / 2 + 0.01), "string-lights", "back");
+    decor(group(...[[-0.85, 0.55, 1], [0, 0.75, 2], [0.85, 0.5, 3]].map(([dz, drop, seed]) => at(hangingPlant(seed, drop), -W / 2 + 0.6, WALL_H, WIN_Z + dz))), "hanging-plants");
+    decor(at(mugShelf(), -W / 2 + 0.01, 1.42, -2.15, Math.PI / 2), "mug-shelf", "left");
+    decor(at(curtains(2.75, 1.95), -W / 2 + 0.01, 0.82, WIN_Z, Math.PI / 2), "curtains", "left");
+    decor(at(bunting(4.4, 0.2), -W / 2 + 0.01, 3.0, 1.45, Math.PI / 2), "bunting", "left");
+    const upDecor = (object, id, wall) => { const o = decor(object, id, wall); o.userData.floor = 2; return o; };
+    upDecor(at(bunting(3.6, 0.22), -1.4, F2 + 2.55, -D / 2 + 0.01), "bunting", "back");
+    upDecor(at(archMirror(), -1.4, F2 + 1.05, -D / 2 + 0.01), "mirror", "back");
+    block(upDecor(at(sofaCorner(), 4.85, F2, 0.85, -Math.PI / 2), "sofa"), 0.9);
+    block(upDecor(at(piano(), 5.08, F2, -2.05, Math.PI / 2), "piano"), 0.45);
+    block(upDecor(at(xmasTree(), 4.95, F2, 3.9), "xmas-tree"), 0.5);
+    upDecor(group(
+      at(teddy("#b9875a", 0.3), -W / 2 + 0.12, F2 + 0.82, -1.95, Math.PI / 2), at(teddy("#e8d3b0", 0.26), -W / 2 + 0.12, F2 + 0.82, -1.35, Math.PI / 2),
+      at(teddy("#8a5a3c", 0.3), -W / 2 + 0.12, F2 + 0.82, 2.3, Math.PI / 2),
+    ), "teddy");
+    upDecor(at(teddy("#f0c0c8", 0.26), 4.8, F2 + 0.49, 1.21, -Math.PI / 2), "teddy").userData.alsoNeeds = ["decor:sofa", 1];
     // Flowers on every table (they show with their table).
     this.vases = [];
     for (const piece of list) {
@@ -1863,6 +2165,42 @@ export class CafeScene {
       this.vases.push(v);
     }
     return list;
+  }
+
+  // Wall and floor styles from the 인테리어 tab ({ wall, floor } decor ids; missing = the original).
+  setLooks(looks = {}) {
+    const key = `${looks.wall || ""}|${looks.floor || ""}`;
+    if (this.looksKey === key) return;
+    this.looksKey = key;
+    this.styleTex ||= new Map();
+    const tex = (name, make) => { if (!this.styleTex.has(name)) this.styleTex.set(name, make()); return this.styleTex.get(name); };
+    const wall = looks.wall?.replace("wall-", "");
+    const floor = looks.floor?.replace("floor-", "");
+    // Walls: one tile of wallpaper per 0.75 m on both floors.
+    for (const [m, base] of [[this.walls.wallM, this.walls.wallBase], [this.up.wallM, this.up.wallBase]]) {
+      if (!m) continue;
+      m.userData.base ||= m.map;
+      if (wall) {
+        const t = tex(`wall-${wall}`, () => { const w = wallpaper(wall).map; w.repeat.set(1 / 0.75, 1 / 0.75); return w; });
+        m.map = t;
+      } else m.map = m.userData.base;
+      m.needsUpdate = true;
+    }
+    // Floors: about one tile per metre (the upper floor's UVs are already in 0.42 m units).
+    const set = (m, base, ground) => {
+      if (floor) {
+        const t = tex(`floor-${floor}-${ground ? 1 : 2}`, () => {
+          const f = floorPattern(floor).map;
+          if (ground) f.repeat.set(W / 1.1, D / 1.1); else f.repeat.set(1 / (0.42 * 1.1), 1 / (0.42 * 1.1));
+          return f;
+        });
+        m.map = t; m.roughnessMap = null; m.roughness = floor === "dark" || floor === "parquet" ? 0.5 : 0.35;
+      } else { m.map = base.map; m.roughnessMap = base.roughnessMap; m.roughness = ground ? 0.5 : 0.52; }
+      m.needsUpdate = true;
+    };
+    set(this.walls.floorM, this.walls.floorBase, true);
+    set(this.up.floorM, this.up.floorBase, false);
+    this.wake();
   }
 
   // Show what the player owns. `counts` maps line ids to how many they have.
@@ -1882,6 +2220,7 @@ export class CafeScene {
     }
     this.levelSet = true;
     for (const v of this.vases) v.visible = counts["decor:table-flowers"] > 0;
+    this.flow.decor = Object.keys(counts).filter((id) => id.startsWith("decor:") && counts[id] > 0).map((id) => id.slice(6));
     this.flow.setLevel(Object.fromEntries(Object.entries(counts).filter(([id]) => !id.startsWith("decor:"))));
   }
 
@@ -2143,8 +2482,11 @@ export class CafeScene {
     const up = (event) => {
       if (!pointers.has(event.pointerId)) return;
       pointers.delete(event.pointerId);
-      if (gesture && gesture.mode !== "pinch" && gesture.moved < 6 && pointers.size === 0 && event.type === "pointerup" && event.button !== 2)
-        this.onClick?.({ clientX: event.clientX, clientY: event.clientY });
+      if (gesture && gesture.mode !== "pinch" && gesture.moved < 6 && pointers.size === 0 && event.type === "pointerup" && event.button !== 2) {
+        const point = { clientX: event.clientX, clientY: event.clientY };
+        this.poke(point);
+        this.onClick?.(point);
+      }
       if (pointers.size === 0) { gesture = null; this.dragging = false; }
       else if (pointers.size === 1) {
         const [p] = [...pointers.values()];
@@ -2185,6 +2527,47 @@ export class CafeScene {
     }
     if (moving) { this.applyView(); this.wake(); }
     return moving;
+  }
+
+  // The figure under a click (guests, staff, the owner): the nearest one whose body, from feet to head, is under the point.
+  figureAt(clientX, clientY) {
+    const box = this.host.getBoundingClientRect();
+    const x = clientX - box.left, y = clientY - box.top;
+    const screen = (v) => { v.project(this.camera); return { x: (v.x + 1) / 2 * box.width, y: (1 - v.y) / 2 * box.height }; };
+    const feet = new THREE.Vector3(), head = new THREE.Vector3();
+    let best = null, bestD = Infinity;
+    const staff = this.crew.active().map((m) => m.fig);
+    for (const fig of [...this.flow.people(), ...staff, this.owner]) {
+      if (!fig?.visible || this.bubbles.hidden(fig) || fig.parent?.visible === false) continue;
+      fig.getWorldPosition(feet);
+      fig.userData.head.getWorldPosition(head);
+      head.y += 0.18;
+      const a = screen(feet), b = screen(head);
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 4) continue;
+      const k = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / (len * len)));
+      const d = Math.hypot(x - (a.x + (b.x - a.x) * k), y - (a.y + (b.y - a.y) * k));
+      if (d < len * 0.32 && d < bestD) { best = fig; bestD = d; }
+    }
+    return best;
+  }
+
+  // A click on someone: they hop and say something; the first click on a guest this visit tells the game (a small tip).
+  poke(point) {
+    const fig = this.figureAt(point.clientX, point.clientY);
+    if (!fig) return;
+    const t = this.clock.getElapsedTime();
+    const rig = fig.userData.rig;
+    if (t - (fig.userData.pokedAt || -9) < 1.2) return;
+    fig.userData.pokedAt = t;
+    rig.hopAt = t;
+    const guest = this.flow.pool.find((c) => c.fig === fig && c.state !== "idle");
+    const isStaff = !guest;
+    this.bubbles.list = this.bubbles.list.filter((b) => (b.fig === fig ? (b.el.remove(), false) : true));
+    this.bubbles.say(fig, pick(isStaff ? LINES.pokeStaff : LINES.pokeGuest), t, { force: true, kind: isStaff ? "staff" : "love" });
+    if (guest && !guest.poked) { guest.poked = true; this.onPoke?.("guest", point); }
+    else if (isStaff) this.onPoke?.("staff", point);
+    this.wake();
   }
 
   // Customers near the counter give a small happy hop.

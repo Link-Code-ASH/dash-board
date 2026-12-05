@@ -97,3 +97,19 @@ test("owning 10, 25, 50, 100… of a line multiplies that line automatically", a
   // Ten units earn as much as twenty would without the jump.
   assert.ok(Math.abs(rates(ten).perSec - (rates(nine).perSec / 9) * 20) < 1e-6);
 });
+
+test("wall and floor styles: buying one puts it up, owned ones can be switched, others are refused", async () => {
+  const { buyDecor, setLook } = await import("../src/cafe/model.js");
+  let save = { ...newSave(T0), cash: 1e9 };
+  save = buyDecor(save, "wall-mint", T0);
+  assert.equal(save.looks.wall, "wall-mint");
+  save = buyDecor(save, "wall-stripe", T0);
+  assert.equal(save.looks.wall, "wall-stripe");
+  save = setLook(save, "wall", "wall-mint");
+  assert.equal(save.looks.wall, "wall-mint");
+  assert.equal(setLook(save, "wall", "wall-night"), save, "not owned");
+  assert.equal(setLook(save, "floor", "wall-mint"), save, "wrong place");
+  assert.equal(setLook(save, "wall", null).looks.wall, undefined);
+  // A save edited by hand cannot wear a style it does not own.
+  assert.deepEqual(validateSave({ ...save, looks: { wall: "wall-night", floor: "floor-hex" } }).looks, {});
+});

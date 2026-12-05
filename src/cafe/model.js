@@ -22,7 +22,7 @@ export function newSave(now = Date.now()) {
   return {
     version: VERSION, id: SAVE_ID, cash: 0, run: 0, allTime: 0, cups: 0, regulars: 0,
     staff: {}, upgrades: [], decor: [], achieved: [], stats: {}, today: null, login: null, stars: 0, towns: 0, rush: null,
-    xp: 0, ovens: [], stock: {}, orders: [], orderSeq: 0, orderAt: null,
+    xp: 0, ovens: [], stock: {}, orders: [], orderSeq: 0, orderAt: null, looks: {},
     at: now, createdAt: now, runStartedAt: now,
   };
 }
@@ -56,7 +56,18 @@ export function validateSave(value) {
       .map((order) => ({ id: order.id, guest: order.guest, items: cleanCounts(order.items) })).filter((order) => Object.keys(order.items).length) : [],
     orderSeq: Number.isInteger(value.orderSeq) && value.orderSeq >= 0 ? value.orderSeq : 0,
     orderAt: Number.isFinite(value.orderAt) ? value.orderAt : null,
+    looks: cleanLooks(value.looks, value.decor),
   };
+}
+// The wall and floor style in use: only styles you own, and only for their own place.
+function cleanLooks(looks, decor) {
+  const out = {};
+  const own = new Set(Array.isArray(decor) ? decor : []);
+  if (looks && typeof looks === "object") for (const kind of ["wall", "floor"]) {
+    const id = looks[kind];
+    if (typeof id === "string" && own.has(id) && decorById.get(id)?.kind === kind) out[kind] = id;
+  }
+  return out;
 }
 function cleanCounts(value) {
   const out = {};
@@ -249,7 +260,17 @@ export function buyDecor(save, id, now = Date.now()) {
   if (!item) throw new Error("없는 인테리어입니다.");
   const current = advance(save, now);
   if (placed(current, id) || current.cash < item.cost) return current;
-  return addXp({ ...current, cash: current.cash - item.cost, decor: [...(current.decor || []), id] }, XP.decor);
+  // A new wall or floor style goes up straight away.
+  const looks = item.kind ? { ...(current.looks || {}), [item.kind]: id } : current.looks;
+  return addXp({ ...current, cash: current.cash - item.cost, decor: [...(current.decor || []), id], looks }, XP.decor);
+}
+// Switch the wall or floor to a style you own (null = the shop's original).
+export function setLook(save, kind, id) {
+  if (kind !== "wall" && kind !== "floor") return save;
+  if (id !== null && (!placed(save, id) || decorById.get(id)?.kind !== kind)) return save;
+  const looks = { ...(save.looks || {}) };
+  if (id) looks[kind] = id; else delete looks[kind];
+  return { ...save, looks };
 }
 
 // ---- regular customers (the occasional bonus) ----
@@ -274,6 +295,15 @@ export function serveRegular(save, now = Date.now(), random = Math.random) {
   }
   const length = rushLength(current);
   return { save: addXp({ ...current, regulars: current.regulars + 1, rush: { until: now + length, x: RUSH_X } }, XP.regular), kind: "rush", amount: length };
+}
+
+// ---- saying hello to a guest (clicking one) ----
+// The first click on a guest each visit: a small tip, some XP and the count for the achievement.
+export function pokeGuest(save, now = Date.now()) {
+  const current = advance(save, now);
+  const { perSec, perTap } = rates(current);
+  const amount = Math.max(perTap * 5, perSec * 5);
+  return { save: addXp({ ...earn(current, amount), stats: bump(current, "pokes") }, XP.poke), amount };
 }
 
 // ---- golden beans ----

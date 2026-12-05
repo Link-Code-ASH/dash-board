@@ -3,6 +3,7 @@ import {
   ArrowBigUpDash, Armchair, Bike, Building2, Cake, ChevronDown, ChevronUp, Cloud, CloudOff, Coffee, Croissant, CupSoda,
   Flame, Gift, Globe, Hand, Heart, Lock, LocateFixed, Sparkles, Sprout, Star, Store, Timer, TrendingUp, UserRound, Users, X, Zap,
   BookOpen, Cat, Check, Clock, Disc3, Fish, Flower2, Frame, Gem, LampFloor, Lightbulb, Sofa, Trophy,
+  Blinds, Flag, Grid3x3, Leaf, PaintRoller, PawPrint, Piano, TreePine,
   BarChart3, CalendarCheck, Medal, ScrollText, Settings,
   Camera, CloudRain, CloudSnow, CloudSun, Moon, Music, PartyPopper, Sun, Sunrise, Sunset, ArrowUp, ArrowDown,
 } from "lucide-react";
@@ -16,7 +17,7 @@ import {
   COMBO_GAP_MS, REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, catchBean, checkAchievements,
   EVENT_REWARD_MIN, claimEvent, claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
   owned, price, rates, regularDelay, nextMilestone, milestonesCrossed, buyDecor, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
-  upgradesOnOffer, won, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, canFill,
+  upgradesOnOffer, won, pokeGuest, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, canFill,
 } from "./model.js";
 import { BakeryDialog, LevelChip, LevelUp, WelcomeDialog } from "./Kitchen.jsx";
 import { createCafeStore } from "./store.js";
@@ -88,11 +89,13 @@ function useNow(interval = 100) {
   return now;
 }
 
-function Scene({ save, sceneRef, soundRef, onTap, insets, prefs }) {
+function Scene({ save, sceneRef, soundRef, onTap, onPoke, insets, prefs }) {
   const host = useRef(null);
   const [error, setError] = useState("");
   const tapRef = useRef(onTap);
   tapRef.current = onTap;
+  const pokeRef = useRef(onPoke);
+  pokeRef.current = onPoke;
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
   const prefsRef = useRef(prefs);
@@ -100,6 +103,9 @@ function Scene({ save, sceneRef, soundRef, onTap, insets, prefs }) {
   // What the room shows: staff/equipment counts plus "decor:<id>" for each interior piece you own.
   const counts = { ...(save?.staff || {}), ...Object.fromEntries((save?.decor || []).map((id) => [`decor:${id}`, 1])) };
   const key = JSON.stringify(counts);
+  const looks = save?.looks || {};
+  const looksRef = useRef(looks);
+  looksRef.current = looks;
   useEffect(() => {
     let disposed = false;
     import("./scene.js").then(async (module) => { await module.loadFigures(); return module; }).then(({ CafeScene }) => {
@@ -107,12 +113,14 @@ function Scene({ save, sceneRef, soundRef, onTap, insets, prefs }) {
       try {
         const scene = new CafeScene(host.current);
         scene.setLevel(counts);
+        scene.setLooks(looksRef.current);
         scene.setInsets(insetsRef.current);
         scene.setBubbles(prefsRef.current.bubbles);
         scene.setQuality(prefsRef.current.quality);
         scene.setWorld(worldAt(Date.now()));
         scene.onClick = (point) => tapRef.current?.(point);
         scene.onSound = (name) => soundRef.current?.play(name);
+        scene.onPoke = (kind, point) => pokeRef.current?.(kind, point);
         sceneRef.current = scene;
         if (import.meta.env.DEV) window.__cafeScene = scene;
       } catch { setError("이 기기에서는 3D 화면을 열 수 없습니다."); }
@@ -120,6 +128,7 @@ function Scene({ save, sceneRef, soundRef, onTap, insets, prefs }) {
     return () => { disposed = true; sceneRef.current?.dispose(); sceneRef.current = null; };
   }, []);
   useEffect(() => { sceneRef.current?.setLevel(counts); }, [key]);
+  useEffect(() => { sceneRef.current?.setLooks(looks); }, [looks.wall, looks.floor]);
   useEffect(() => { sceneRef.current?.setInsets(insets); }, [insets.top, insets.right, insets.bottom, insets.left]);
   useEffect(() => { sceneRef.current?.setBubbles(prefs.bubbles); }, [prefs.bubbles]);
   useEffect(() => { sceneRef.current?.setQuality(prefs.quality); }, [prefs.quality]);
@@ -256,27 +265,73 @@ const DECOR_LOOK = {
   "wall-clock": [Clock, "#8a5a3c"], "record-player": [Disc3, "#3b2a1e"], bookshelf: [BookOpen, "#a8452f"],
   "neon-sign": [Lightbulb, "#f08a2c"], aquarium: [Fish, "#3f7fa8"], painting: [Frame, "#c9a25a"],
   "cat-tower": [Cat, "#8a7a6a"], chandelier: [Gem, "#b89252"], trophy: [Trophy, "#d9a23c"],
+  "string-lights": [Lightbulb, "#e0a13a"], "hanging-plants": [Leaf, "#5f9a5a"], "mug-shelf": [Coffee, "#d77a8f"], curtains: [Blinds, "#a07850"],
+  mirror: [Gem, "#7fa8c0"], sofa: [Sofa, "#6f8f7a"], piano: [Piano, "#3b2a1e"], bunting: [Flag, "#e0607a"],
+  "xmas-tree": [TreePine, "#2f7a4e"], teddy: [PawPrint, "#b9875a"],
 };
 
-// Interior pieces: everything you own, then the next few to buy (cheapest first).
-function DecorList({ live, onBuy }) {
-  const mine = DECOR.filter((item) => placed(live, item.id));
-  const next = DECOR.filter((item) => !placed(live, item.id)).slice(0, 4);
+// Interior: furniture (the next few to buy, then what you own), and wall and floor styles you can buy and switch.
+const DECOR_PARTS = [["piece", "가구", Sofa], ["wall", "벽지", PaintRoller], ["floor", "바닥", Grid3x3]];
+function DecorList({ live, onBuy, onLook }) {
+  const [part, setPart] = useState("piece");
+  const sorted = [...DECOR].sort((a, b) => a.cost - b.cost);
+  const looks = live.looks || {};
+  const ready = (kind) => sorted.filter((item) => (item.kind || "piece") === kind && !placed(live, item.id) && item.cost <= live.cash).length;
+  let body;
+  if (part === "piece") {
+    const pieces = sorted.filter((item) => !item.kind);
+    const mine = pieces.filter((item) => placed(live, item.id));
+    const next = pieces.filter((item) => !placed(live, item.id)).slice(0, 4);
+    body = [...next, ...mine].map((item) => {
+      const [icon, color] = DECOR_LOOK[item.id] || [Sofa, "#8a5a3c"];
+      const done = placed(live, item.id);
+      const can = !done && live.cash >= item.cost;
+      return (
+        <button key={item.id} className={`cf-upgrade${can ? " is-ready" : ""}${done ? " is-done" : ""}`} disabled={!can} onClick={(event) => onBuy(item.id, event)}>
+          <span className="cf-upgrade-top"><Badge icon={icon} color={color} /><span className="cf-tag">+{Math.round(DECOR_BONUS * 100)}%</span></span>
+          <b>{item.name}</b>
+          {done ? <span className="cf-buy is-done"><Check size={18} strokeWidth={3} /></span> : <span className="cf-buy">{won(item.cost)}</span>}
+        </button>
+      );
+    });
+  } else {
+    const styles = sorted.filter((item) => item.kind === part);
+    const on = looks[part] || null;
+    const tile = (id, name, swatch, footer, { ready: isReady = false, active = false, click } = {}) => (
+      <button key={id || "base"} className={`cf-style${active ? " is-on" : ""}${isReady ? " is-ready" : ""}`} onClick={click} disabled={!click}>
+        <span className="cf-swatch" style={{ background: swatch }}>{active && <i><Check size={16} strokeWidth={3.4} /></i>}</span>
+        <b>{name}</b>
+        {footer}
+      </button>
+    );
+    body = [
+      tile(null, "기본", part === "wall" ? "#e8ddcf" : "repeating-linear-gradient(0deg, #6f523a 0 1px, #8c684a 1px 9px)",
+        <span className={`cf-buy${on ? "" : " is-done"}`}>{on ? "적용" : <Check size={18} strokeWidth={3} />}</span>, { active: !on, click: on ? () => onLook(part, null) : null }),
+      ...styles.map((item) => {
+        const own = placed(live, item.id);
+        const active = on === item.id;
+        const can = !own && live.cash >= item.cost;
+        const footer = own
+          ? <span className={`cf-buy${active ? " is-done" : ""}`}>{active ? <Check size={18} strokeWidth={3} /> : "적용"}</span>
+          : <span className="cf-buy">{won(item.cost)}</span>;
+        return tile(item.id, item.name, item.swatch, footer, {
+          ready: can, active,
+          click: own ? (active ? null : () => onLook(part, item.id)) : can ? (event) => onBuy(item.id, event) : null,
+        });
+      }),
+    ];
+  }
   return (
-    <div className="cf-upgrade-grid" aria-label="인테리어">
-      {[...next, ...mine].map((item) => {
-        const [icon, color] = DECOR_LOOK[item.id] || [Sofa, "#8a5a3c"];
-        const done = placed(live, item.id);
-        const can = !done && live.cash >= item.cost;
-        return (
-          <button key={item.id} className={`cf-upgrade${can ? " is-ready" : ""}${done ? " is-done" : ""}`} disabled={!can} onClick={(event) => onBuy(item.id, event)}>
-            <span className="cf-upgrade-top"><Badge icon={icon} color={color} /><span className="cf-tag">+{Math.round(DECOR_BONUS * 100)}%</span></span>
-            <b>{item.name}</b>
-            {done ? <span className="cf-buy is-done"><Check size={18} strokeWidth={3} /></span> : <span className="cf-buy">{won(item.cost)}</span>}
+    <>
+      <div className="cf-seg is-parts" role="radiogroup" aria-label="인테리어 종류">
+        {DECOR_PARTS.map(([id, label, Icon]) => (
+          <button key={id} role="radio" aria-checked={part === id} onClick={() => setPart(id)}>
+            <Icon size={15} strokeWidth={2.6} />{label}{ready(id) > 0 && <i className="cf-dot">{ready(id)}</i>}
           </button>
-        );
-      })}
-    </div>
+        ))}
+      </div>
+      <div className={part === "piece" ? "cf-upgrade-grid" : "cf-style-grid"} aria-label="인테리어">{body}</div>
+    </>
   );
 }
 
@@ -571,6 +626,14 @@ function CafeGame() {
     sfx("tap", { step: n });
     popAt(point.clientX, point.clientY, `+${won(gained)}`, mult >= FEVER_X ? "fever" : "");
   };
+  // Clicking a guest says hello: the first time each visit leaves a small tip.
+  const poke = (kind, point) => {
+    if (kind !== "guest") { sfx("pop"); return; }
+    let result;
+    play((current, t) => { result = pokeGuest(current, t); return result.save; });
+    sfx("coin");
+    if (result?.amount > 0) setTimeout(() => popAt(point.clientX, point.clientY - 40, `♥ +${won(result.amount)}`, "love"), 120);
+  };
   const celebrateAt = (event) => celebrate(event.currentTarget, { point: event.clientX ? event : null });
   // Buying past 10, 25, 50, 100… units multiplies the line: a banner and a fanfare say so.
   const buy = (id, step, event) => {
@@ -583,6 +646,7 @@ function CafeGame() {
     sfx("fanfare");
     sceneRef.current?.cheer();
   };
+  const look = (kind, id) => { play((current) => setLook(current, kind, id)); sfx("pop"); };
   const decorate = (id, event) => { play((current, t) => buyDecor(current, id, t)); celebrateAt(event); sfx("twinkle"); };
   const upgrade = (id, event) => { play((current, t) => buyUpgrade(current, id, t)); celebrateAt(event); sfx("pluck"); };
   const serve = () => {
@@ -660,7 +724,7 @@ function CafeGame() {
   return (
     <div className="cf-room">
       <div className="cf-game" ref={gameRef}>
-        <Scene save={live} sceneRef={sceneRef} soundRef={soundRef} onTap={tapAt} insets={insets} prefs={prefs} />
+        <Scene save={live} sceneRef={sceneRef} soundRef={soundRef} onTap={tapAt} onPoke={poke} insets={insets} prefs={prefs} />
         <div className="cf-ui" style={{ zoom, "--cf-right": `${Math.round(insets.right / zoom)}px`, "--cf-bottom": `${Math.round(insets.bottom / zoom)}px` }}>
         <div className="cf-pops" aria-hidden="true">
           {pops.map((pop) => <span key={pop.id} className={`cf-pop${pop.kind ? ` is-${pop.kind}` : ""}`} style={{ left: pop.x, top: pop.y }}>{pop.text}</span>)}
@@ -756,7 +820,7 @@ function CafeGame() {
             <div className="cf-panel-body">
               {tab === "staff" && <StaffList save={live} live={live} step={step} onBuy={buy} />}
               {tab === "upgrades" && <UpgradeList live={live} onBuy={upgrade} />}
-              {tab === "decor" && <DecorList live={live} onBuy={decorate} />}
+              {tab === "decor" && <DecorList live={live} onBuy={decorate} onLook={look} />}
               {tab === "town" && <TownCard live={live} onMove={move} />}
             </div>
           )}

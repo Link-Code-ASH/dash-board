@@ -228,3 +228,130 @@ export function flock({ seed = 51 } = {}) {
   }
   return finish(el, { color: false, repeat: [3, 3] });
 }
+
+// ---- interior styles (bought in the 인테리어 tab) ----
+// Each returns one tile that repeats; the scene sets how many tiles per metre.
+
+// Wallpapers and paints. The tile is 512 px; the scene shows about one tile per 0.7 m.
+export function wallpaper(kind, seed = 61) {
+  const size = 512;
+  const [el, g] = canvas(size);
+  const rand = seeded(seed);
+  const speckle = (alpha = 0.06) => {
+    for (let i = 0; i < 4000; i++) {
+      g.fillStyle = `rgba(${rand() < 0.5 ? "90,75,60" : "255,255,255"},${rand() * alpha})`;
+      g.fillRect(rand() * size, rand() * size, 1, 1);
+    }
+  };
+  if (kind === "stripe") {
+    g.fillStyle = "#f3ead8"; g.fillRect(0, 0, size, size);
+    for (let x = 0; x < size; x += 128) { g.fillStyle = "#c9d6be"; g.fillRect(x + 20, 0, 52, size); g.fillStyle = "#b5c6a8"; g.fillRect(x + 76, 0, 6, size); }
+  } else if (kind === "gingham") {
+    g.fillStyle = "#fbf1ec"; g.fillRect(0, 0, size, size);
+    g.fillStyle = "rgba(231,150,160,.38)";
+    for (let i = 0; i < size; i += 128) { g.fillRect(i, 0, 64, size); g.fillRect(0, i, size, 64); }
+  } else if (kind === "flower") {
+    g.fillStyle = "#f6e9c6"; g.fillRect(0, 0, size, size);
+    const flower = (x, y, r, petal, heart) => {
+      g.fillStyle = petal;
+      for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.75, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = heart; g.beginPath(); g.arc(x, y, r * 0.6, 0, Math.PI * 2); g.fill();
+    };
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) {
+      const x = col * 128 + (row % 2 ? 64 : 0) + 32, y = row * 128 + 40;
+      flower(x % size, y, 13, row % 2 ? "#f2a7a2" : "#ffffff", "#e8b84a");
+      g.fillStyle = "#93ad7c"; g.beginPath(); g.ellipse((x + 28) % size, y + 26, 12, 5, 0.6, 0, Math.PI * 2); g.fill();
+    }
+  } else if (kind === "brick") {
+    g.fillStyle = "#d9cbb8"; g.fillRect(0, 0, size, size);
+    const rows = 8, h = size / rows, w = size / 2;
+    for (let row = 0; row < rows; row++) for (let col = -1; col < 3; col++) {
+      const x = col * w + (row % 2 ? w / 2 : 0);
+      const c = new THREE.Color("#a8553d").offsetHSL((rand() - 0.5) * 0.03, (rand() - 0.5) * 0.1, (rand() - 0.5) * 0.08);
+      g.fillStyle = `#${c.getHexString()}`;
+      g.beginPath(); g.roundRect(x + 4, row * h + 4, w - 8, h - 8, 4); g.fill();
+    }
+  } else if (kind === "mint") {
+    g.fillStyle = "#cfe5d8"; g.fillRect(0, 0, size, size);
+    speckle(0.08);
+  } else if (kind === "night") {
+    g.fillStyle = "#2f3b5a"; g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 40; i++) {
+      const x = rand() * size, y = rand() * size, r = 2 + rand() * 3;
+      g.fillStyle = rand() < 0.3 ? "#f3d27a" : "rgba(255,240,200,.8)";
+      g.beginPath();
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, rr = k % 2 ? r * 0.4 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+      g.fill();
+    }
+  } else {
+    g.fillStyle = "#e8ddcf"; g.fillRect(0, 0, size, size);
+  }
+  speckle(0.04);
+  return { map: finish(el) };
+}
+
+// Floors. The tile is 512 px; the scene shows about one tile per metre.
+export function floorPattern(kind, seed = 71) {
+  const size = 512;
+  const [el, g] = canvas(size);
+  const rand = seeded(seed);
+  const grain = (x, y, w, h, base) => {
+    g.fillStyle = shade(base, (rand() - 0.5) * 0.08); g.fillRect(x, y, w, h);
+    for (let i = 0; i < 6; i++) { g.strokeStyle = `rgba(70,40,20,${0.05 + rand() * 0.06})`; g.lineWidth = 1; g.beginPath(); const yy = y + rand() * h; g.moveTo(x, yy); g.lineTo(x + w, yy + (rand() - 0.5) * 3); g.stroke(); }
+  };
+  if (kind === "parquet") {
+    // Basket-weave parquet: squares of four boards, turned every other square (tiles seamlessly).
+    g.fillStyle = "#4a2e1c"; g.fillRect(0, 0, size, size);
+    const cell = 128, board = cell / 4;
+    for (let cy = 0; cy < size / cell; cy++) for (let cx = 0; cx < size / cell; cx++) {
+      const across = (cx + cy) % 2 === 0;
+      for (let k = 0; k < 4; k++) {
+        const base = k % 2 ? "#a87648" : "#b8865a";
+        if (across) grain(cx * cell + 1, cy * cell + k * board + 1, cell - 2, board - 2, base);
+        else {
+          g.save(); g.translate(cx * cell + k * board + board, cy * cell); g.rotate(Math.PI / 2);
+          grain(1, 1, cell - 2, board - 2, base);
+          g.restore();
+        }
+      }
+    }
+  } else if (kind === "checker") {
+    const n = 4, s = size / n;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      g.fillStyle = (x + y) % 2 ? shade("#c7674a", (rand() - 0.5) * 0.04) : shade("#f1e8d8", (rand() - 0.5) * 0.03);
+      g.fillRect(x * s, y * s, s, s);
+    }
+    g.strokeStyle = "rgba(90,70,55,.35)"; g.lineWidth = 3;
+    for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, size); g.stroke(); g.beginPath(); g.moveTo(0, i * s); g.lineTo(size, i * s); g.stroke(); }
+  } else if (kind === "terrazzo") {
+    g.fillStyle = "#ece6dc"; g.fillRect(0, 0, size, size);
+    const chips = ["#d9846a", "#7fa58c", "#e8c06a", "#9a8f86", "#c9b8a6"];
+    for (let i = 0; i < 380; i++) {
+      g.fillStyle = chips[Math.floor(rand() * chips.length)];
+      const x = rand() * size, y = rand() * size, r = 2 + rand() * 7;
+      g.beginPath();
+      for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2 + rand(); g.lineTo(x + Math.cos(a) * r * (0.6 + rand() * 0.5), y + Math.sin(a) * r * (0.6 + rand() * 0.5)); }
+      g.fill();
+    }
+  } else if (kind === "hex") {
+    g.fillStyle = "#b7c9bf"; g.fillRect(0, 0, size, size);
+    const r = 64, hgt = Math.sqrt(3) * r;
+    for (let row = -1; row < size / hgt + 1; row++) for (let col = -1; col < size / (r * 1.5) + 1; col++) {
+      const cx = col * r * 1.5, cy = row * hgt + (col % 2 ? hgt / 2 : 0);
+      g.fillStyle = shade(rand() < 0.15 ? "#8fb3a2" : "#f3f1ea", (rand() - 0.5) * 0.03);
+      g.beginPath();
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; g.lineTo(cx + Math.cos(a) * (r - 3), cy + Math.sin(a) * (r - 3)); }
+      g.fill();
+    }
+  } else if (kind === "dark") {
+    const rows = 5, h = size / rows;
+    for (let row = 0; row < rows; row++) {
+      let x = -rand() * 300;
+      while (x < size) { const len = 220 + rand() * 260; grain(x, row * h, len, h, "#5a3a26"); g.fillStyle = "rgba(20,10,5,.6)"; g.fillRect(x, row * h, 2, h); x += len; }
+      g.fillStyle = "rgba(20,10,5,.6)"; g.fillRect(0, row * h, size, 2);
+    }
+  } else {
+    g.fillStyle = "#8c684a"; g.fillRect(0, 0, size, size);
+  }
+  return { map: finish(el) };
+}
