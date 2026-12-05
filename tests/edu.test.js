@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EDU_VERSION, GRADE_OPTIONS, seoulDateKey, seoulYear, countingAge, currentGrade, gradeLabel,
-  normalizeEdu, reconcilePromotions, pendingTransitions, applyEduAction,
+  normalizeEdu, reconcilePromotions, pendingTransitions, applyEduAction, plannedNextSchools, NEXT_SCHOOL_OPTIONS,
 } from '../src/edu/model.js';
 
 const NOW = new Date('2026-10-11T00:00:00Z');
@@ -296,4 +296,44 @@ test('normalization refuses malformed or future payloads rather than silently dr
   assert.throws(() => normalizeEdu({ ...edu, students: [{ ...edu.students[0], birthYear: '2011' }] }), /출생년도/);
   assert.throws(() => normalizeEdu({ ...edu, events: [{ ...edu.events[0], changes: [{ field: 'name', after: 'new' }] }] }), /변경 전후/);
   assert.throws(() => normalizeEdu({ ...edu, consultations: [{ ...consultationValues(edu), id: 'consultation', studentId: 'missing', createdAt: NOW.toISOString(), updatedAt: NOW.toISOString() }] }), /원생/);
+});
+
+test('grade 3 middle schooler gets a planned next school that shows as a reminder until confirmed', () => {
+  assert.deepEqual([...NEXT_SCHOOL_OPTIONS], ['김천고', '성의고', '김천여고', '한일고', '김천중앙고', '율곡고']);
+  const plain = create();
+  assert.equal(Object.hasOwn(plain.students[0], 'nextSchool'), false, 'no empty keys on students without a next school');
+  assert.equal(plain.events[0].changes.some((change) => change.field.startsWith('nextSchool')), false);
+  const edu = create({ nextSchool: '김천고' });
+  const [student] = edu.students;
+  assert.equal(student.nextSchool, '김천고');
+  assert.equal(student.nextSchoolStatus, 'planned');
+  assert.deepEqual(plannedNextSchools(edu).map((item) => item.id), [student.id]);
+  assert.throws(() => create({ nextSchool: '서울고' }), /목록에서 선택/);
+  const confirmed = applyEduAction(edu, { type: 'nextSchool.confirm', studentId: student.id }, options);
+  assert.equal(confirmed.students[0].nextSchoolStatus, 'confirmed');
+  assert.equal(plannedNextSchools(confirmed).length, 0);
+  assert.equal(confirmed.events.at(-1).type, 'nextSchool.confirmed');
+  assert.equal(applyEduAction(confirmed, { type: 'nextSchool.confirm', studentId: student.id }, options), confirmed, 'confirming twice adds no history');
+  // Saving the profile without the next-school fields keeps them.
+  const kept = applyEduAction(confirmed, { type: 'student.save', id: student.id, values: { ...values, name: '김원생2' } }, options);
+  assert.equal(kept.students[0].nextSchool, '김천고');
+  assert.equal(kept.students[0].nextSchoolStatus, 'confirmed');
+  // Back to planned, then cleared.
+  const replanned = saveProfile(confirmed, { nextSchool: '율곡고', nextSchoolStatus: 'planned' });
+  assert.equal(replanned.students[0].nextSchool, '율곡고');
+  assert.equal(plannedNextSchools(replanned).length, 1);
+  const cleared = saveProfile(replanned, { nextSchool: '' });
+  assert.equal(cleared.students[0].nextSchool, '');
+  assert.equal(plannedNextSchools(cleared).length, 0);
+  // Withdrawn students do not raise reminders.
+  const withdrawn = applyEduAction(edu, { type: 'student.withdraw', id: student.id }, options);
+  assert.equal(plannedNextSchools(withdrawn).length, 0);
+  assert.throws(() => normalizeEdu({ ...edu, students: [{ ...student, nextSchoolStatus: 'maybe' }] }), /상태/);
+});
+
+test('records saved before next schools existed still load and save unchanged', () => {
+  const edu = create();
+  const legacy = JSON.parse(JSON.stringify(edu));
+  assert.doesNotThrow(() => normalizeEdu(legacy));
+  assert.equal(saveProfile(legacy, {}), legacy, 'an unchanged save adds no event');
 });

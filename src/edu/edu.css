@@ -223,3 +223,42 @@ html body #root .hub-app .edu-workspace .edu-agenda .edu-appointment-actions { m
 html body #root .hub-app.hub-mobile .edu-workspace :is(button, input, select) { min-height: 44px; }
 html body #root .hub-app.hub-mobile .edu-workspace .edu-form-grid { grid-template-columns: minmax(0, 1fr); }
 html body #root .hub-app.hub-mobile .edu-workspace .edu-calendar-layout { grid-template-columns: minmax(0, 1fr); }
+/* Next school (중3 진학 예정학교) */
+html body #root .hub-app .edu-workspace .edu-segment { display: inline-flex; gap: 4px; padding: 3px; background: #f3f6f9; border: 1px solid var(--edu-line); border-radius: 8px; align-self: flex-start; }
+html body #root .hub-app .edu-workspace .edu-segment button { min-width: 64px; min-height: 34px; padding: 6px 14px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #7b8798; font-size: 13px; justify-content: center; }
+html body #root .hub-app .edu-workspace .edu-segment button.active { background: #fff; color: #315b88; border-color: #d7e0ea; font-weight: 650; box-shadow: 0 1px 3px #26334812; }
+html body #root .hub-app .edu-workspace .edu-segment button:disabled { opacity: 0.55; }
+html body #root .hub-app .edu-workspace .edu-next-chip { display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1.2; padding: 3px 8px; border-radius: 5px; white-space: nowrap; }
+html body #root .hub-app .edu-workspace .edu-next-chip.planned { background: #fff3db; color: #91661b; }
+html body #root .hub-app .edu-workspace .edu-next-chip.confirmed { background: #eaf4ee; color: #4c7a60; }
+html body #root .hub-app .edu-workspace .edu-student-tags { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+html body #root .hub-app .edu-workspace .edu-nav-alert { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 2px; border-radius: 9px; background: #d9982a; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
+html body #root .hub-app .edu-workspace .edu-next-school-panel { background: #fffaf0; border: 1px solid #f0ddb5; border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }
+html body #root .hub-app .edu-workspace .edu-next-school-heading { display: flex; align-items: center; gap: 12px; color: #8e6a26; }
+html body #root .hub-app .edu-workspace .edu-next-school-heading strong { font-size: 14px; font-weight: 650; }
+html body #root .hub-app .edu-workspace .edu-next-school-heading strong span { font-weight: 600; color: #b07f27; margin-left: 4px; }
+html body #root .hub-app .edu-workspace .edu-next-school-heading p { color: #a3895a; font-size: 12px; margin-top: 3px; }
+html body #root .hub-app .edu-workspace .edu-next-school-panel ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+html body #root .hub-app .edu-workspace .edu-next-school-panel li { display: flex; align-items: center; gap: 10px; min-width: 0; background: #fff; border: 1px solid #f0e3c6; border-radius: 9px; padding: 8px 10px; }
+html body #root .hub-app .edu-workspace .edu-next-school-student { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; flex: 1 1 auto; padding: 0; background: transparent; border: 0; text-align: left; color: var(--edu-ink); }
+html body #root .hub-app .edu-workspace .edu-next-school-student .edu-avatar { width: 34px; height: 34px; border-radius: 9px; font-size: 15px; }
+html body #root .hub-app .edu-workspace .edu-next-school-student > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+html body #root .hub-app .edu-workspace .edu-next-school-student strong { font-size: 14px; font-weight: 650; }
+html body #root .hub-app .edu-workspace .edu-next-school-student small { display: flex; align-items: center; gap: 3px; min-width: 0; font-size: 12px; color: #8490a1; white-space: nowrap; overflow: hidden; }
+html body #root .hub-app .edu-workspace .edu-next-school-student small svg { flex: 0 0 auto; color: #b7c1cf; }
+html body #root .hub-app .edu-workspace .edu-next-school-student small b { font-weight: 650; color: #4d5d72; overflow: hidden; text-overflow: ellipsis; }
+html body #root .hub-app .edu-workspace .edu-next-school-panel .edu-next-chip { flex-shrink: 0; }
+html body #root .hub-app .edu-workspace .edu-next-school-panel .edu-button { flex-shrink: 0; }
+html body #root .hub-app .edu-workspace .edu-next-school-panel .edu-error { margin-top: 10px; }
+@media (max-width: 1200px) {
+  html body #root .hub-app .edu-workspace .edu-next-school-panel ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  html body #root .hub-app .edu-workspace .edu-next-school-panel ul { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  html body #root .hub-app .edu-workspace .edu-next-school-panel { padding: 14px; }
+  html body #root .hub-app .edu-workspace .edu-next-school-panel li .edu-button { padding: 7px 11px; }
+  html body #root .hub-app .edu-workspace .edu-navigation { gap: 2px; }
+  html body #root .hub-app .edu-workspace .edu-navigation button { white-space: nowrap; padding: 10px 8px; }
+}

@@ -2,19 +2,19 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CalendarDays, Check, ChevronLeft, ChevronRight, GraduationCap, History, Plus, RotateCcw, Search, Trash2, UserMinus, Users, X } from "lucide-react";
 import { useEdu } from "../../edu/EduProvider.jsx";
 import Admissions from "../../edu/Admissions.jsx";
-import { GRADE_OPTIONS, countingAge, currentGrade, gradeLabel, pendingTransitions } from "../../edu/model.js";
+import { GRADE_OPTIONS, NEXT_SCHOOL_OPTIONS, NEXT_SCHOOL_STATUS, countingAge, currentGrade, gradeLabel, pendingTransitions, plannedNextSchools } from "../../edu/model.js";
 import "../../edu/edu.css";
 
 const STATUSES = { scheduled: "예약", completed: "완료", cancelled: "취소" };
 const EVENT_TITLES = {
   "student.created": "원생 등록", "student.updated": "기본정보 수정", "memo.updated": "메모 수정",
   "consultation.created": "상담 등록", "consultation.updated": "상담 수정", "consultation.status": "상담 상태 변경", "consultation.deleted": "상담 삭제", "student.withdrawn": "퇴원 처리", "student.returned": "재원 복귀",
-  "promotion.auto": "학년 자동 변경", "promotion.confirmed": "진학 확인 완료",
+  "promotion.auto": "학년 자동 변경", "promotion.confirmed": "진학 확인 완료", "nextSchool.confirmed": "진학 학교 확정",
 };
 const FIELD_TITLES = {
   name: "이름", birthYear: "출생년도", school: "학교", grade: "학년", studentPhone: "본인 연락처",
   guardianPhone: "보호자 연락처", memo: "메모", title: "상담 제목", date: "상담 날짜", time: "상담 시간",
-  notes: "상담 내용", status: "상담 상태", studentId: "상담 원생", promotionIds: "진학 확인", promotionConfirmed: "진학 확인", enrollment: "재원 상태",
+  notes: "상담 내용", status: "상담 상태", studentId: "상담 원생", promotionIds: "진학 확인", promotionConfirmed: "진학 확인", enrollment: "재원 상태", nextSchool: "진학 예정학교", nextSchoolStatus: "진학 상태",
 };
 const sortAppointments = (items) => [...items].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
 const errorMessage = (error) => error?.message || "저장하지 못했습니다. 입력 내용은 유지됩니다. 다시 시도해 주세요.";
@@ -50,7 +50,7 @@ function Dialog({ title, subtitle, onClose, busy, children }) {
   </dialog>;
 }
 function studentValues(student, now) {
-  return { name: student?.name || "", birthYear: student?.birthYear || "", school: student?.school || "", grade: student ? currentGrade(student, now) : 1, studentPhone: student?.studentPhone || "", guardianPhone: student?.guardianPhone || "" };
+  return { name: student?.name || "", birthYear: student?.birthYear || "", school: student?.school || "", grade: student ? currentGrade(student, now) : 1, studentPhone: student?.studentPhone || "", guardianPhone: student?.guardianPhone || "", nextSchool: student?.nextSchool || "", nextSchoolStatus: student?.nextSchoolStatus || "" };
 }
 function rebaseDraft(base, draft, touched) {
   return { ...base, ...Object.fromEntries([...touched].map((field) => [field, draft[field]])) };
@@ -64,7 +64,13 @@ function StudentForm({ student, today, year, busy, save, onSaved, onCancel }) {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   useEffect(() => { setValues((draft) => rebaseDraft(studentValues(student, now), draft, touched.current)); }, [student, now]);
-  const change = (field) => (event) => { const value = event.currentTarget.value; touched.current.add(field); setValues((previous) => ({ ...previous, [field]: value })); setDirty(true); setSaved(false); };
+  const setField = (field, value) => { touched.current.add(field); setValues((previous) => ({ ...previous, [field]: value })); setDirty(true); setSaved(false); };
+  const change = (field) => (event) => setField(field, event.currentTarget.value);
+  const chooseNextSchool = (event) => {
+    const value = event.currentTarget.value;
+    setField("nextSchool", value);
+    setField("nextSchoolStatus", value ? (values.nextSchoolStatus || "planned") : "");
+  };
   const submit = async (event) => {
     event.preventDefault(); setError(""); setSaved(false);
     try {
@@ -77,12 +83,19 @@ function StudentForm({ student, today, year, busy, save, onSaved, onCancel }) {
     } catch (failure) { setError(errorMessage(failure)); }
   };
   const age = countingAge(Number(values.birthYear), now);
+  // Middle-school grade 3 students get a next-school field; once set it stays editable after promotion.
+  const showNextSchool = Number(values.grade) === 9 || Boolean(values.nextSchool || student?.nextSchool);
+  const schoolOptions = values.nextSchool && !NEXT_SCHOOL_OPTIONS.includes(values.nextSchool) ? [...NEXT_SCHOOL_OPTIONS, values.nextSchool] : NEXT_SCHOOL_OPTIONS;
   return <form className="edu-form" onSubmit={submit}>
     <div className="edu-form-grid">
       <Field label="이름 *"><input value={values.name} onChange={change("name")} required maxLength={100} autoFocus={!student} autoComplete="off" placeholder="원생 이름" disabled={busy} /></Field>
       <Field label="출생년도 *" hint={values.birthYear && age ? `올해 ${age}세 · 세는 나이` : "나이는 출생년도로 자동 계산합니다."}><input type="number" inputMode="numeric" value={values.birthYear} onChange={change("birthYear")} min="1900" max={year} required placeholder="예: 2012" disabled={busy} /></Field>
       <Field label="학교 *"><input value={values.school} onChange={change("school")} required maxLength={150} placeholder="현재 학교 이름" disabled={busy} /></Field>
       <Field label="학년 *" hint="매년 1월 1일 자동으로 올라갑니다."><select value={values.grade} onChange={change("grade")} disabled={busy}>{GRADE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
+      {showNextSchool && <>
+        <Field label="진학 예정학교" hint="고등학교를 목록에서 선택하세요."><select value={values.nextSchool} onChange={chooseNextSchool} disabled={busy}><option value="">선택 안 함</option>{schoolOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></Field>
+        <div className="edu-field"><span id="edu-next-status-label">진학 상태</span><div className="edu-segment" role="group" aria-labelledby="edu-next-status-label">{Object.entries(NEXT_SCHOOL_STATUS).map(([value, label]) => <button type="button" key={value} aria-pressed={values.nextSchoolStatus === value} className={values.nextSchoolStatus === value ? "active" : ""} disabled={busy || !values.nextSchool} onClick={() => setField("nextSchoolStatus", value)}>{label}</button>)}</div><small>{!values.nextSchool ? "학교를 고르면 예정 상태로 시작합니다." : values.nextSchoolStatus === "confirmed" ? "확정된 학교입니다." : "예정인 동안 원생 관리에 알림이 표시됩니다."}</small></div>
+      </>}
       <Field label="본인 연락처"><input type="tel" value={values.studentPhone} onChange={change("studentPhone")} maxLength={50} autoComplete="off" placeholder="선택 입력" disabled={busy} /></Field>
       <Field label="보호자 연락처"><input type="tel" value={values.guardianPhone} onChange={change("guardianPhone")} maxLength={50} autoComplete="off" placeholder="선택 입력" disabled={busy} /></Field>
     </div>
@@ -161,6 +174,7 @@ function HistoryList({ events, students, consultations }) {
     if (change.field === "studentId") return students.find((student) => student.id === value)?.name || String(value);
     if (change.field === "promotionIds") return "확인 완료";
     if (change.field === "promotionConfirmed") return value ? "확인 완료" : "확인 필요";
+    if (change.field === "nextSchoolStatus") return NEXT_SCHOOL_STATUS[value] || String(value);
     if (typeof value === "object") return JSON.stringify(value);
     return String(value);
   };
@@ -194,7 +208,7 @@ function StudentDetail({ student, edu, today, year, busy, save, navigate, openCo
   };
   return <div className="edu-detail">
     <button type="button" className="edu-text-button edu-back" onClick={() => navigate("edu", "today")}><ArrowLeft size={17} />원생 목록</button>
-    <div className="edu-detail-heading"><div className="edu-detail-identity"><span className="edu-avatar" aria-hidden="true">{student.name.slice(0, 1)}</span><div><h2>{student.name}{student.withdrawnAt && <span className="edu-withdrawn-badge">퇴원</span>}</h2><p>{student.school} · {gradeLabel(currentGrade(student, now))} · {countingAge(student.birthYear, now)}세</p></div></div><button type="button" className="edu-button edu-primary" onClick={() => openConsultation({ studentId: student.id, date: today })} disabled={busy}><Plus size={16} />상담 예약</button></div>
+    <div className="edu-detail-heading"><div className="edu-detail-identity"><span className="edu-avatar" aria-hidden="true">{student.name.slice(0, 1)}</span><div><h2>{student.name}{student.withdrawnAt && <span className="edu-withdrawn-badge">퇴원</span>}</h2><p>{student.school} · {gradeLabel(currentGrade(student, now))} · {countingAge(student.birthYear, now)}세{student.nextSchool && ` · ${student.nextSchool} 진학 ${NEXT_SCHOOL_STATUS[student.nextSchoolStatus] || "예정"}`}</p></div></div><button type="button" className="edu-button edu-primary" onClick={() => openConsultation({ studentId: student.id, date: today })} disabled={busy}><Plus size={16} />상담 예약</button></div>
     {pending.length > 0 && <div className="edu-promotion-alert"><span className="edu-warning-mark" aria-hidden="true">!</span><div><strong>고등학교 진학 정보를 확인해 주세요.</strong><p>중3에서 고1로 진급했습니다. 현재 학교명은 {student.school}입니다. 기본정보에서 학교를 확인·수정한 후 완료해 주세요.</p></div><button type="button" className="edu-button" disabled={busy} onClick={confirm}><Check size={16} />진학 확인 완료</button></div>}
     <Alert>{error}</Alert>
     <section className="edu-panel">
@@ -206,7 +220,26 @@ function StudentDetail({ student, edu, today, year, busy, save, navigate, openCo
     </section>
   </div>;
 }
-function StudentList({ edu, today, navigate, busy, onRegister }) {
+function NextSchoolReminders({ edu, busy, save, navigate }) {
+  const [error, setError] = useState("");
+  const planned = plannedNextSchools(edu).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  if (!planned.length) return null;
+  const confirm = async (student) => {
+    setError("");
+    try { await save({ type: "nextSchool.confirm", studentId: student.id }); }
+    catch (failure) { setError(errorMessage(failure)); }
+  };
+  return <section className="edu-next-school-panel" aria-label="진학 학교 확정 대기">
+    <div className="edu-next-school-heading"><span className="edu-warning-mark" aria-hidden="true">!</span><div><strong>진학 학교 확정 대기 <span>{planned.length}명</span></strong><p>학교가 정해지면 확정을 눌러 주세요. 모두 확정하면 알림이 사라집니다.</p></div></div>
+    <ul>{planned.map((student) => <li key={student.id}>
+      <button type="button" className="edu-next-school-student" onClick={() => navigate("edu", `student:${student.id}`)}><span className="edu-avatar" aria-hidden="true">{student.name.slice(0, 1)}</span><span><strong>{student.name}</strong><small>{student.school}<ChevronRight size={13} aria-hidden="true" /><b>{student.nextSchool}</b></small></span></button>
+      <span className="edu-next-chip planned">예정</span>
+      <button type="button" className="edu-button edu-complete" disabled={busy} onClick={() => confirm(student)} aria-label={`${student.name} ${student.nextSchool} 진학 확정`}><Check size={15} />확정</button>
+    </li>)}</ul>
+    <Alert>{error}</Alert>
+  </section>;
+}
+function StudentList({ edu, today, navigate, busy, save, onRegister }) {
   const [search, setSearch] = useState("");
   const [grade, setGrade] = useState("");
   const [pendingOnly, setPendingOnly] = useState(false);
@@ -219,14 +252,16 @@ function StudentList({ edu, today, navigate, busy, onRegister }) {
   const pendingCount = edu.students.filter((student) => pendingTransitions(edu, student.id).length > 0).length;
   return <div className="edu-students">
     <div className="edu-section-heading"><div><h2>원생 관리 <span className="edu-heading-count">{edu.students.length - withdrawnCount}</span></h2><p>원생의 정보와 상담을 한곳에서 관리하세요.</p></div><button type="button" className="edu-button edu-primary" onClick={onRegister} disabled={busy}><Plus size={17} />원생 등록</button></div>
+    <NextSchoolReminders edu={edu} busy={busy} save={save} navigate={navigate} />
     <div className="edu-enrollment-tabs" role="group" aria-label="재원 구분"><button type="button" aria-pressed={!showWithdrawn} className={!showWithdrawn ? "active" : ""} onClick={() => setShowWithdrawn(false)}>재원 <span>{edu.students.length - withdrawnCount}</span></button><button type="button" aria-pressed={showWithdrawn} className={showWithdrawn ? "active" : ""} onClick={() => setShowWithdrawn(true)}>퇴원 <span>{withdrawnCount}</span></button></div>
     <div className="edu-filters"><label className="edu-search"><Search size={18} aria-hidden="true" /><input aria-label="이름 또는 학교 검색" placeholder="이름 또는 학교 검색" value={search} onChange={(event) => setSearch(event.target.value)} /></label><select aria-label="학년 필터" value={grade} onChange={(event) => setGrade(event.target.value)}><option value="">전체 학년</option>{GRADE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><button type="button" className={`edu-filter-toggle${pendingOnly ? " active" : ""}`} aria-pressed={pendingOnly} onClick={() => setPendingOnly((value) => !value)}><span className="edu-warning-mark" aria-hidden="true">!</span>진학 확인 필요 <span>{pendingCount}</span></button></div>
     {visible.length > 0 ? <><p className="edu-results">{query || grade || pendingOnly ? `${group.length}명 중 ${visible.length}명` : `전체 ${visible.length}명`}</p><div className="edu-student-grid">{visible.map((student) => {
       const pending = pendingTransitions(edu, student.id).length > 0;
+      const planned = Boolean(student.nextSchool) && student.nextSchoolStatus === "planned";
       const next = sortAppointments(edu.consultations.filter((item) => item.studentId === student.id && item.status === "scheduled" && item.date >= today))[0];
-      return <button type="button" className="edu-student-card" key={student.id} onClick={() => navigate("edu", `student:${student.id}`)} aria-label={`${student.name} 원생 상세${pending ? ", 진학 확인 필요" : ""}`}>
-        <span className="edu-student-card-heading"><span className="edu-avatar" aria-hidden="true">{student.name.slice(0, 1)}</span><span className="edu-student-card-identity"><strong>{student.name}</strong><span>{student.birthYear}년생 · {countingAge(student.birthYear, now)}세</span></span>{pending && <span className="edu-warning-mark" title="고등학교 진학 확인 필요" aria-hidden="true">!</span>}<ChevronRight size={16} className="edu-card-chevron" /></span>
-        <span className="edu-student-school"><span>{student.school}</span><span className="edu-grade">{gradeLabel(currentGrade(student, now))}</span></span>
+      return <button type="button" className="edu-student-card" key={student.id} onClick={() => navigate("edu", `student:${student.id}`)} aria-label={`${student.name} 원생 상세${pending ? ", 진학 확인 필요" : ""}${planned ? `, ${student.nextSchool} 진학 예정` : ""}`}>
+        <span className="edu-student-card-heading"><span className="edu-avatar" aria-hidden="true">{student.name.slice(0, 1)}</span><span className="edu-student-card-identity"><strong>{student.name}</strong><span>{student.birthYear}년생 · {countingAge(student.birthYear, now)}세</span></span>{(pending || planned) && <span className="edu-warning-mark" title={pending ? "고등학교 진학 확인 필요" : "진학 학교 확정 대기"} aria-hidden="true">!</span>}<ChevronRight size={16} className="edu-card-chevron" /></span>
+        <span className="edu-student-school"><span>{student.school}</span><span className="edu-student-tags">{student.nextSchool && <span className={`edu-next-chip ${student.nextSchoolStatus === "confirmed" ? "confirmed" : "planned"}`}>{student.nextSchool} {NEXT_SCHOOL_STATUS[student.nextSchoolStatus] || "예정"}</span>}<span className="edu-grade">{gradeLabel(currentGrade(student, now))}</span></span></span>
         <span className={`edu-next-consultation${next ? " has-next" : ""}`}><CalendarDays size={15} /><span>{next ? `${next.date.slice(0, 4) !== today.slice(0, 4) ? `${next.date.slice(0, 4)}년 ` : ""}${shortDate(next.date)} ${next.time} · ${next.title}` : "예정된 상담 없음"}</span></span>
       </button>;
     })}</div></> : <section className="edu-panel">{showWithdrawn && group.length === 0 ? <EmptyState title="퇴원한 원생이 없습니다">원생 상세의 기본정보 탭에서 퇴원 처리할 수 있습니다.</EmptyState> : edu.students.length === 0 ? <EmptyState title="첫 원생을 등록해 보세요" action={<button type="button" className="edu-button edu-primary" disabled={busy} onClick={onRegister}><Plus size={16} />원생 등록</button>}>이름과 학교, 학년을 입력하면 원생 관리가 시작됩니다.</EmptyState> : <EmptyState icon={Search} title="검색 결과가 없습니다" action={<button type="button" className="edu-button" onClick={() => { setSearch(""); setGrade(""); setPendingOnly(false); }}>필터 초기화</button>}>검색어나 학년, 진학 확인 필터를 변경해 주세요.</EmptyState>}</section>}
@@ -279,6 +314,7 @@ export default function Edu({ route, navigate }) {
   const student = edu.students.find((item) => item.id === studentId);
   const calendar = section === "calendar" || section.startsWith("consultation:");
   const admissions = section === "admissions" || section.startsWith("admissions:");
+  const plannedCount = ready ? plannedNextSchools(edu).length : 0;
   useEffect(() => { setActionError(""); }, [section]);
   // Completing always goes through the form so the consultation notes get written.
   const completeConsultation = (item) => setConsultation({ item, complete: true });
@@ -292,9 +328,9 @@ export default function Edu({ route, navigate }) {
   const closeConsultation = () => { if (consultation?.fromLink) navigate("edu", "calendar"); setConsultation(null); };
   return <div className="edu-workspace">
     <div className="edu-page-heading"><div><h1><GraduationCap size={28} strokeWidth={1.6} />Edu</h1><p>원생과 함께하는 매일의 기록</p></div><span className="edu-year-badge">{year}학년도</span></div>
-    <nav className="edu-navigation" aria-label="Edu 메뉴"><button type="button" className={!calendar && !admissions ? "active" : ""} aria-current={!calendar && !admissions ? "page" : undefined} onClick={() => navigate("edu", "today")}><Users size={17} />원생 관리</button><button type="button" className={calendar ? "active" : ""} aria-current={calendar ? "page" : undefined} onClick={() => navigate("edu", "calendar")}><CalendarDays size={17} />상담 일정</button><button type="button" className={admissions ? "active" : ""} aria-current={admissions ? "page" : undefined} onClick={() => navigate("edu", "admissions")}><GraduationCap size={17} />입시 일정</button></nav>
+    <nav className="edu-navigation" aria-label="Edu 메뉴"><button type="button" className={!calendar && !admissions ? "active" : ""} aria-current={!calendar && !admissions ? "page" : undefined} onClick={() => navigate("edu", "today")}><Users size={17} />원생 관리{plannedCount > 0 && <span className="edu-nav-alert" aria-label={`진학 확정 대기 ${plannedCount}명`}>{plannedCount}</span>}</button><button type="button" className={calendar ? "active" : ""} aria-current={calendar ? "page" : undefined} onClick={() => navigate("edu", "calendar")}><CalendarDays size={17} />상담 일정</button><button type="button" className={admissions ? "active" : ""} aria-current={admissions ? "page" : undefined} onClick={() => navigate("edu", "admissions")}><GraduationCap size={17} />입시 일정</button></nav>
     <Alert>{actionError || error}</Alert>
-    {!ready ? <section className="edu-panel" aria-busy={!error}><EmptyState title={error ? "원생 데이터 확인이 필요합니다" : "원생 정보를 불러오는 중입니다"}>{error ? "위 오류를 확인하고 백업 또는 저장된 데이터를 점검해 주세요." : "잠시만 기다려 주세요."}</EmptyState></section> : admissions ? <Admissions edu={edu} today={today} busy={busy} save={save} selectedId={section.startsWith("admissions:") ? section.slice(11) : null} navigate={navigate} /> : studentId ? student ? <StudentDetail key={student.id} student={student} edu={edu} today={today} year={year} busy={busy} save={save} navigate={navigate} openConsultation={setConsultation} completeConsultation={completeConsultation} /> : <section className="edu-panel"><EmptyState title="원생을 찾을 수 없습니다" action={<button type="button" className="edu-button" onClick={() => navigate("edu", "today")}>원생 목록으로</button>}>원생 목록에서 다시 선택해 주세요.</EmptyState></section> : calendar ? <ConsultationCalendar initialDate={linked?.date} edu={edu} today={today} busy={busy} navigate={navigate} openConsultation={setConsultation} completeConsultation={completeConsultation} /> : <StudentList edu={edu} today={today} navigate={navigate} busy={busy} onRegister={() => setRegistration(true)} />}
+    {!ready ? <section className="edu-panel" aria-busy={!error}><EmptyState title={error ? "원생 데이터 확인이 필요합니다" : "원생 정보를 불러오는 중입니다"}>{error ? "위 오류를 확인하고 백업 또는 저장된 데이터를 점검해 주세요." : "잠시만 기다려 주세요."}</EmptyState></section> : admissions ? <Admissions edu={edu} today={today} busy={busy} save={save} selectedId={section.startsWith("admissions:") ? section.slice(11) : null} navigate={navigate} /> : studentId ? student ? <StudentDetail key={student.id} student={student} edu={edu} today={today} year={year} busy={busy} save={save} navigate={navigate} openConsultation={setConsultation} completeConsultation={completeConsultation} /> : <section className="edu-panel"><EmptyState title="원생을 찾을 수 없습니다" action={<button type="button" className="edu-button" onClick={() => navigate("edu", "today")}>원생 목록으로</button>}>원생 목록에서 다시 선택해 주세요.</EmptyState></section> : calendar ? <ConsultationCalendar initialDate={linked?.date} edu={edu} today={today} busy={busy} navigate={navigate} openConsultation={setConsultation} completeConsultation={completeConsultation} /> : <StudentList edu={edu} today={today} navigate={navigate} busy={busy} save={save} onRegister={() => setRegistration(true)} />}
     {registration && <Dialog title="원생 등록" subtitle="필수 정보를 입력한 뒤 원생을 등록하세요." busy={busy} onClose={() => setRegistration(false)}><StudentForm today={today} year={year} busy={busy} save={save} onSaved={(created) => { setRegistration(false); if (created) navigate("edu", `student:${created.id}`); }} onCancel={() => setRegistration(false)} /></Dialog>}
     {consultation && <ConsultationForm {...consultation} date={consultation.date || today} edu={edu} busy={busy} save={save} onClose={closeConsultation} />}
   </div>;

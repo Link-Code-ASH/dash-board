@@ -5,9 +5,13 @@ export const GRADE_OPTIONS = Object.freeze(Array.from({ length: 13 }, (_, index)
   label: index < 6 ? `초${index + 1}` : index < 9 ? `중${index - 5}` : index < 12 ? `고${index - 8}` : '졸업',
 })));
 
+// High schools a middle-school grade 3 student can be heading to (owner's list).
+export const NEXT_SCHOOL_OPTIONS = Object.freeze(['김천고', '성의고', '김천여고', '한일고', '김천중앙고', '율곡고']);
+export const NEXT_SCHOOL_STATUS = Object.freeze({ planned: '예정', confirmed: '확정' });
 const STATUSES = new Set(['scheduled', 'completed', 'cancelled']);
 const NOTES_REQUIRED = '상담을 완료하려면 상담 내용을 입력해 주세요.';
-const PROFILE_FIELDS = ['name', 'birthYear', 'school', 'grade', 'studentPhone', 'guardianPhone'];
+const PROFILE_FIELDS = ['name', 'birthYear', 'school', 'grade', 'studentPhone', 'guardianPhone', 'nextSchool', 'nextSchoolStatus'];
+const OPTIONAL_PROFILE_FIELDS = new Set(['nextSchool', 'nextSchoolStatus']);
 const CONSULTATION_FIELDS = ['studentId', 'title', 'date', 'time', 'notes', 'status'];
 const dateFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -139,6 +143,11 @@ export function normalizeEdu(source) {
     assertTimestamp(student.createdAt);
     assertTimestamp(student.updatedAt);
     if (student.withdrawnAt !== undefined) assertTimestamp(student.withdrawnAt);
+    // Optional: older records have no next-school fields.
+    if (student.nextSchool !== undefined) assertText(student.nextSchool, '진학 예정학교', { max: 200 });
+    if (student.nextSchoolStatus !== undefined && student.nextSchoolStatus !== '' && !Object.hasOwn(NEXT_SCHOOL_STATUS, student.nextSchoolStatus)) {
+      throw new TypeError('진학 예정학교 상태를 확인해 주세요.');
+    }
   }
   for (const consultation of source.consultations) {
     assertId(consultation.studentId, '원생 ID');
@@ -199,19 +208,32 @@ export function pendingTransitions(edu, studentId) {
   return edu.events.filter((event) => event.studentId === studentId && event.type === 'promotion.auto' && !confirmed.has(event.id) && event.changes.some((change) => change.field === 'grade' && change.before === 9 && change.after === 10));
 }
 
+/** Active students whose next school is still only planned (shown as a reminder until confirmed). */
+export function plannedNextSchools(edu) {
+  return (edu?.students || []).filter((student) => !student.withdrawnAt && student.nextSchool && student.nextSchoolStatus === 'planned');
+}
+
 function inputText(value, label, options) {
   const text = value ?? '';
   assertText(text, label, options);
   return text.trim();
 }
 
-function profileInput(values, now) {
+function profileInput(values, now, previous) {
   if (!isRecord(values)) throw new TypeError('원생 정보를 확인해 주세요.');
   const birthYear = integerInput(values.birthYear);
   const grade = integerInput(values.grade);
   assertInteger(birthYear, 1900, seoulYear(now), '출생년도');
   assertInteger(grade, 1, 13, '학년');
+  // Callers that do not send the next-school fields keep what is stored.
+  const keep = values.nextSchool === undefined;
+  const nextSchool = inputText(keep ? previous?.nextSchool : values.nextSchool, '진학 예정학교', { max: 200 });
+  // Picked from the list; a value saved earlier stays valid even if the list changes later.
+  if (nextSchool && !NEXT_SCHOOL_OPTIONS.includes(nextSchool) && nextSchool !== previous?.nextSchool) throw new TypeError('진학 예정학교를 목록에서 선택해 주세요.');
+  const statusInput = keep ? previous?.nextSchoolStatus : values.nextSchoolStatus;
+  const nextSchoolStatus = nextSchool ? (statusInput === 'confirmed' ? 'confirmed' : 'planned') : '';
   return {
+    nextSchool, nextSchoolStatus,
     name: inputText(values.name, '이름', { required: true, max: 100 }), birthYear,
     school: inputText(values.school, '학교', { required: true, max: 200 }), grade,
     studentPhone: inputText(values.studentPhone, '본인 연락처', { max: 100 }),
@@ -279,11 +301,14 @@ export function applyEduAction(edu, action, { now = new Date(), actor = 'local' 
 
   if (action.type === 'student.save') {
     validateCreationId(action);
-    const values = profileInput(action.values, date);
-    const { grade, ...profile } = values;
     const previous = action.id !== undefined ? requireStudent(source, action.id) : source.students.find((student) => student.id === action.createId) ?? null;
-    const before = previous ? { ...previous, grade: currentGrade(previous, date) } : null;
-    const changes = changesFor(PROFILE_FIELDS, before, values);
+    const values = profileInput(action.values, date, previous);
+    const { grade, ...profile } = values;
+    const before = previous ? { ...previous, grade: currentGrade(previous, date), nextSchool: previous.nextSchool ?? '', nextSchoolStatus: previous.nextSchoolStatus ?? '' } : null;
+    // Empty optional fields are not news: skip "없음 → 없음" history rows.
+    const changes = changesFor(PROFILE_FIELDS, before, values).filter((change) => !OPTIONAL_PROFILE_FIELDS.has(change.field) || (change.before ?? '') !== change.after);
+    // Keep records without a next school free of empty keys.
+    if (!profile.nextSchool && previous?.nextSchool === undefined) { delete profile.nextSchool; delete profile.nextSchoolStatus; }
     if (!changes.length) return source;
     const academic = previous && before.grade === grade ? previous.academic : {
       referenceGrade: grade, referenceYear: seoulYear(date), referenceId: uid(),
@@ -356,6 +381,17 @@ export function applyEduAction(edu, action, { now = new Date(), actor = 'local' 
     return addEvent({ ...source, consultations }, {
       type: 'consultation.deleted', studentId: previous.studentId, consultationId: previous.id,
       changes: [{ field: 'title', before: previous.title, after: '' }],
+    });
+  }
+
+  if (action.type === 'nextSchool.confirm') {
+    const previous = requireStudent(source, action.studentId);
+    if (!previous.nextSchool) throw new TypeError('진학 예정학교가 없습니다.');
+    if (previous.nextSchoolStatus === 'confirmed') return source;
+    const students = source.students.map((item) => item.id === previous.id ? { ...item, nextSchoolStatus: 'confirmed', updatedAt: at } : item);
+    return addEvent({ ...source, students }, {
+      type: 'nextSchool.confirmed', studentId: previous.id,
+      changes: [{ field: 'nextSchoolStatus', before: previous.nextSchoolStatus || 'planned', after: 'confirmed' }],
     });
   }
 
