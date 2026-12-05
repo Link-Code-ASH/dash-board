@@ -1,4 +1,4 @@
-// Game sound with Web Audio. Clips live in ./sounds (cut from a licensed sound library, see sounds/CREDITS.txt) and are
+// Game sound with Web Audio. Clips live in ./sounds (cut from a licensed sound library, see sounds/sounds.txt) and are
 // plain static files fetched on first use, never stored in Supabase. Sounds the library lacks (machines, cups, till)
 // are made right here, and so is a fallback for any clip that is missing.
 // Browsers keep audio locked until the first press, so nothing plays before `unlock()`.
@@ -12,7 +12,7 @@ const LOOPS = {
   street: { file: "city-street", bus: "ambience" },
   night: { file: "city-night", bus: "ambience" },
   rain: { file: "rain", bus: "ambience" },
-  bgm: { file: "bgm", bus: "music" },
+  bgm: { file: "musicbox", bus: "music" },
 };
 
 // One-shots: [file, volume, minimum gap in seconds]. "shop" sounds come from the room and sit lower in the mix.
@@ -20,6 +20,7 @@ const SHOTS = {
   coin: ["coin", 0.5, 0.04],
   flip: ["coin-flip", 0.7, 0.1],
   pop: ["pop", 0.55, 0.05],
+  click: ["click", 0.5, 0.04],
   accept: ["accept", 0.6, 0.08],
   pluck: ["pluck", 0.6, 0.08],
   twinkle: ["twinkle", 0.7, 0.3],
@@ -75,9 +76,13 @@ export class CafeSound {
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.loop = true;
+        // MP3 pads a few milliseconds of silence at each end; loop only the sound itself so there is no gap.
+        const [from, to] = audibleRange(buffer);
+        source.loopStart = from;
+        source.loopEnd = to;
         source.connect(gain);
         // Start each loop somewhere different so they never line up the same way twice.
-        source.start(0, Math.random() * buffer.duration);
+        source.start(0, from + Math.random() * (to - from));
         this.loops[id].source = source;
         this.applyMix(0.8);
       });
@@ -158,6 +163,15 @@ export class CafeSound {
   }
 }
 
+// First and last moments that aren't silence, in seconds (looking only within 0.1 s of each end).
+function audibleRange(buffer) {
+  const data = buffer.getChannelData(0), rate = buffer.sampleRate, edge = Math.min(data.length >> 2, Math.round(rate * 0.1));
+  let a = 0, b = data.length - 1;
+  while (a < edge && Math.abs(data[a]) < 1e-4) a++;
+  while (b > data.length - edge && Math.abs(data[b]) < 1e-4) b--;
+  return [a / rate, (b + 1) / rate];
+}
+
 // ---- small sounds made in code ----
 function tone(ctx, out, at, { freq, to = freq, type = "sine", dur = 0.2, vol = 0.3, attack = 0.004 }) {
   const osc = ctx.createOscillator();
@@ -211,6 +225,7 @@ const SYNTH = {
   coin: (ctx, out, at, rate) => { tone(ctx, out, at, { freq: 1320 * rate, dur: 0.09, vol: 0.18 }); tone(ctx, out, at + 0.06, { freq: 1980 * rate, dur: 0.22, vol: 0.16 }); },
   flip: (ctx, out, at) => { tone(ctx, out, at, { freq: 2400, dur: 0.12, vol: 0.12 }); tone(ctx, out, at + 0.1, { freq: 3100, dur: 0.3, vol: 0.12 }); },
   pop: (ctx, out, at) => tone(ctx, out, at, { freq: 520, to: 880, dur: 0.08, vol: 0.2 }),
+  click: (ctx, out, at) => tone(ctx, out, at, { freq: 1400, dur: 0.03, vol: 0.12 }),
   accept: (ctx, out, at) => { tone(ctx, out, at, { freq: 784, dur: 0.12, vol: 0.18, type: "triangle" }); tone(ctx, out, at + 0.08, { freq: 1175, dur: 0.24, vol: 0.18, type: "triangle" }); },
   pluck: (ctx, out, at) => tone(ctx, out, at, { freq: 988, dur: 0.25, vol: 0.2, type: "triangle" }),
   twinkle: (ctx, out, at) => [1568, 1976, 2349, 3136].forEach((f, i) => tone(ctx, out, at + i * 0.06, { freq: f, dur: 0.3, vol: 0.12 })),

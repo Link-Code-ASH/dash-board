@@ -73,6 +73,10 @@ On the floor and the deck, walkers step round each other, each to their own righ
 The room is the corner shop of a busy city block, with pavements, a crossing, a
 two-way road with cars that stop at traffic lights (`signalPhase`, 26 s cycle) and queue behind each other, street lamps,
 other shops and flats around (canvas facades, windows lit at night), and passers-by walking along the pavements.
+Each pavement has three bands: guests walk next to the shop (`WALK_X`, `WALK_Z`), passers-by in two lanes in the middle,
+and street furniture (lamps, trees, bikes, benches, the bus stop, the busker) stands by the kerb. Every piece is
+registered with `solid()` as obstacle circles; passers-by bend round them and round people just ahead (`steer`) and
+are never left standing inside one (`pushOut`).
 Buildings between the camera and the shop hide themselves (`updateView`). The shop front has a glass door
 (`city.door`) that swings open when someone comes near; guests arrive along the street (`STREET`), go in through the
 door and leave the same way. `city.onBell` fires when the door opens (hook for the door bell sound).

@@ -9,7 +9,7 @@ import { figure } from "./figures.js";
 // open (buildings there step aside, like the cafe's own walls), so the shop is never hidden.
 // Sizes are to the figures' scale (a figure is about 1 m tall): a lane is 2.5 m, a floor of a building 2.4 m.
 
-const SW = 2.5; // pavement width
+const SW = 3; // pavement width: shop-side lane for guests, two lanes for passers-by, street furniture by the kerb
 const ROAD = 5; // two lanes
 const FAR = 44; // how far the city goes
 const FLOOR_H = 2.4;
@@ -353,6 +353,7 @@ export class City {
     this.lit = []; // materials that glow at night
     this.signals = [];
     this.wetMats = [];
+    this.obstacles = []; // circles passers-by step round: { x, z, r, when? }
 
     this.buildGround(XR, ZF);
     this.buildShopFront();
@@ -368,8 +369,10 @@ export class City {
   buildEvents() {
     const { W, D } = this.shop;
     const busker = figure({ kind: "dog", outfit: "scarf", cloth: "#c9573f", seed: 77 });
-    busker.position.set(-1.2, 0, D / 2 + 1.55);
-    busker.rotation.y = 0.35;
+    // He plays in the kerb strip, facing the shop, with his open case beside him.
+    const ZF = this.ZF;
+    busker.position.set(-1.2, 0, ZF - 0.5);
+    busker.rotation.y = Math.PI - 0.3;
     const wood = mat("guitarwood", () => std("#b0773f", 0.45));
     const dark = mat("guitarneck", () => std("#3a2618", 0.5));
     const guitar = group(
@@ -386,12 +389,14 @@ export class City {
     const caseM = mat("guitarcase", () => std("#2b2b2d", 0.6));
     const openCase = group(at(rbox(0.75, 0.08, 0.32, 0.04, caseM), 0, 0.04, 0), at(rbox(0.7, 0.02, 0.28, 0.02, mat("caselining", () => std("#7a2f3a", 0.9))), 0, 0.08, 0));
     for (let i = 0; i < 6; i++) openCase.add(at(cyl(0.03, 0.03, 0.008, mat("coin", () => std("#d9b24a", 0.3, 0.9)), 10), -0.2 + i * 0.08, 0.095, (i % 2 - 0.5) * 0.1));
-    openCase.position.set(-0.2, 0, D / 2 + 2.25);
-    openCase.rotation.y = 0.2;
+    openCase.position.set(-0.35, 0, ZF - 0.45);
+    openCase.rotation.y = 0.15;
     busker.visible = false; openCase.visible = false;
     this.root.add(busker, openCase);
     this.busker = busker;
     this.buskerCase = openCase;
+    this.solid(busker, 0.3, 0, () => busker.visible);
+    this.solid(openCase, 0.22, 0.75, () => openCase.visible);
     // Bunting along the shop front and the right-hand pavement.
     const flags = [];
     const colors = ["#c9573f", "#e2b13a", "#3f7a5a", "#2f6fa6", "#e79aa0", "#f2ead8"];
@@ -624,9 +629,10 @@ export class City {
     g.add(awning);
     const matM = mat("doormat", () => std("#6b5242", 0.95));
     g.add(at(rbox(0.7, 0.02, 1.0, 0.01, matM), W / 2 - 0.45, 0.01, DOOR_Z), at(rbox(0.6, 0.02, 0.9, 0.01, matM), W / 2 + T + 0.4, 0.01, DOOR_Z));
-    g.add(at(aBoard(), W / 2 + T + 0.75, 0, DOOR_Z + 1.25, -Math.PI / 2 + 0.4));
-    for (const z of [DOOR_Z - 1.6, DOOR_Z + 2.4, DOOR_Z + 3.4]) g.add(at(planter(z * 7 + 3), W / 2 + T + 0.3, 0, z, Math.PI / 2));
-    for (const x of [-3.6, -1.6, 1.8, 3.8]) g.add(at(planter(x * 5 + 11), x, 0, D / 2 + T + 0.3));
+    // Menu board against the wall beside the door, planters along the walls: all out of the guests' way.
+    g.add(this.solid(at(aBoard(), W / 2 + T + 0.3, 0, DOOR_Z + 1.55, -Math.PI / 2 + 0.25), 0.32));
+    for (const z of [DOOR_Z - 1.6, DOOR_Z + 2.6, DOOR_Z + 3.6]) g.add(this.solid(at(planter(z * 7 + 3), W / 2 + T + 0.3, 0, z, Math.PI / 2), 0.28, 1.0));
+    for (const x of [-3.6, -1.6, 1.8, 3.8]) g.add(this.solid(at(planter(x * 5 + 11), x, 0, D / 2 + T + 0.3), 0.28, 1.0));
     void woodM;
     this.root.add(g);
   }
@@ -728,38 +734,40 @@ export class City {
       make(x, x + 7 + rand() * 2, z - 7, z, 9 + Math.floor(rand() * 6), rand() < 0.6 ? "glass" : "concrete", "+z");
     }
     // The little yard beside the cafe's window: a tree, bins and a bike.
-    this.root.add(at(tree(3), -7.0, 0, 0.5), at(bicycle("#3f5d4a"), -6.4, 0, 2.6, 0.4));
-    this.root.add(at(group(at(rbox(0.5, 0.8, 0.5, 0.05, mat("bin", () => std("#4a6a5a", 0.6))), 0, 0.4, 0), at(rbox(0.5, 0.8, 0.5, 0.05, mat("bin2", () => std("#6a6a6a", 0.6))), 0.6, 0.4, 0)), -7.6, 0, -3.0));
+    this.root.add(this.solid(at(tree(3), -7.0, 0, 0.5), 0.3), this.solid(at(bicycle("#3f5d4a"), -6.4, 0, 2.6, 0.4), 0.3, 1.0));
+    this.root.add(this.solid(at(group(at(rbox(0.5, 0.8, 0.5, 0.05, mat("bin", () => std("#4a6a5a", 0.6))), 0, 0.4, 0), at(rbox(0.5, 0.8, 0.5, 0.05, mat("bin2", () => std("#6a6a6a", 0.6))), 0.6, 0.4, 0)), -7.6, 0, -3.0), 0.4, 1.1));
     void W;
   }
 
   buildStreetLife(XR, ZF) {
     const { W, D } = this.shop;
     // Trees and lamps along both kerbs near the cafe, a bus stop, bikes, a hydrant, benches.
-    const kerbR = XR - 0.5, kerbF = ZF - 0.5;
+    // Street furniture stands in a strip along the kerb; people walk between it and the buildings.
+    const kerbR = XR - 0.35, kerbF = ZF - 0.35;
     // (No trees on the kerbs right in front of the shop: they would stand between the camera and the room.)
-    for (const z of [-18, -11, -6]) this.root.add(at(tree(z + 40), kerbR, 0, z));
-    for (const x of [-26, -19, -12.5]) this.root.add(at(tree(x + 60), x, 0, kerbF));
-    for (const z of [-14, -7.5, -1]) this.addLamp(at(streetLamp(), kerbR + 0.2, 0, z, -Math.PI / 2));
-    for (const x of [-22, -15.5, -8.5, -1.5]) this.addLamp(at(streetLamp(), x, 0, kerbF + 0.2, Math.PI));
-    this.addLamp(at(streetLamp(), XR - 0.3, 0, ZF - 0.3, -Math.PI * 0.75));
+    for (const z of [-18, -11, -6]) this.root.add(this.solid(at(tree(z + 40), kerbR, 0, z), 0.3));
+    for (const x of [-26, -19, -12.5]) this.root.add(this.solid(at(tree(x + 60), x, 0, kerbF), 0.3));
+    for (const z of [-14, -7.5, -1]) this.addLamp(at(streetLamp(), kerbR + 0.05, 0, z, Math.PI / 2));
+    for (const x of [-22, -15.5, -8.5, -1.5]) this.addLamp(at(streetLamp(), x, 0, kerbF + 0.05, 0));
+    this.addLamp(at(streetLamp(), XR - 0.25, 0, ZF - 0.25, Math.PI * 0.25));
     // Across the roads.
     const farR = XR + ROAD + 0.5, farF = ZF + ROAD + 0.5;
-    for (const z of [-16, -9, -2.5]) this.root.add(at(tree(z + 80), farR, 0, z));
-    for (const x of [-20, -13, -7]) this.root.add(at(tree(x + 90), x, 0, farF));
-    for (const z of [-12, -5]) this.addLamp(at(streetLamp(), farR - 0.2, 0, z, Math.PI / 2));
-    for (const x of [-17, -10, -3]) this.addLamp(at(streetLamp(), x, 0, farF - 0.2, 0));
-    this.root.add(at(busStop(), farR + 0.9, 0, 1.0, -Math.PI / 2));
-    this.root.add(at(bench(), -W / 2 - 1.6, 0, kerbF - 0.2, Math.PI));
-    this.root.add(at(bench(), farR + 1.2, 0, -7.5, -Math.PI / 2));
-    for (let i = 0; i < 3; i++) this.root.add(at(bicycle(["#c9573f", "#2f3b55", "#e2b13a"][i]), XR - 0.6, 0, -2.2 - i * 0.5, Math.PI / 2));
-    this.root.add(at(hydrant(), XR - 0.4, 0, -6.2));
+    for (const z of [-16, -9, -2.5]) this.root.add(this.solid(at(tree(z + 80), farR, 0, z), 0.3));
+    for (const x of [-20, -13, -7]) this.root.add(this.solid(at(tree(x + 90), x, 0, farF), 0.3));
+    for (const z of [-12, -5]) this.addLamp(at(streetLamp(), farR - 0.15, 0, z, -Math.PI / 2));
+    for (const x of [-17, -10, -3]) this.addLamp(at(streetLamp(), x, 0, farF - 0.15, Math.PI));
+    this.root.add(this.solid(at(busStop(), farR + 0.15, 0, 1.0, -Math.PI / 2), 0.5, 2.6));
+    this.root.add(this.solid(at(bench(), -W / 2 - 1.6, 0, ZF - 0.45, Math.PI), 0.3, 1.4));
+    this.root.add(this.solid(at(bench(), farR + 0.2, 0, -7.5, -Math.PI / 2), 0.3, 1.4));
+    // Bikes parked one behind the other along the kerb.
+    for (let i = 0; i < 3; i++) this.root.add(this.solid(at(bicycle(["#c9573f", "#2f3b55", "#e2b13a"][i]), XR - 0.4, 0, -2.3 - i * 1.15, Math.PI / 2), 0.25, 1.0));
+    this.root.add(this.solid(at(hydrant(), XR - 0.35, 0, -6.6), 0.15));
     // The far corner: a little park with grass, trees and a bench.
     const grass = shadowed(new THREE.Mesh(new THREE.PlaneGeometry(14, 14), std("#7f9a62", 0.95)), false, true);
     grass.rotation.x = -Math.PI / 2; grass.position.set(XR + ROAD + SW + 8, 0.005, ZF + ROAD + SW + 8);
     this.root.add(grass);
     for (let i = 0; i < 6; i++) this.root.add(at(tree(200 + i), XR + ROAD + SW + 2 + (i % 3) * 4.5, 0, ZF + ROAD + SW + 2.5 + Math.floor(i / 3) * 5));
-    this.root.add(at(bench(), XR + ROAD + SW + 4, 0, ZF + ROAD + SW + 0.6));
+    this.root.add(this.solid(at(bench(), XR + ROAD + SW + 4, 0, ZF + ROAD + SW + 0.6), 0.3, 1.4));
     // Traffic lights on the four corners of the crossing.
     const corners = [
       [XR - 0.35, ZF - 0.35, Math.PI, "ns"], [XR + ROAD + 0.35, ZF + ROAD + 0.35, 0, "ns"],
@@ -768,13 +776,26 @@ export class City {
     for (const [x, z, ry, axis] of corners) {
       const light = at(trafficLight(), x, 0, z, ry);
       light.userData.axis = axis;
+      this.solid(light, 0.15);
       this.signals.push(light);
       this.root.add(light);
     }
     void D;
   }
 
-  addLamp(lamp) { this.lamps.push(lamp); this.root.add(lamp); }
+  addLamp(lamp) { this.lamps.push(lamp); this.root.add(this.solid(lamp, 0.15)); }
+
+  // Mark something passers-by must step round: circles of radius `r` along the object's own x axis (`length`).
+  // `when` (optional) says whether it is there right now (the busker only stands outside during his event).
+  solid(obj, r, length = 0, when = null) {
+    const n = length > 2 * r ? Math.ceil((length - 2 * r) / r) + 1 : 1;
+    const c = Math.cos(obj.rotation.y), s = Math.sin(obj.rotation.y);
+    for (let i = 0; i < n; i++) {
+      const u = n === 1 ? 0 : -length / 2 + r + (length - 2 * r) * i / (n - 1);
+      this.obstacles.push({ x: obj.position.x + u * c, z: obj.position.z - u * s, r, when });
+    }
+    return obj;
+  }
 
   buildCars(XR, ZF) {
     const cx = XR + ROAD / 2, cz = ZF + ROAD / 2;
@@ -805,8 +826,9 @@ export class City {
   // People going by on the pavements (not customers: those are the cafe's own).
   buildWalkers(XR, ZF) {
     const { W, D } = this.shop;
-    const near = XR - 0.65, front = ZF - 0.7;
-    const farR = XR + ROAD + 1.2, farF = ZF + ROAD + 1.2;
+    // Lanes between the shop-side lane (guests) and the kerb strip (furniture).
+    const near = XR - 1.3, front = ZF - 1.3;
+    const farR = XR + ROAD + 1.4, farF = ZF + ROAD + 1.4;
     const P = (x, z) => new THREE.Vector3(x, 0, z);
     this.routes = [
       [P(near, -FAR + 4), P(near, front), P(-FAR + 4, front)],
@@ -879,6 +901,38 @@ export class City {
     }
   }
 
+  // Which way to walk: toward the next point, bending round furniture, the busker and other people just ahead.
+  // Everyone keeps to their own right of what's in front of them, so two people never mirror each other.
+  steer(w, pos, ux, uz, movers) {
+    let ax = ux, az = uz;
+    const look = 1.5, gap = 0.28;
+    const consider = (ox, oz, r) => {
+      const rx = ox - pos.x, rz = oz - pos.z;
+      const ahead = rx * ux + rz * uz;
+      if (ahead < -0.05 || ahead > look + r) return;
+      const side = rx * uz - rz * ux; // > 0: the thing is on our left
+      const clear = r + gap;
+      if (Math.abs(side) >= clear) return;
+      const away = side > 0.02 ? -1 : 1; // pass it on our right unless it's already on our right
+      const k = (1 - Math.abs(side) / clear) * (1 - Math.max(0, ahead - r) / look) * 2.4;
+      ax += uz * away * k; az -= ux * away * k;
+    };
+    for (const o of this.obstacles) if (!o.when || o.when()) consider(o.x, o.z, o.r);
+    for (const other of this.walkers) if (other !== w) consider(other.fig.position.x, other.fig.position.z, 0.2);
+    for (const m of movers) if (m.fig.visible && m.fig.parent) consider(m.fig.position.x, m.fig.position.z, 0.2);
+    const len = Math.hypot(ax, az) || 1;
+    return [ax / len, az / len];
+  }
+
+  // Never stand inside a piece of furniture.
+  pushOut(pos) {
+    for (const o of this.obstacles) {
+      if (o.when && !o.when()) continue;
+      const dx = pos.x - o.x, dz = pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + 0.18;
+      if (d < min && d > 1e-4) { pos.x = o.x + dx / d * min; pos.z = o.z + dz / d * min; }
+    }
+  }
+
   update(t, dt, movers = []) {
     this.updateWeather(dt, t);
     // Lights.
@@ -923,8 +977,10 @@ export class City {
       const dx = target.x - pos.x, dz = target.z - pos.z, d = Math.hypot(dx, dz);
       if (d < 0.1) { w.path.shift(); continue; }
       const step = Math.min(d, w.speed * dt);
-      pos.x += dx / d * step; pos.z += dz / d * step;
-      let diff = Math.atan2(dx, dz) - w.fig.rotation.y;
+      const [mx, mz] = this.steer(w, pos, dx / d, dz / d, movers);
+      pos.x += mx * step; pos.z += mz * step;
+      this.pushOut(pos);
+      let diff = Math.atan2(mx, mz) - w.fig.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       w.fig.rotation.y += diff * Math.min(1, dt * 8);
       w.walking = true;

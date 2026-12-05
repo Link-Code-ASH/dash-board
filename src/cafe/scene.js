@@ -579,10 +579,10 @@ const PICKUP = new THREE.Vector3(STATION.handoff.x, 0, BAR_Z + 0.8);
 // Outside: the pavement along the shop front. Guests walk in from either end, through the door.
 const OUTSIDE_DOOR = new THREE.Vector3(W / 2 + 0.7, 0, DOOR_Z);
 export const WALK_X = W / 2 + 1.25; // pavement along the right-hand shop front
-export const WALK_Z = D / 2 + 1.25; // pavement along the front
+export const WALK_Z = D / 2 + 1.0; // pavement along the front (passers-by walk further out, furniture by the kerb)
 const STREET = {
   north: [new THREE.Vector3(WALK_X, 0, -D / 2 - 6), new THREE.Vector3(WALK_X, 0, DOOR_Z)],
-  south: [new THREE.Vector3(-W / 2 - 6, 0, WALK_Z + 0.3), new THREE.Vector3(WALK_X - 0.2, 0, WALK_Z), new THREE.Vector3(WALK_X, 0, DOOR_Z)],
+  south: [new THREE.Vector3(-W / 2 - 6, 0, WALK_Z + 0.15), new THREE.Vector3(WALK_X - 0.2, 0, WALK_Z), new THREE.Vector3(WALK_X, 0, DOOR_Z)],
 };
 const WALK_SPEED = 1.05; // metres per second
 

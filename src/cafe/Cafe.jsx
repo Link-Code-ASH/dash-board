@@ -620,7 +620,7 @@ function CafeGame() {
         <aside className={`cf-panel${open ? "" : " is-folded"}`} ref={panelRef}>
           <div className="cf-tabs" role="tablist">
             {tabs.map(([id, label, Icon, count]) => (
-              <button key={id} role="tab" aria-selected={open && tab === id} onClick={() => { sfx("pop"); if (open && tab === id) setOpen(false); else { setTab(id); setOpen(true); } }}>
+              <button key={id} role="tab" aria-selected={open && tab === id} onClick={() => { sfx("click"); if (open && tab === id) setOpen(false); else { setTab(id); setOpen(true); } }}>
                 <Icon size={17} strokeWidth={2.6} /><span>{label}</span>
                 {count > 0 && <i className="cf-dot">{count}</i>}
               </button>
