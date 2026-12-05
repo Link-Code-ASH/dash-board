@@ -121,7 +121,7 @@ const LOOK = {
 function Badge({ icon: Icon, color, locked = false }) {
   return (
     <span className={`cf-ico${locked ? " is-locked" : ""}`} style={{ "--hue": color }}>
-      {locked ? <Lock size={16} strokeWidth={2.2} /> : <Icon size={18} strokeWidth={2.1} />}
+      {locked ? <Lock size={18} strokeWidth={2.6} /> : <Icon size={21} strokeWidth={2.4} />}
     </span>
   );
 }
@@ -129,9 +129,21 @@ function Badge({ icon: Icon, color, locked = false }) {
 // How far the line is toward its next ×2 upgrade (1, 10, 25, 50, 100 owned).
 function milestone(have) {
   const next = TIER_OWN.find((n) => n > have);
-  if (!next) return 1;
+  if (!next) return { share: 1, label: "MAX" };
   const prev = [0, ...TIER_OWN].filter((n) => n <= have).at(-1);
-  return (have - prev) / (next - prev);
+  return { share: (have - prev) / (next - prev), label: `${have}/${next}` };
+}
+
+// The game's rounded display font, loaded once when the cafe opens.
+function useGameFont() {
+  useEffect(() => {
+    if (document.getElementById("cf-font")) return;
+    const link = document.createElement("link");
+    link.id = "cf-font";
+    link.rel = "stylesheet";
+    link.href = "https://fonts.googleapis.com/css2?family=Jua&display=swap";
+    document.head.appendChild(link);
+  }, []);
 }
 
 function StaffList({ save, live, step, onBuy }) {
@@ -157,7 +169,7 @@ function StaffList({ save, live, step, onBuy }) {
                   {have > 0 && <span className="cf-lv">{have}</span>}
                 </span>
                 {have > 0
-                  ? <span className="cf-line-sub"><span className="cf-bar"><i style={{ width: `${Math.round(milestone(have) * 100)}%` }} /></span><span className="cf-rate">+{won(r.lines[line.id] || 0)}/초</span></span>
+                  ? <span className="cf-line-sub"><span className="cf-bar"><i style={{ width: `${Math.round(milestone(have).share * 100)}%` }} /><span>{milestone(have).label}</span></span><span className="cf-rate">+{won(r.lines[line.id] || 0)}/초</span></span>
                   : <span className="cf-line-sub"><span className="cf-rate">+{won(line.rate)}/초</span></span>}
               </span>
               <span className="cf-buy">
@@ -230,6 +242,7 @@ function TownCard({ live, onMove }) {
 }
 
 function CafeGame() {
+  useGameFont();
   const { save, ready, status, welcome, store } = useCafeStore();
   const now = useNow();
   const sceneRef = useRef(null);
@@ -323,6 +336,9 @@ function CafeGame() {
     setNotice(`새 동네 오픈! 별 +${next.stars - before}`);
   };
   const rushLeft = rush ? Math.ceil((live.rush.until - now) / 1000) : 0;
+  // The next thing to unlock, shown as a bar under the money.
+  const nextLine = STAFF.find((line) => !owned(live, line.id));
+  const goal = nextLine ? { line: nextLine, icon: LOOK[nextLine.id][0], color: LOOK[nextLine.id][1], share: Math.min(1, live.cash / price(nextLine, 0, 1)) } : null;
   const tabs = [["staff", "직원", Users, 0], ["upgrades", "업그레이드", ArrowBigUpDash, offerCount], ["town", "이사", Store, 0]];
   const synced = !/실패|필요|이 기기에 저장/.test(status || "");
 
@@ -337,19 +353,25 @@ function CafeGame() {
         <header className="cf-hud">
           <div className="cf-hud-top">
             <span className="cf-stage-name">{stage.name}</span>
-            <span className="cf-stars" title="명성 별"><Star size={12} strokeWidth={2.4} />{live.stars}</span>
+            <span className="cf-stars" title="명성 별"><Star size={13} strokeWidth={2.4} />{live.stars}</span>
             <span className="cf-sync" title={status}>{synced ? <Cloud size={13} /> : <CloudOff size={13} />}</span>
           </div>
           <div className="cf-hud-money"><span className="cf-coin" aria-hidden="true">₩</span><b>{won(live.cash)}</b></div>
           <div className="cf-hud-rate">
-            <span>+{won(r.perSec * (rush ? live.rush.x : 1))}/초</span>
-            {rush && <span className="cf-rush"><Zap size={12} strokeWidth={2.4} />×{live.rush.x} {rushLeft}초</span>}
+            <span className="cf-income"><TrendingUp size={14} strokeWidth={2.6} />{won(r.perSec * (rush ? live.rush.x : 1))}/초</span>
+            {rush && <span className="cf-rush"><Zap size={13} strokeWidth={2.6} />×{live.rush.x} {rushLeft}초</span>}
           </div>
+          {goal && (
+            <div className="cf-goal" title={goal.line.name}>
+              <span className="cf-goal-ico" style={{ "--hue": goal.color }}><goal.icon size={14} strokeWidth={2.6} /></span>
+              <span className="cf-goal-bar"><i style={{ width: `${Math.round(goal.share * 100)}%` }} /></span>
+            </div>
+          )}
         </header>
 
         <div className="cf-corner">
-          {regular && <button className="cf-regular" onClick={serve}><Sparkles size={15} />단골 손님!</button>}
-          <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={17} /></button>
+          {regular && <button className="cf-regular" onClick={serve}><Sparkles size={18} strokeWidth={2.4} />단골 손님!</button>}
+          <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={20} strokeWidth={2.4} /></button>
         </div>
 
         {(welcome || notice) && (
@@ -368,7 +390,7 @@ function CafeGame() {
           <div className="cf-tabs" role="tablist">
             {tabs.map(([id, label, Icon, count]) => (
               <button key={id} role="tab" aria-selected={open && tab === id} onClick={() => { if (open && tab === id) setOpen(false); else { setTab(id); setOpen(true); } }}>
-                <Icon size={16} strokeWidth={2.2} /><span>{label}</span>
+                <Icon size={17} strokeWidth={2.6} /><span>{label}</span>
                 {count > 0 && <i className="cf-dot">{count}</i>}
               </button>
             ))}

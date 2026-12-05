@@ -1,17 +1,25 @@
-/* Cafe: the shop fills the screen and the controls float on it like a game HUD.
-   Warm cream panels with a pressed-down edge, icon badges, price pills. No left-edge accents, no confetti; numbers never scale. */
+/* Cafe: the shop fills the screen and the controls float on it like a cosy game HUD.
+   Chunky outlined pieces (dark walnut outline, cream fill, a solid bottom edge), a rounded display font (Jua),
+   bright price buttons. No left-edge accents, no confetti; numbers never scale. */
 html body #root .hub-app .cf-room {
-  --ink: #2f2a27;
-  --muted: #7b7570;
-  --line: rgba(47, 42, 39, 0.1);
-  --soft: rgba(47, 42, 39, 0.05);
-  --glass: rgba(253, 249, 242, 0.92);
-  --edge: #e6dac7;
-  --wood: #5a3e2b;
-  --green: #3f7d55;
-  --gold: #d9a23c;
+  --ink: #3b2a1e;
+  --muted: #8c7a68;
+  --outline: #4a3426;
+  --cream: #fff8ec;
+  --tan: #f2e4cc;
+  --tan-2: #e7d3b2;
+  --green: #5bb05a;
+  --green-dark: #3b7f3a;
+  --gold: #f2c14e;
+  --gold-dark: #c68f22;
+  --red: #e5533d;
+  --soft: rgba(74, 52, 38, 0.08);
   color: var(--ink);
   min-width: 0;
+  /* HUB forces var(--hub-font-body) on every element; redefining it here gives the game its own font. */
+  --hub-font-body: "Jua", "Pretendard HUB", system-ui, sans-serif;
+  font-family: var(--hub-font-body);
+  font-weight: 400;
 
   & *, & *::before, & *::after { box-sizing: border-box; }
   & h1, & h2, & p { margin: 0; text-shadow: none; transform: none; }
@@ -26,6 +34,7 @@ html body #root .hub-app .cf-room {
     cursor: pointer;
   }
   & button:disabled { cursor: default; }
+  & svg { display: block; flex: none; }
 
   /* The game area: one big stage with everything floating on it. */
   & .cf-game {
@@ -34,18 +43,20 @@ html body #root .hub-app .cf-room {
     border-radius: 20px;
     overflow: hidden;
     background: #ebe5dc;
-    border: 1px solid var(--line);
+    border: 1px solid rgba(74, 52, 38, 0.12);
     user-select: none;
     -webkit-user-select: none;
   }
-  & .cf-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+  & .cf-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 16px; }
   & .cf-stage { position: absolute; inset: 0; cursor: pointer; }
   & .cf-stage canvas { display: block; width: 100% !important; height: 100% !important; }
-  & .cf-stage-error { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; }
+  & .cf-stage-error { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 15px; }
 
-  & .cf-hud, & .cf-panel, & .cf-toast, & .cf-regular, & .cf-round {
-    backdrop-filter: blur(12px) saturate(1.15);
-    -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  /* A chunky game piece: outline, cream fill, a solid edge underneath. */
+  & .cf-hud, & .cf-panel, & .cf-round, & .cf-toast {
+    border: 2.5px solid var(--outline);
+    background: var(--cream);
+    box-shadow: 0 4px 0 var(--outline), 0 12px 24px rgba(59, 42, 30, 0.18);
   }
 
   /* Top-left: shop name, stars, money and income. */
@@ -55,97 +66,134 @@ html body #root .hub-app .cf-room {
     left: 14px;
     display: flex;
     flex-direction: column;
-    gap: 7px;
-    padding: 11px 16px 12px 13px;
-    border-radius: 18px;
-    background: var(--glass);
-    border: 1px solid var(--edge);
-    box-shadow: 0 3px 0 var(--edge), 0 10px 26px rgba(74, 52, 38, 0.12);
+    gap: 8px;
+    padding: 10px 16px 12px 12px;
+    border-radius: 20px;
     pointer-events: none;
     max-width: calc(100% - 28px);
   }
   & .cf-hud-top { display: flex; align-items: center; gap: 6px; line-height: 1; }
-  & .cf-stage-name { font-size: 12.5px; font-weight: 700; color: var(--wood); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 3px; }
-  & .cf-sync { display: grid; place-items: center; width: 20px; height: 20px; color: var(--muted); pointer-events: auto; & svg { display: block; } }
-  & .cf-hud-money { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
-  & .cf-hud-money b { font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -0.01em; color: var(--ink); }
-  & .cf-coin {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 30px;
-    height: 30px;
-    border-radius: 999px;
-    background: linear-gradient(180deg, #f2c661, #d9a23c);
-    box-shadow: inset 0 -2px 0 rgba(122, 82, 20, 0.35), 0 1px 2px rgba(122, 82, 20, 0.3);
-    color: #fff;
-    font-size: 15px;
-    font-weight: 800;
-    line-height: 1;
-    text-shadow: 0 1px 0 rgba(122, 82, 20, 0.35);
-  }
-  & .cf-hud-rate { display: flex; align-items: center; gap: 6px; padding-left: 3px; font-size: 13px; font-weight: 700; color: var(--green); line-height: 1; font-variant-numeric: tabular-nums; }
-  & .cf-rush {
+  & .cf-stage-name {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
-    height: 20px;
-    padding: 0 7px;
+    height: 24px;
+    padding: 0 10px;
     border-radius: 999px;
-    background: #d0613f;
-    color: #fff;
-    font-size: 11.5px;
-    & svg { display: block; flex: none; }
+    background: var(--outline);
+    color: var(--cream);
+    font-size: 13px;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   & .cf-stars {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 3px;
-    height: 20px;
-    padding: 0 7px;
+    height: 24px;
+    padding: 0 9px 0 7px;
     border-radius: 999px;
-    background: #fbefd2;
-    color: #8a6424;
-    font-size: 11.5px;
-    font-weight: 800;
+    border: 2px solid var(--gold-dark);
+    background: #fff0c4;
+    color: #8a5a10;
+    font-size: 14px;
     line-height: 1;
-    & svg { display: block; flex: none; fill: currentColor; }
+    & svg { fill: var(--gold); color: var(--gold-dark); }
+  }
+  & .cf-sync { display: grid; place-items: center; width: 22px; height: 22px; color: var(--muted); pointer-events: auto; }
+  & .cf-hud-money { display: flex; align-items: center; gap: 9px; font-variant-numeric: tabular-nums; }
+  & .cf-hud-money b {
+    font-size: 36px;
+    font-weight: 400;
+    line-height: 1;
+    color: var(--ink);
+    letter-spacing: 0.01em;
+  }
+  & .cf-coin {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 2.5px solid var(--gold-dark);
+    background: radial-gradient(circle at 35% 30%, #ffe38a, var(--gold) 60%, #e4a93a);
+    box-shadow: 0 2px 0 var(--gold-dark);
+    color: #fff;
+    font-size: 17px;
+    line-height: 1;
+    text-shadow: 0 1px 0 var(--gold-dark), 0 -1px 0 var(--gold-dark), 1px 0 0 var(--gold-dark), -1px 0 0 var(--gold-dark);
+  }
+  & .cf-hud-rate { display: flex; align-items: center; gap: 6px; line-height: 1; font-variant-numeric: tabular-nums; }
+  & .cf-income, & .cf-rush {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: 15px;
+    line-height: 1;
+    color: #fff;
+  }
+  & .cf-income { background: var(--green); box-shadow: inset 0 -3px 0 var(--green-dark); }
+  & .cf-rush { background: var(--red); box-shadow: inset 0 -3px 0 #a8321f; }
+
+  & .cf-goal { display: flex; align-items: center; gap: 6px; }
+  & .cf-goal-ico {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    border: 2px solid var(--outline);
+    background: color-mix(in srgb, var(--hue) 22%, #fff);
+    color: color-mix(in srgb, var(--hue) 80%, #000);
+  }
+  & .cf-goal-bar {
+    position: relative;
+    flex: 1;
+    min-width: 120px;
+    height: 14px;
+    border-radius: 999px;
+    border: 2px solid var(--outline);
+    background: var(--tan);
+    overflow: hidden;
+    & i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(180deg, #8fd88e, var(--green)); transition: width 0.3s ease; }
   }
 
   /* Top-right of the free area: the regular customer and the view reset. */
-  & .cf-corner { position: absolute; top: 14px; right: 14px; display: flex; align-items: center; gap: 8px; }
+  & .cf-corner { position: absolute; top: 14px; right: 390px; display: flex; align-items: center; gap: 10px; }
   & .cf-round {
     display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     border-radius: 999px;
-    border: 1px solid var(--edge);
-    background: var(--glass);
-    color: var(--wood);
-    box-shadow: 0 3px 0 var(--edge), 0 6px 16px rgba(74, 52, 38, 0.1);
-    & svg { display: block; }
+    color: var(--outline);
     &:hover { background: #fff; }
+    &:active { box-shadow: 0 1px 0 var(--outline); }
   }
   & .cf-regular {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 7px;
-    height: 40px;
-    padding: 0 16px;
-    border: 0;
+    height: 44px;
+    padding: 0 18px;
+    border: 2.5px solid var(--outline);
     border-radius: 999px;
-    background: linear-gradient(180deg, #f2c661, #dfa743);
-    color: #5a3c0e;
-    font-size: 14px;
-    font-weight: 800 !important;
+    background: linear-gradient(180deg, #ffd66b, var(--gold));
+    color: var(--outline);
+    font-size: 17px;
     line-height: 1;
-    box-shadow: 0 3px 0 #b07f2a, 0 6px 16px rgba(176, 127, 42, 0.3);
+    box-shadow: 0 4px 0 var(--outline), 0 10px 22px rgba(198, 143, 34, 0.35);
     animation: cf-glow 2.4s ease-in-out infinite;
-    & svg { flex: none; display: block; }
+    &:active { box-shadow: 0 1px 0 var(--outline); }
   }
 
   /* Toasts: top centre. */
@@ -155,35 +203,29 @@ html body #root .hub-app .cf-room {
     align-items: center;
     justify-content: center;
     gap: 10px;
-    min-height: 40px;
-    padding: 8px 16px;
+    min-height: 44px;
+    padding: 8px 18px;
     border-radius: 999px;
-    background: var(--glass);
-    border: 1px solid var(--edge);
-    font-size: 14px;
-    font-weight: 650;
-    line-height: 1.3;
+    font-size: 16px;
+    line-height: 1.25;
     text-align: center;
-    box-shadow: 0 3px 0 var(--edge), 0 6px 18px rgba(74, 52, 38, 0.1);
     pointer-events: auto;
-    & > span { display: inline-flex; align-items: center; gap: 6px; }
-    & svg { display: block; flex: none; }
-    & b { color: var(--green); }
+    & > span { display: inline-flex; align-items: center; gap: 7px; }
+    & b { font-weight: 400; color: var(--green-dark); }
   }
-  & .cf-toast:has(.cf-icon) { padding-right: 6px; }
+  & .cf-toast:has(.cf-icon) { padding-right: 7px; }
   & .cf-icon {
     display: grid;
     place-items: center;
     flex: none;
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     padding: 0;
     border: 0;
     border-radius: 999px;
-    background: transparent;
-    color: var(--muted);
-    &:hover { background: var(--soft); color: var(--ink); }
-    & svg { display: block; }
+    background: var(--tan);
+    color: var(--outline);
+    &:hover { background: var(--tan-2); }
   }
 
   /* Gains float up from where you clicked (opacity and position only). */
@@ -191,12 +233,12 @@ html body #root .hub-app .cf-room {
   & .cf-pop {
     position: absolute;
     translate: -50% -100%;
-    font-size: 17px;
-    font-weight: 800;
-    color: #fff;
+    font-size: 24px;
+    color: #ffe38a;
     line-height: 1;
     white-space: nowrap;
-    text-shadow: 0 1px 0 rgba(90, 60, 14, 0.6), 0 0 10px rgba(74, 52, 38, 0.3);
+    -webkit-text-stroke: 5px var(--outline);
+    paint-order: stroke fill;
     font-variant-numeric: tabular-nums;
     animation: cf-pop 0.9s cubic-bezier(.2, .7, .2, 1) forwards;
   }
@@ -207,217 +249,259 @@ html body #root .hub-app .cf-room {
     position: absolute;
     left: 0;
     top: 0;
-    margin-top: -8px;
-    padding: 6px 10px;
-    border-radius: 12px;
-    background: #fffdf8;
-    border: 1px solid var(--edge);
-    box-shadow: 0 2px 0 var(--edge), 0 4px 12px rgba(74, 52, 38, 0.12);
-    color: var(--ink);
-    font-size: 12.5px;
-    font-weight: 650;
-    line-height: 1.2;
-    white-space: nowrap;
+    margin-top: -12px;
     opacity: 0;
-    transition: opacity 0.25s ease;
-    &::after {
-      content: "";
-      position: absolute;
-      left: calc(50% - 5px);
-      bottom: -6px;
-      width: 10px;
-      height: 10px;
-      background: #fffdf8;
-      border-right: 1px solid var(--edge);
-      border-bottom: 1px solid var(--edge);
-      rotate: 45deg;
-    }
+    transition: opacity 0.2s ease;
     &.is-on { opacity: 1; }
   }
+  & .cf-bubble-in {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px 7px;
+    border-radius: 16px;
+    border: 2.5px solid var(--outline);
+    background: #fff;
+    box-shadow: 0 3px 0 var(--outline);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1;
+    white-space: nowrap;
+    transform-origin: 50% 100%;
+    & svg { color: #c0644a; }
+    &::before, &::after {
+      content: "";
+      position: absolute;
+      left: calc(50% - 8px);
+      width: 0;
+      height: 0;
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+    }
+    &::before { bottom: -13px; border-top: 11px solid var(--outline); }
+    &::after { bottom: -8px; border-top: 9px solid #fff; left: calc(50% - 6px); border-left-width: 6px; border-right-width: 6px; }
+  }
+  & .cf-bubble.is-on .cf-bubble-in { animation: cf-bubble-pop 0.32s cubic-bezier(.3, 1.6, .5, 1) both; }
+  & .cf-bubble.is-staff .cf-bubble-in {
+    background: #e9f6e3;
+    border-color: #2f5a35;
+    box-shadow: 0 3px 0 #2f5a35;
+    color: #234a29;
+    & svg { color: #3b7f3a; }
+    &::before { border-top-color: #2f5a35; }
+    &::after { border-top-color: #e9f6e3; }
+  }
+  & .cf-bubble.is-order .cf-bubble-in { background: #fff4d6; & svg { color: #8a5a3c; } &::after { border-top-color: #fff4d6; } }
+  & .cf-bubble.is-love .cf-bubble-in svg { color: var(--red); fill: var(--red); }
 
   /* Right: the shop panel (tabs + list), folds down to its tabs. */
   & .cf-panel {
     position: absolute;
     top: 14px;
     right: 14px;
-    max-height: calc(100% - 28px);
-    width: 360px;
+    max-height: calc(100% - 32px);
+    width: 362px;
     display: flex;
     flex-direction: column;
-    border-radius: 20px;
-    background: var(--glass);
-    border: 1px solid var(--edge);
-    box-shadow: 0 4px 0 var(--edge), 0 12px 30px rgba(74, 52, 38, 0.14);
+    border-radius: 24px;
     overflow: hidden;
   }
-  & .cf-corner { right: 388px; }
-  & .cf-tabs { display: flex; align-items: center; gap: 4px; padding: 8px; }
+  & .cf-tabs { display: flex; align-items: center; gap: 6px; padding: 10px 8px 8px 10px; }
   & .cf-tabs button[role="tab"] {
     position: relative;
-    flex: 1;
+    flex: 1 1 auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    height: 38px;
+    gap: 5px;
+    height: 42px;
     padding: 0 8px;
-    border: 0;
-    border-radius: 12px;
-    background: transparent;
-    color: var(--muted);
-    font-size: 13.5px;
-    font-weight: 750 !important;
+    border: 2.5px solid var(--outline);
+    border-radius: 14px;
+    background: var(--tan);
+    color: var(--outline);
+    font-size: 16px;
     line-height: 1;
     white-space: nowrap;
-    & svg { display: block; flex: none; }
-    &:hover { color: var(--ink); background: var(--soft); }
+    box-shadow: 0 3px 0 var(--outline);
+    &:hover { background-color: var(--tan-2); }
+    &[aria-selected="true"] {
+      background: linear-gradient(180deg, #ffb35c, #f08a2c);
+      color: #fff;
+      text-shadow: 0 1px 0 #b5561a, 0 -1px 0 #b5561a, 1px 0 0 #b5561a, -1px 0 0 #b5561a;
+    }
   }
-  & .cf-tabs button[aria-selected="true"] { background: var(--wood); color: #fff8ee; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18); }
   & .cf-dot {
+    position: absolute;
+    top: -9px;
+    right: -6px;
     display: inline-grid;
     place-items: center;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
     border-radius: 999px;
-    background: #d0613f;
+    border: 2px solid var(--outline);
+    background: var(--red);
     color: #fff;
-    font-size: 11px;
+    font-size: 12px;
     font-style: normal;
-    font-weight: 800;
     line-height: 1;
+    text-shadow: none;
     font-variant-numeric: tabular-nums;
   }
   & .cf-fold {
     display: grid;
     place-items: center;
     flex: none;
-    width: 34px;
-    height: 38px;
+    width: 28px;
+    height: 42px;
     padding: 0;
     border: 0;
-    border-radius: 12px;
+    border-radius: 10px;
     background: transparent;
-    color: var(--muted);
-    &:hover { background: var(--soft); color: var(--ink); }
-    & svg { display: block; }
+    color: var(--outline);
+    &:hover { background: var(--soft); }
   }
-  & .cf-panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 10px 10px; overscroll-behavior: contain; }
+  & .cf-panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 10px 12px; overscroll-behavior: contain; }
 
-  & .cf-seg { display: flex; gap: 4px; margin: 0 10px 6px; padding: 3px; border-radius: 12px; background: var(--soft); }
+  & .cf-seg { display: flex; gap: 6px; margin: 2px 10px 8px; }
   & .cf-seg button {
     flex: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 26px;
+    height: 30px;
     padding: 0;
-    border: 0;
-    border-radius: 9px;
+    border: 2px solid var(--tan-2);
+    border-radius: 10px;
     background: transparent;
     color: var(--muted);
-    font-size: 12.5px;
-    font-weight: 800 !important;
+    font-size: 15px;
     line-height: 1;
   }
-  & .cf-seg button[aria-checked="true"] { background: #fff; color: var(--wood); box-shadow: 0 1px 0 var(--edge), 0 1px 3px rgba(74, 52, 38, 0.12); }
+  & .cf-seg button[aria-checked="true"] { border-color: var(--outline); background: #fff; color: var(--outline); box-shadow: 0 2px 0 var(--outline); }
 
-  /* Badges: a coloured rounded square with a line icon. */
+  /* Badges: an outlined rounded square with a line icon. */
   & .cf-ico {
     display: grid;
     place-items: center;
     flex: none;
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--hue) 16%, #fff);
-    color: var(--hue);
-    box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--hue) 22%, transparent);
-    & svg { display: block; }
-    &.is-locked { background: #efe9e1; color: #b3a99c; box-shadow: none; }
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    border: 2.5px solid var(--outline);
+    background: color-mix(in srgb, var(--hue) 22%, #fff);
+    color: color-mix(in srgb, var(--hue) 80%, #000);
+    box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--hue) 30%, transparent);
+    &.is-locked { background: var(--tan); color: var(--muted); box-shadow: none; border-color: var(--tan-2); }
   }
 
-  & .cf-lines { display: flex; flex-direction: column; gap: 6px; }
+  & .cf-lines { display: flex; flex-direction: column; gap: 9px; }
   & .cf-line {
     display: flex;
     align-items: center;
     gap: 11px;
     width: 100%;
-    min-height: 62px;
-    padding: 10px 10px 10px 10px;
-    border: 1px solid var(--edge);
-    border-radius: 15px;
+    min-height: 68px;
+    padding: 10px;
+    border: 2.5px solid var(--outline);
+    border-radius: 18px;
     background: #fff;
     text-align: left;
-    box-shadow: 0 2px 0 var(--edge);
-    transition: background 0.15s, border-color 0.15s;
-    &:hover:not(:disabled) { border-color: #d9c8ae; }
-    &:active:not(:disabled) { box-shadow: 0 0 0 var(--edge); background: #fdf9f2; }
-    &:disabled { background: rgba(255, 255, 255, 0.72); opacity: 1; }
+    box-shadow: 0 3px 0 var(--outline);
+    &:hover:not(:disabled) { background: #fffdf8; }
+    &:active:not(:disabled) { box-shadow: 0 0 0 var(--outline); }
+    &:disabled { background: #fbf4e8; opacity: 1; border-color: #cdb89a; box-shadow: 0 3px 0 #cdb89a; }
   }
   & .cf-line-main { flex: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
   & .cf-line-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  & .cf-line-top b { font-size: 14.5px; font-weight: 750; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & .cf-line-top b { font-size: 17px; font-weight: 400; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   & .cf-lv {
     display: inline-grid;
     place-items: center;
     flex: none;
-    min-width: 22px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 7px;
-    background: var(--wood);
-    color: #fff8ee;
-    font-size: 11.5px;
-    font-weight: 800;
+    min-width: 26px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 8px;
+    background: var(--outline);
+    color: var(--cream);
+    font-size: 13px;
     line-height: 1;
     font-variant-numeric: tabular-nums;
   }
   & .cf-line-sub { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  & .cf-bar { flex: 1; height: 5px; border-radius: 999px; background: #efe6d8; overflow: hidden; max-width: 120px; }
-  & .cf-bar i { display: block; height: 100%; border-radius: inherit; background: var(--gold); }
-  & .cf-rate { font-size: 11.5px; font-weight: 700; color: var(--muted); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  & .cf-bar {
+    position: relative;
+    flex: 1;
+    max-width: 128px;
+    height: 14px;
+    border-radius: 999px;
+    border: 2px solid var(--outline);
+    background: var(--tan);
+    overflow: hidden;
+  }
+  & .cf-bar i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(180deg, #ffd66b, var(--gold)); }
+  & .cf-bar span {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 10.5px;
+    line-height: 1;
+    color: var(--outline);
+    font-variant-numeric: tabular-nums;
+  }
+  & .cf-rate { font-size: 13px; color: var(--green-dark); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-  /* The price pill: green when you can buy, grey when not. */
+  /* The price button: green when you can buy, tan when not. */
   & .cf-buy {
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 2px;
     flex: none;
-    min-width: 84px;
-    height: 34px;
-    padding: 0 11px;
-    border-radius: 11px;
-    background: #ece5db;
-    color: #a3988b;
-    font-size: 13.5px;
-    font-weight: 800;
+    min-width: 88px;
+    height: 44px;
+    padding: 0 10px;
+    border: 2.5px solid #cdb89a;
+    border-radius: 14px;
+    background: var(--tan);
+    color: #a8927a;
+    font-size: 17px;
     line-height: 1;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
-    & svg { display: block; flex: none; }
-    & small { font-size: 11px; font-weight: 800; opacity: 0.85; margin-right: 2px; }
+    & small { font-size: 11.5px; line-height: 1; opacity: 0.9; }
   }
-  & .is-ready .cf-buy { background: var(--green); color: #fff; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2); }
+  & .is-ready .cf-buy {
+    border-color: var(--outline);
+    background: linear-gradient(180deg, #74c973, var(--green));
+    color: #fff;
+    text-shadow: 0 1px 0 var(--green-dark), 0 -1px 0 var(--green-dark), 1px 0 0 var(--green-dark), -1px 0 0 var(--green-dark);
+    box-shadow: inset 0 -4px 0 var(--green-dark);
+  }
 
-  & .cf-upgrade-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  & .cf-upgrade-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   & .cf-upgrade {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 9px;
     padding: 10px;
-    border: 1px solid var(--edge);
-    border-radius: 15px;
+    border: 2.5px solid var(--outline);
+    border-radius: 18px;
     background: #fff;
     text-align: left;
-    box-shadow: 0 2px 0 var(--edge);
-    &:hover:not(:disabled) { border-color: #d9c8ae; }
-    &:active:not(:disabled) { box-shadow: 0 0 0 var(--edge); background: #fdf9f2; }
-    &:disabled { background: rgba(255, 255, 255, 0.72); opacity: 1; }
-    & b { font-size: 13.5px; font-weight: 750; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    & .cf-buy { width: 100%; }
+    box-shadow: 0 3px 0 var(--outline);
+    &:hover:not(:disabled) { background: #fffdf8; }
+    &:active:not(:disabled) { box-shadow: 0 0 0 var(--outline); }
+    &:disabled { background: #fbf4e8; opacity: 1; border-color: #cdb89a; box-shadow: 0 3px 0 #cdb89a; }
+    & b { font-size: 16px; font-weight: 400; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    & .cf-buy { width: 100%; height: 38px; }
   }
   & .cf-upgrade-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   & .cf-tag {
@@ -425,74 +509,83 @@ html body #root .hub-app .cf-room {
     align-items: center;
     justify-content: center;
     gap: 4px;
-    height: 24px;
-    padding: 0 9px;
+    height: 28px;
+    padding: 0 10px;
     border-radius: 999px;
-    background: #fbefd2;
-    color: #8a6424;
-    font-size: 12.5px;
-    font-weight: 800;
+    border: 2px solid var(--gold-dark);
+    background: #fff0c4;
+    color: #8a5a10;
+    font-size: 15px;
     line-height: 1;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
-    & svg { display: block; flex: none; }
+    & svg { fill: var(--gold); color: var(--gold-dark); }
   }
-  & .cf-empty { display: grid; place-items: center; height: 120px; color: #c9beb0; & svg { display: block; } }
+  & .cf-empty { display: grid; place-items: center; height: 130px; color: var(--tan-2); }
 
-  & .cf-town { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 8px 12px; text-align: center; }
-  & .cf-town-gain { display: flex; align-items: center; justify-content: center; gap: 10px; color: #d9a23c; line-height: 1; }
-  & .cf-town-gain svg { display: block; fill: currentColor; }
-  & .cf-town-gain b { font-size: 40px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+  & .cf-town { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px 8px 12px; text-align: center; }
+  & .cf-town-gain { display: flex; align-items: center; justify-content: center; gap: 10px; line-height: 1; }
+  & .cf-town-gain svg { fill: var(--gold); color: var(--gold-dark); }
+  & .cf-town-gain b { font-size: 48px; font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
   & .cf-town-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-  & .cf-town-need { font-size: 12.5px; font-weight: 650; color: var(--muted); }
-  & .cf-confirm { display: inline-flex; gap: 6px; }
+  & .cf-town-need { font-size: 14px; color: var(--muted); }
+  & .cf-confirm { display: inline-flex; gap: 8px; }
   & .cf-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 7px;
-    height: 42px;
-    padding: 0 20px;
-    border: 1px solid var(--edge);
-    border-radius: 13px;
-    background: #fff;
-    font-size: 14.5px;
-    font-weight: 800 !important;
+    height: 48px;
+    padding: 0 22px;
+    border: 2.5px solid var(--outline);
+    border-radius: 16px;
+    background: var(--tan);
+    color: var(--outline);
+    font-size: 18px;
     line-height: 1;
     white-space: nowrap;
-    box-shadow: 0 2px 0 var(--edge);
-    &:hover:not(:disabled) { background: #fdf9f2; }
-    &:disabled { opacity: 0.45; }
-    &.is-strong { background: var(--green); border-color: transparent; color: #fff; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2); }
-    & svg { display: block; flex: none; }
+    box-shadow: 0 4px 0 var(--outline);
+    &:active:not(:disabled) { box-shadow: 0 1px 0 var(--outline); }
+    &:disabled { opacity: 0.5; }
+    &.is-strong {
+      background: linear-gradient(180deg, #74c973, var(--green));
+      color: #fff;
+      text-shadow: 0 1px 0 var(--green-dark), 0 -1px 0 var(--green-dark), 1px 0 0 var(--green-dark), -1px 0 0 var(--green-dark);
+    }
   }
 
   /* Phones and narrow windows: the panel becomes a bottom sheet. */
   @media (max-width: 899px) {
     & .cf-game { height: clamp(520px, calc(100dvh - 156px), 1200px); border-radius: 16px; }
-    & .cf-hud { top: 10px; left: 10px; padding: 9px 13px 10px 10px; }
-    & .cf-hud-money b { font-size: 24px; }
-    & .cf-coin { width: 26px; height: 26px; }
+    & .cf-hud { top: 10px; left: 10px; padding: 8px 13px 10px 10px; gap: 6px; }
+    & .cf-hud-money b { font-size: 28px; }
+    & .cf-coin { width: 28px; height: 28px; font-size: 14px; }
     & .cf-corner { top: 10px; right: 10px; }
-    & .cf-panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 46%; }
-    & .cf-tabs button[role="tab"] { font-size: 13px; padding: 0 4px; }
-    & .cf-toasts { top: auto; bottom: calc(46% + 18px); }
+    & .cf-panel { top: auto; left: 8px; right: 8px; bottom: 10px; width: auto; max-height: 48%; }
+    & .cf-tabs button[role="tab"] { font-size: 15px; padding: 0 4px; }
+    & .cf-toasts { top: auto; bottom: calc(48% + 22px); }
   }
   @media (max-width: 480px) {
     & .cf-tabs button[role="tab"] svg { display: none; }
+    & .cf-stage-name { max-width: 150px; }
   }
 }
 
 @keyframes cf-glow {
-  0%, 100% { box-shadow: 0 6px 18px rgba(122, 90, 34, 0.14); }
-  50% { box-shadow: 0 6px 22px rgba(184, 135, 58, 0.34); }
+  0%, 100% { box-shadow: 0 4px 0 #4a3426, 0 8px 18px rgba(198, 143, 34, 0.25); }
+  50% { box-shadow: 0 4px 0 #4a3426, 0 8px 26px rgba(242, 193, 78, 0.6); }
 }
 @keyframes cf-pop {
-  0% { opacity: 0; transform: translateY(4px); }
+  0% { opacity: 0; transform: translateY(6px); }
   15% { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(-34px); }
+  100% { opacity: 0; transform: translateY(-40px); }
+}
+@keyframes cf-bubble-pop {
+  0% { transform: scale(0.4); }
+  100% { transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
   html body #root .hub-app .cf-room .cf-regular { animation: none; }
   html body #root .hub-app .cf-room .cf-pop { animation-duration: 0.6s; }
+  html body #root .hub-app .cf-room .cf-bubble.is-on .cf-bubble-in { animation: none; }
 }

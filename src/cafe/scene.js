@@ -12,12 +12,23 @@ import { chalkboard, flock, marble, plaster, seeded, slats, softDot, subwayTiles
 // A realistic miniature (tilt-shift diorama) of the cafe: a cut-away room on a wooden plinth, seen from a fixed
 // isometric angle. Everything is built from code (no downloads); `setLevel` shows the pieces the player has bought.
 
-const W = 7.2; // room width (x)
-const D = 6; // room depth (z)
+const W = 9; // room width (x)
+const D = 7.4; // room depth (z)
+// The floor plan was drawn for a 7.2 × 6 room; free-standing things keep their place in proportion.
+const sx = (x) => x * (W / 7.2), sz = (z) => z * (D / 6);
+// The bar sits near the back-left corner; staff work behind it on a raised wooden floor.
+const BAR_Z = -D / 2 + 1.25;
+const BAR_X = -W / 2 + 2.15; // centre of the 3.6 m bar
+const BAR_R = BAR_X + 1.8; // its right end
+const STAFF_Z = BAR_Z - 0.53;
+const STEP_H = 0.2;
+const PLATFORM = { x0: -W / 2, x1: BAR_R + 0.08, z0: -D / 2 + 0.56, z1: BAR_Z - 0.3 };
+const floorY = (x, z) => (x <= PLATFORM.x1 && z <= PLATFORM.z1 + 0.05 && z >= PLATFORM.z0 - 0.3 ? STEP_H : 0);
 const WALL_H = 3.1;
 const T = 0.16; // wall thickness
 const BAR_H = 0.8; // bar top (kept low so the staff behind it stay in view)
 const BACK_H = 0.76; // back counter top
+const WIN_Z = 1.2; // centre of the window in the left wall
 
 const mats = new Map();
 function mat(key, make) {
@@ -525,7 +536,6 @@ export function animal({ kind = "cat", outfit = null, cloth = "#3d5a4c", seed = 
   body.add(tail);
   head.rotation.z = (rand() - 0.5) * 0.12;
   body.add(head);
-  g.add(contact(0.3, 0.26, 0.3));
   g.scale.setScalar(0.95);
   if (sit) body.position.y = 0.36;
   g.userData = { legs, arms, head, body, phase: rand() * 10, sit };
@@ -549,8 +559,19 @@ const LINES = {
   ],
   alone: ["음, 향 좋다", "한 잔 더 마실까", "여기 자주 와야겠다", "조용해서 좋네"],
   bye: ["잘 마셨어요!", "또 올게요~"],
+  deliver: ["주문하신 케이크 나왔어요", "따뜻한 물 드릴게요", "서비스 쿠키예요!", "리필해 드릴게요"],
+  delivered: ["와, 감사해요!", "고마워요~", "우와!"],
+  work: ["원두 채워 놓을게요", "우유 스팀 중~", "컵 정리 끝!", "샷 추출 완료"],
 };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+// Little icons (from the Lucide set) shown at the start of some bubbles.
+const BUBBLE_ICONS = {
+  order: '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
+  love: '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>',
+  treat: '<path d="M16 13H3"/><path d="M16 17H3"/><path d="m7.2 7.9-3.388 2.5A2 2 0 0 0 3 12.01V20a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-8.654c0-2-2.44-6.026-6.44-8.026a1 1 0 0 0-1.082.057L10.4 5.6"/><circle cx="9" cy="7" r="2"/>',
+  work: '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/>',
+};
 
 // Speech bubbles drawn as HTML over the canvas, pinned above a figure's head (whole pixels, so text stays crisp).
 class Bubbles {
@@ -564,12 +585,22 @@ class Bubbles {
   }
 
   // Returns false when the room is already chatty; `force` is for replies that complete a conversation.
-  say(fig, text, t, { delay = 0, force = false } = {}) {
+  // `kind`: order, staff, love, treat, work or chat; staff kinds get the apron-green style.
+  say(fig, text, t, { delay = 0, force = false, kind = "chat" } = {}) {
     if (!fig?.visible) return false;
     if (!force && (this.list.length >= 3 || t - this.lastAt < 1.6 || this.list.some((b) => b.fig === fig))) return false;
     const el = document.createElement("div");
-    el.className = "cf-bubble";
-    el.textContent = text;
+    const staff = kind === "staff" || kind === "treat" || kind === "work" || fig.userData.role;
+    el.className = `cf-bubble is-${kind}${staff ? " is-staff" : ""}`;
+    const inner = document.createElement("div");
+    inner.className = "cf-bubble-in";
+    if (BUBBLE_ICONS[kind]) {
+      inner.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BUBBLE_ICONS[kind]}</svg>`);
+    }
+    const label = document.createElement("span");
+    label.textContent = text;
+    inner.appendChild(label);
+    el.appendChild(inner);
     this.layer.appendChild(el);
     this.list.push({ fig, el, start: t + delay, end: t + delay + 2.8, width: 0 });
     this.lastAt = t + delay;
@@ -582,6 +613,8 @@ class Bubbles {
       if (gone) b.el.remove();
       return !gone;
     });
+    // Place each bubble over its speaker; a later bubble that would cover an earlier one moves up above it.
+    const placed = [];
     for (const b of this.list) {
       const on = t >= b.start && t <= b.end;
       b.el.classList.toggle("is-on", on);
@@ -590,9 +623,15 @@ class Bubbles {
       this.point.y += 0.42;
       this.point.project(camera);
       if (this.point.z > 1) { b.el.classList.remove("is-on"); continue; }
-      if (!b.width) b.width = b.el.offsetWidth;
+      if (!b.width) { b.width = b.el.offsetWidth; b.height = b.el.offsetHeight; }
       const x = Math.round(((this.point.x + 1) / 2) * w - b.width / 2);
-      const y = Math.round(((1 - this.point.y) / 2) * h - b.el.offsetHeight);
+      let y = Math.round(((1 - this.point.y) / 2) * h - b.height);
+      for (let pass = 0; pass < 3; pass++) {
+        const hit = placed.find((o) => x < o.x + o.w + 4 && x + b.width + 4 > o.x && y < o.y + o.h + 6 && y + b.height + 6 > o.y);
+        if (!hit) break;
+        y = hit.y - b.height - 8;
+      }
+      placed.push({ x, y, w: b.width, h: b.height });
       b.el.style.transform = `translate(${x}px, ${y}px)`;
     }
   }
@@ -607,11 +646,11 @@ const GUEST_LOOKS = [
   { kind: "graycat", outfit: "scarf", cloth: "#8a9a7a" }, { kind: "dog", outfit: "dress", cloth: "#b49ac2" },
   { kind: "bear", outfit: "scarf", cloth: "#c9a86a" }, { kind: "cat", outfit: "sweater", cloth: "#5f7f6f" },
 ];
-const DOOR = new THREE.Vector3(W / 2 - 0.15, 0, 1.15);
-const HALL = new THREE.Vector3(1.0, 0, 0.95);
-const AISLE = new THREE.Vector3(-1.0, 0, 0.45);
-const PICKUP = new THREE.Vector3(-0.95, 0, -0.95);
-const QUEUE = [[0.08, -0.92], [0.22, -0.25], [0.45, 0.38], [0.85, 0.95]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+const DOOR = new THREE.Vector3(W / 2 - 0.15, 0, sz(1.15));
+const HALL = new THREE.Vector3(sx(1.0), 0, sz(0.95));
+const AISLE = new THREE.Vector3(sx(-1.0), 0, sz(0.45));
+const PICKUP = new THREE.Vector3(BAR_X + 0.5, 0, BAR_Z + 0.8);
+const QUEUE = [[0.08, 0.83], [0.25, 1.5], [0.5, 2.15], [0.95, 2.75]].map(([x, z]) => new THREE.Vector3(BAR_R - 0.35 + x, 0, BAR_Z + z));
 const WALK_SPEED = 1.05; // metres per second
 
 function setSitting(fig, sit) {
@@ -648,6 +687,7 @@ export class CustomerFlow {
     this.t = 0;
     this.talk = () => false; // set by the scene: (figure, text, options) => shown
     this.staff = () => null; // set by the scene: who is at the register
+    this.staffReady = () => true; // set by the scene: someone is standing at the register
     this.level = { max: 2, serve: 4.5, sitChance: 0.6, spawn: 7 };
   }
 
@@ -685,25 +725,14 @@ export class CustomerFlow {
     c.state = "enter";
     c.greeted = false;
     c.ordered = false;
+    c.served = false;
+    c.waited = 0;
     this.queue.push(c);
     c.slot = this.queue.length - 1;
     c.path = [HALL.clone(), QUEUE[c.slot].clone()];
   }
 
-  step(c, dt) {
-    const target = c.path?.[0];
-    if (!target) return true;
-    const pos = c.fig.position;
-    const to = target.clone().sub(pos);
-    to.y = 0;
-    const dist = to.length();
-    if (dist < 0.03) { c.path.shift(); return !c.path.length; }
-    const move = Math.min(dist, WALK_SPEED * dt);
-    pos.addScaledVector(to.normalize(), move);
-    c.face = Math.atan2(to.x, to.z);
-    c.walking = true;
-    return false;
-  }
+  step(c, dt) { return walkStep(c, dt); }
 
   update(t, dt) {
     this.t = t;
@@ -716,7 +745,7 @@ export class CustomerFlow {
       // Pop in and out like a figure set down on the board.
       if (c.grow < 1 && c.state !== "exit") { c.grow = Math.min(1, c.grow + dt * 3); fig.scale.setScalar(0.95 * easeOut(c.grow)); }
       if (c.state === "enter" || c.state === "shuffle") {
-        if (c.state === "enter" && !c.greeted && c.grow >= 1) { c.greeted = true; if (Math.random() < 0.6) this.talk(this.staff(), pick(LINES.greet)); }
+        if (c.state === "enter" && !c.greeted && c.grow >= 1) { c.greeted = true; if (Math.random() < 0.6) this.talk(this.staff(), pick(LINES.greet), { kind: "staff" }); }
         if (this.step(c, dt)) { c.state = "queue"; c.wait = c.slot === 0 ? this.level.serve : Infinity; c.face = Math.PI; }
       } else if (c.state === "queue") {
         if (c.slot === 0) {
@@ -724,9 +753,11 @@ export class CustomerFlow {
           if (!c.ordered) {
             c.ordered = true;
             const line = this.cake && Math.random() < 0.3 ? pick(LINES.orderCake) : pick(LINES.order);
-            if (this.talk(fig, line) && Math.random() < 0.7) this.talk(this.staff(), pick(LINES.okay), { delay: 1.4, force: true });
+            if (this.talk(fig, line, { kind: "order" }) && Math.random() < 0.7) this.talk(this.staff(), pick(LINES.okay), { delay: 1.4, force: true, kind: "staff" });
           }
-          c.wait -= dt;
+          // Orders are taken only while someone stands at the register (or the guest has waited long enough).
+          c.waited = (c.waited || 0) + dt;
+          if (this.staffReady() || c.waited > 9) c.wait -= dt;
           if (c.wait <= 0) {
             this.queue.shift();
             this.queue.forEach((other, i) => {
@@ -745,9 +776,9 @@ export class CustomerFlow {
           c.wait -= dt;
           if (c.wait <= 0) {
             fig.userData.cup.visible = true;
-            if (Math.random() < 0.45 && this.talk(this.staff(), pick(LINES.ready))) {
-              if (Math.random() < 0.6) this.talk(fig, pick(LINES.thanks), { delay: 1.2, force: true });
-            } else if (Math.random() < 0.3) this.talk(fig, pick(LINES.thanks));
+            if (Math.random() < 0.45 && this.talk(this.staff(), pick(LINES.ready), { kind: "staff" })) {
+              if (Math.random() < 0.6) this.talk(fig, pick(LINES.thanks), { delay: 1.2, force: true, kind: "love" });
+            } else if (Math.random() < 0.3) this.talk(fig, pick(LINES.thanks), { kind: "love" });
             const seat = Math.random() < this.level.sitChance ? this.freeSeat() : null;
             if (seat) {
               seat.taken = c; c.seat = seat;
@@ -780,7 +811,7 @@ export class CustomerFlow {
           } else if (Math.random() < 0.35) this.talk(fig, pick(LINES.alone));
         }
         if (c.wait <= 0 || !c.seat.table.visible) {
-          if (Math.random() < 0.25) this.talk(fig, pick(LINES.bye));
+          if (Math.random() < 0.25) this.talk(fig, pick(LINES.bye), { kind: "love" });
           setSitting(fig, false);
           c.seat.taken = null;
           c.state = "leave";
@@ -826,6 +857,212 @@ export class CustomerFlow {
 }
 const easeOut = (k) => 1 - (1 - k) ** 3;
 
+// ---------- staff who move about and work ----------
+
+// Places behind the bar: x along the deck, which way to face, and what the hands do there.
+const STATIONS = [
+  { x: BAR_X - 1.4, face: Math.PI, work: "reach" }, // back counter: cups and beans
+  { x: BAR_X - 0.75, face: 0, work: "brew" },
+  { x: BAR_X - 0.15, face: 0, work: "brew" }, // espresso machine
+  { x: BAR_X + 0.5, face: 0, work: "brew" }, // grinder
+  { x: BAR_X + 0.95, face: Math.PI, work: "reach" },
+  { x: BAR_R - 0.35, face: 0, work: "till", register: true },
+];
+const DECK_EXIT = [new THREE.Vector3(BAR_R + 0.3, 0, STAFF_Z), new THREE.Vector3(BAR_R + 0.3, 0, BAR_Z + 0.6)];
+const FLOOR_HOME = new THREE.Vector3(BAR_R + 1.7, 0, BAR_Z + 1.35);
+
+export class StaffCrew {
+  constructor(pieces, flow) {
+    this.flow = flow;
+    this.t = 0;
+    this.talk = () => false;
+    this.members = pieces.filter((p) => p.object.userData.role).map((p) => {
+      const fig = p.object;
+      const m = { fig, role: fig.userData.role, home: fig.position.clone(), face: fig.rotation.y, state: "rest", wait: 1 + Math.random() * 3, path: [], station: null, was: false };
+      if (m.role !== "bar") {
+        m.cup = heldCup();
+        fig.userData.arms[1].add(m.cup);
+      }
+      m.station = m.role === "floor" ? null : STATIONS.reduce((best, st) => (Math.abs(st.x - fig.position.x) < Math.abs(best.x - fig.position.x) ? st : best));
+      return m;
+    });
+  }
+
+  onDeck(m) { return m.fig.position.x <= PLATFORM.x1 + 0.05 && m.fig.position.z <= PLATFORM.z1 + 0.05; }
+  active() { return this.members.filter((m) => m.fig.visible); }
+  atRegister() { return this.active().find((m) => m.station?.register && m.state === "work" && this.onDeck(m)) || null; }
+  speaker() { return this.atRegister()?.fig || this.active().find((m) => m.role === "cashier")?.fig || this.active()[0]?.fig || null; }
+
+  // Walk along the deck to a station (leaving the floor first if needed).
+  goStation(m, station) {
+    const path = [];
+    if (!this.onDeck(m)) path.push(DECK_EXIT[1].clone(), DECK_EXIT[0].clone());
+    path.push(new THREE.Vector3(station.x, 0, STAFF_Z));
+    m.station = station;
+    m.path = path;
+    m.state = "walk";
+    m.then = "work";
+  }
+
+  // Walk out onto the floor to a spot (via the gap at the bar's end).
+  goFloor(m, spot, then) {
+    const path = [];
+    if (this.onDeck(m)) path.push(DECK_EXIT[0].clone(), DECK_EXIT[1].clone());
+    path.push(spot.clone());
+    m.station = null;
+    m.path = path;
+    m.state = "walk";
+    m.then = then;
+  }
+
+  freeStation(m, wantRegister = false) {
+    const taken = new Set(this.active().filter((o) => o !== m && o.station).map((o) => o.station));
+    const open = STATIONS.filter((st) => !taken.has(st) && (wantRegister ? st.register : !st.register));
+    return open.length ? open[Math.floor(Math.random() * open.length)] : null;
+  }
+
+  // A spot beside a table (not behind a chair), facing the table.
+  besideTable(table, seat) {
+    const centre = table.position;
+    const dir = seat ? seat.pos.clone().sub(centre) : new THREE.Vector3(1, 0, 0);
+    const side = new THREE.Vector3(dir.z, 0, -dir.x).normalize().multiplyScalar(0.78);
+    if (centre.clone().add(side).z > D / 2 - 0.3) side.negate();
+    return { spot: centre.clone().add(side), face: Math.atan2(-side.x, -side.z) };
+  }
+
+  // Something to do on the floor: bring a treat to a seated guest, or wipe an empty table.
+  floorJob(m) {
+    const guests = this.flow.pool.filter((c) => c.state === "sit" && !c.served && c.wait > 6);
+    if (guests.length && Math.random() < 0.7) {
+      const guest = guests[Math.floor(Math.random() * guests.length)];
+      guest.served = true;
+      const { spot, face } = this.besideTable(guest.seat.table, guest.seat);
+      m.job = { kind: "deliver", guest, face };
+      if (m.cup) m.cup.visible = true;
+      this.goFloor(m, spot, "job");
+      return true;
+    }
+    const tables = [...new Set(this.flow.seats.map((seat) => seat.table))].filter((table) => table.visible
+      && !this.flow.seats.some((seat) => seat.table === table && seat.taken));
+    if (tables.length) {
+      const table = tables[Math.floor(Math.random() * tables.length)];
+      const { spot, face } = this.besideTable(table, this.flow.seats.find((seat) => seat.table === table));
+      m.job = { kind: "wipe", face };
+      this.goFloor(m, spot, "job");
+      return true;
+    }
+    return false;
+  }
+
+  decide(m) {
+    const queue = this.flow.queue.length > 0;
+    const register = this.active().find((o) => o.station?.register);
+    // Someone always heads for the register when guests are waiting.
+    if (queue && !register && m.role !== "floor") {
+      const station = STATIONS.find((st) => st.register);
+      if (m.role === "cashier" || !this.active().some((o) => o.role === "cashier")) { this.goStation(m, station); return; }
+    }
+    if (m.role === "cashier" && m.station?.register && queue) { m.state = "work"; m.wait = 2; return; }
+    if (m.role === "floor" || (m.role === "cashier" && !queue && Math.random() < 0.3)) {
+      if (this.floorJob(m)) return;
+      if (m.role === "floor") { this.goFloor(m, FLOOR_HOME.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 0, (Math.random() - 0.5) * 1.2)), "rest"); return; }
+    }
+    const station = this.freeStation(m);
+    if (station && station !== m.station) this.goStation(m, station);
+    else { m.state = "work"; m.wait = 2 + Math.random() * 3; }
+  }
+
+  update(t, dt) {
+    this.t = t;
+    for (const m of this.members) {
+      const fig = m.fig;
+      if (!fig.visible) { m.was = false; continue; }
+      if (!m.was) { // just hired (or shown again): start at home
+        m.was = true;
+        fig.position.copy(m.home);
+        m.state = "rest"; m.wait = 0.5 + Math.random() * 2; m.path = []; m.job = null;
+        if (m.cup) m.cup.visible = false;
+      }
+      m.walking = false;
+      m.working = null;
+      if (m.state === "walk") {
+        if (walkStep(m, dt, WALK_SPEED * 1.1)) {
+          if (m.then === "work") { m.state = "work"; m.face = m.station.face; m.wait = 3 + Math.random() * 5; if (m.station.register) m.wait = 2; }
+          else if (m.then === "job") { m.state = "job"; m.face = m.job.face; m.wait = m.job.kind === "wipe" ? 2.6 : 1.6; }
+          else { m.state = "rest"; m.wait = 3 + Math.random() * 4; m.face = Math.PI * 0.85; }
+        }
+      } else if (m.state === "work") {
+        m.working = m.station?.work || "reach";
+        if (m.station?.register && this.flow.queue.length) m.working = "till";
+        m.wait -= dt;
+        if (m.wait <= 0) {
+          if (!m.station?.register && Math.random() < 0.08) this.talk(fig, pick(LINES.work), { kind: "work" });
+          this.decide(m);
+        }
+      } else if (m.state === "job") {
+        m.working = m.job.kind === "wipe" ? "wipe" : "serve";
+        m.wait -= dt;
+        if (m.job.kind === "deliver" && !m.job.said && m.wait < 1.2) {
+          m.job.said = true;
+          if (m.cup) m.cup.visible = false;
+          if (this.talk(fig, pick(LINES.deliver), { kind: "treat" }) && m.job.guest.state === "sit") this.talk(m.job.guest.fig, pick(LINES.delivered), { delay: 1.3, force: true, kind: "love" });
+        }
+        if (m.wait <= 0) { m.job = null; this.decide(m); }
+      } else {
+        m.wait -= dt;
+        if (m.wait <= 0) this.decide(m);
+      }
+      animateFigure(m, t, dt);
+    }
+  }
+}
+
+// Walk toward the next point of `c.path`; returns true when the path is done.
+function walkStep(c, dt, speed = WALK_SPEED) {
+  const target = c.path?.[0];
+  if (!target) return true;
+  const pos = c.fig.position;
+  const to = new THREE.Vector3(target.x - pos.x, 0, target.z - pos.z);
+  const dist = to.length();
+  if (dist < 0.03) { c.path.shift(); return !c.path.length; }
+  pos.addScaledVector(to.normalize(), Math.min(dist, speed * dt));
+  c.face = Math.atan2(to.x, to.z);
+  c.walking = true;
+  return false;
+}
+
+// Staff pose: turn, walk cycle, feet on the deck or the floor, and hands at work.
+function animateFigure(m, t, dt) {
+  const fig = m.fig;
+  const { legs, arms, body, head, phase } = fig.userData;
+  if (m.face !== undefined) {
+    let diff = m.face - fig.rotation.y;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    fig.rotation.y += diff * Math.min(1, dt * 10);
+  }
+  const ground = floorY(fig.position.x, fig.position.z);
+  fig.position.y += (ground - fig.position.y) * Math.min(1, dt * 14);
+  m.phase = (m.phase || 0) + (m.walking ? dt * 9 : 0);
+  const swing = m.walking ? Math.sin(m.phase) : 0;
+  m.blend = THREE.MathUtils.lerp(m.blend || 0, m.walking ? 1 : 0, Math.min(1, dt * 8));
+  legs[0].rotation.x = swing * 0.55 * m.blend;
+  legs[1].rotation.x = -swing * 0.55 * m.blend;
+  body.position.y = Math.abs(Math.cos(m.phase)) * 0.035 * m.blend;
+  body.rotation.z = swing * 0.04 * m.blend;
+  head.rotation.y = m.walking ? 0 : Math.sin(t * 0.4 + phase) * 0.18;
+  let a0 = -swing * 0.45 * m.blend, a1 = swing * 0.45 * m.blend, z1 = 0.38;
+  const w = m.working;
+  if (w === "brew") { a0 = -0.75 + Math.sin(t * 5 + phase) * 0.12; a1 = -0.85 + Math.sin(t * 5 + phase + 1.4) * 0.12; }
+  else if (w === "reach") { a0 = -0.4; a1 = -1.0 + Math.sin(t * 2.4 + phase) * 0.35; }
+  else if (w === "till") { a0 = -0.55; a1 = -0.6 + Math.max(0, Math.sin(t * 7 + phase)) * 0.25; }
+  else if (w === "wipe") { a0 = -0.2; a1 = -0.95; z1 = 0.38 + Math.sin(t * 6 + phase) * 0.35; body.rotation.z = Math.sin(t * 6 + phase) * 0.03; }
+  else if (w === "serve") { a0 = -0.2; a1 = -1.15; }
+  if (m.cup?.visible && !w) a1 = -0.9;
+  arms[0].rotation.x = a0;
+  arms[1].rotation.x = a1;
+  arms[1].rotation.z = z1;
+}
+
 // ---------- room ----------
 
 function buildRoom(root) {
@@ -833,7 +1070,7 @@ function buildRoom(root) {
   const backG = new THREE.Group(), leftG = new THREE.Group();
   root.add(backG, leftG);
   const floorTex = woodPlanks({ base: "#8c684a", planks: 10 });
-  floorTex.map.repeat.set(3.2, 3.2); floorTex.roughnessMap.repeat.set(3.2, 3.2);
+  floorTex.map.repeat.set(3.2 * W / 7.2, 3.2 * D / 6); floorTex.roughnessMap.repeat.set(3.2 * W / 7.2, 3.2 * D / 6);
   const floorM = std("#ffffff", 0.5, 0, { map: floorTex.map, roughnessMap: floorTex.roughnessMap });
   const floor = shadowed(new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorM), false, true);
   floor.rotation.x = -Math.PI / 2;
@@ -853,7 +1090,7 @@ function buildRoom(root) {
   const back = shadowed(new THREE.Mesh(new THREE.BoxGeometry(W, WALL_H, T), wallM), true, true);
   back.position.set(0, WALL_H / 2, -D / 2 - T / 2);
   // Left wall is built around the window opening so daylight falls through onto the floor.
-  const z0 = -D / 2 - T, z1 = D / 2, wz0 = -0.35, wz1 = 2.15, wy0 = 0.9, wy1 = 2.6;
+  const z0 = -D / 2 - T, z1 = D / 2, wz0 = WIN_Z - 1.25, wz1 = WIN_Z + 1.25, wy0 = 0.9, wy1 = 2.6;
   const leftPart = (y0, y1, za, zb) => {
     const m = shadowed(new THREE.Mesh(new THREE.BoxGeometry(T, y1 - y0, zb - za), wallM), true, true);
     m.position.set(-W / 2 - T / 2, (y0 + y1) / 2, (za + zb) / 2);
@@ -866,9 +1103,10 @@ function buildRoom(root) {
   const railM = std("#6f8069", 0.6);
   leftG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.9, D), panelM)), -W / 2 + 0.0125, 0.45, 0));
   leftG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, D), railM)), -W / 2 + 0.025, 0.9, 0));
-  backG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.9, 0.025), panelM)), W / 2 - 1.35, 0.45, -D / 2 + 0.0125));
-  backG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.04, 0.05), railM)), W / 2 - 1.35, 0.9, -D / 2 + 0.025));
-  for (let i = 0; i < 9; i++) leftG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.7, 0.6), railM)), -W / 2 + 0.03, 0.45, -2.6 + i * 0.65));
+  const wainW = W / 2 - 0.15;
+  backG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(wainW, 0.9, 0.025), panelM)), W / 2 - wainW / 2, 0.45, -D / 2 + 0.0125));
+  backG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(wainW, 0.04, 0.05), railM)), W / 2 - wainW / 2, 0.9, -D / 2 + 0.025));
+  for (let i = 0; i < Math.floor((D - 0.6) / 0.65) + 1; i++) leftG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.7, 0.6), railM)), -W / 2 + 0.03, 0.45, -D / 2 + 0.4 + i * 0.65));
   // Wall caps: show the cut, a darker section line.
   const capM = std("#cbbfae", 0.8);
   backG.add(at(new THREE.Mesh(new THREE.BoxGeometry(W + T, 0.02, T + 0.002), capM), -T / 2, WALL_H + 0.01, -D / 2 - T / 2));
@@ -884,25 +1122,25 @@ function buildRoom(root) {
   tiles.map.repeat.set(5, 1.2); tiles.roughnessMap.repeat.set(5, 1.2);
   const tileM = std("#ffffff", 0.25, 0, { map: tiles.map, roughnessMap: tiles.roughnessMap });
   const splash = shadowed(new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), tileM), false, true);
-  splash.position.set(-1.2, 0.75 + 0.12, -D / 2 + 0.005);
+  splash.position.set(BAR_X + 0.25, 0.75 + 0.12, -D / 2 + 0.005);
   backG.add(splash);
 
   // Window in the left wall: frame, mullions, glass with a soft outside view.
   const frameM = std("#2d2b28", 0.45, 0.4);
   const view = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), new THREE.MeshBasicMaterial({ map: windowView(), toneMapped: true }));
-  view.rotation.y = Math.PI / 2; view.position.set(-W / 2 + 0.006, 1.75, 0.9);
+  view.rotation.y = Math.PI / 2; view.position.set(-W / 2 + 0.006, 1.75, WIN_Z);
   leftG.add(view);
   const glassM = new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.03, transparent: true, opacity: 0.12, envMapIntensity: 1.5 });
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), glassM);
-  glass.rotation.y = Math.PI / 2; glass.position.set(-W / 2 + 0.02, 1.75, 0.9);
+  glass.rotation.y = Math.PI / 2; glass.position.set(-W / 2 + 0.02, 1.75, WIN_Z);
   leftG.add(glass);
   const bar = (w, h, d, x, y, z) => leftG.add(at(shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frameM)), x, y, z));
-  bar(0.06, 0.06, 2.5, -W / 2 + 0.03, 2.58, 0.9);
-  bar(0.06, 0.06, 2.5, -W / 2 + 0.03, 0.92, 0.9);
-  for (const z of [-0.32, 0.5, 1.3, 2.12]) bar(0.05, 1.7, 0.05, -W / 2 + 0.03, 1.75, z);
-  bar(0.04, 0.04, 2.45, -W / 2 + 0.03, 2.05, 0.9);
+  bar(0.06, 0.06, 2.5, -W / 2 + 0.03, 2.58, WIN_Z);
+  bar(0.06, 0.06, 2.5, -W / 2 + 0.03, 0.92, WIN_Z);
+  for (const z of [-1.22, -0.4, 0.4, 1.22]) bar(0.05, 1.7, 0.05, -W / 2 + 0.03, 1.75, WIN_Z + z);
+  bar(0.04, 0.04, 2.45, -W / 2 + 0.03, 2.05, WIN_Z);
   // Sill.
-  leftG.add(at(rbox(0.22, 0.04, 2.6, 0.01, std("#9c6c46", 0.5)), -W / 2 + 0.11, 0.9, 0.9));
+  leftG.add(at(rbox(0.22, 0.04, 2.6, 0.01, std("#9c6c46", 0.5)), -W / 2 + 0.11, 0.9, WIN_Z));
   return { back: backG, left: leftG };
 }
 
@@ -915,14 +1153,21 @@ function buildBar(root) {
     at(rbox(3.7, 0.05, 0.7, 0.012, top), 0, BAR_H - 0.025, 0.02),
     at(rbox(3.5, 0.06, 0.5, 0.01, std("#2b2b2b", 0.6)), 0, 0.03, 0.06),
   );
-  bar.position.set(-1.45, 0, z);
+  bar.position.set(BAR_X, 0, z);
   root.add(bar);
+  // Raised duckboard floor behind the bar: the staff stand on it so they can be seen over the counter.
+  const deck = woodPlanks({ base: "#a57a55", planks: 6 });
+  deck.map.repeat.set(2, 0.5);
+  const deckW = PLATFORM.x1 - PLATFORM.x0, deckD = PLATFORM.z1 - PLATFORM.z0;
+  const platform = shadowed(rbox(deckW, STEP_H, deckD, 0.015, std("#ffffff", 0.6, 0, { map: deck.map })), false, true);
+  platform.position.set((PLATFORM.x0 + PLATFORM.x1) / 2, STEP_H / 2, (PLATFORM.z0 + PLATFORM.z1) / 2);
+  root.add(platform);
   // Back counter along the wall.
   const backCounter = group(
     at(rbox(4.1, BACK_H - 0.03, 0.55, 0.02, std("#e9e3d8", 0.6)), 0, (BACK_H - 0.03) / 2, 0),
     at(rbox(4.15, 0.04, 0.6, 0.01, top), 0, BACK_H - 0.02, 0),
   );
-  backCounter.position.set(-1.2, 0, -D / 2 + 0.29);
+  backCounter.position.set(BAR_X + 0.25, 0, -D / 2 + 0.29);
   root.add(backCounter);
   return z;
 }
@@ -967,14 +1212,14 @@ export class CafeScene {
     sun.target.position.set(0, 0, 0);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    const s = 6;
+    const s = 7.5;
     Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 30 });
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 4;
     scene.add(sun, sun.target);
     // Light coming in through the window.
     const windowLight = new THREE.SpotLight("#ffe2b8", 160, 14, 0.6, 0.45, 1.5);
-    windowLight.position.set(-W / 2 - 3.5, 4.2, 0.4);
-    windowLight.target.position.set(0.5, 0, 0.6);
+    windowLight.position.set(-W / 2 - 3.5, 4.2, WIN_Z - 0.5);
+    windowLight.target.position.set(-W / 2 + 4.6, 0, WIN_Z - 0.3);
     windowLight.castShadow = true;
     windowLight.shadow.mapSize.set(1024, 1024);
     windowLight.shadow.bias = -0.0005; windowLight.shadow.normalBias = 0.02;
@@ -994,7 +1239,10 @@ export class CafeScene {
 
     this.bubbles = new Bubbles(host);
     this.flow.talk = (fig, text, options) => this.bubbles.say(fig, text, this.flow.t, options);
-    this.flow.staff = () => [this.pieces.find((p) => p.object.userData.cashier)?.object, this.owner].find((f) => f?.visible) || null;
+    this.crew = new StaffCrew(this.pieces, this.flow);
+    this.crew.talk = (fig, text, options) => this.bubbles.say(fig, text, this.crew.t, options);
+    this.flow.staff = () => this.crew.speaker();
+    this.flow.staffReady = () => Boolean(this.crew.atRegister());
 
     const composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType }));
     composer.addPass(new RenderPass(scene, this.camera));
@@ -1028,39 +1276,49 @@ export class CafeScene {
   buildPieces(barZ) {
     const list = [];
     const add = (object, need = null) => { list.push({ object, need }); return object; };
-    const behind = barZ - 0.53;
-    // Staff stand on a hidden step behind the bar so they can be seen over it.
-    const step = 0.2;
-    add(at(register(), 0.0, BAR_H, barZ + 0.05, -0.25));
+    const staff = (fig, x, need, role, face = 0) => {
+      fig.position.set(x, STEP_H, STAFF_Z);
+      fig.rotation.y = face;
+      fig.userData.walker = true;
+      fig.userData.role = role;
+      return add(fig, need);
+    };
+    const backX = BAR_X + 0.25; // centre of the back counter
+    add(at(register(), BAR_R - 0.35, BAR_H, barZ + 0.05, -0.25));
     const shelves = new THREE.Group();
-    shelves.add(at(shelf(2.2), -1.7, 1.85, -D / 2 + 0.13), at(shelf(2.2), -1.7, 2.35, -D / 2 + 0.13));
-    for (let i = 0; i < 6; i++) shelves.add(at(jar(i), -2.6 + i * 0.32, 1.87, -D / 2 + 0.13));
+    shelves.add(at(shelf(2.2), backX - 0.5, 1.85, -D / 2 + 0.13), at(shelf(2.2), backX - 0.5, 2.35, -D / 2 + 0.13));
+    for (let i = 0; i < 6; i++) shelves.add(at(jar(i), backX - 1.4 + i * 0.32, 1.87, -D / 2 + 0.13));
     const bagColors = ["#c9b08a", "#3f5d4a", "#a8452f", "#2f3b55", "#d8c7a6"];
-    for (let i = 0; i < 5; i++) shelves.add(at(coffeeBag(bagColors[i], i), -2.5 + i * 0.36, 2.37, -D / 2 + 0.13));
+    for (let i = 0; i < 5; i++) shelves.add(at(coffeeBag(bagColors[i], i), backX - 1.3 + i * 0.36, 2.37, -D / 2 + 0.13));
     const counterCups = new THREE.Group();
-    for (let i = 0; i < 6; i++) counterCups.add(at(cup(i % 2 ? "#e9e2d6" : "#2f4a3f", 1.1), -2.55 + i * 0.3, BACK_H, -D / 2 + 0.3));
+    for (let i = 0; i < 6; i++) counterCups.add(at(cup(i % 2 ? "#e9e2d6" : "#2f4a3f", 1.1), backX - 1.35 + i * 0.3, BACK_H, -D / 2 + 0.3));
     add(counterCups);
     add(shelves).userData.wall = "back";
     const board = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.95), std("#ffffff", 0.9, 0, { map: chalkboard().map }));
     const menu = group(at(rbox(1.4, 1.05, 0.04, 0.01, std("#5a3a28", 0.5)), 0, 0, -0.01), at(board, 0, 0, 0.012));
-    add(at(menu, 0.25, 2.2, -D / 2 + 0.03)).userData.wall = "back";
-    // Pendants hang from the (unseen) ceiling near the back wall; they step aside with it.
-    add(group(...[-2.6, -1.45, -0.3].map((x) => at(pendant(0.95), x, WALL_H, barZ)))).userData.wall = "back";
-    add(at(plant(1, 1.3), -W / 2 + 0.35, 0, -0.65));
-    add(at(plant(2, 0.9, "#b98a6a"), 3.1, 0, -2.4), ["roaster", -1]);
-    // The owner (you) is always behind the bar.
-    this.owner = add(at(animal({ kind: "cat", outfit: "apron", cloth: "#6b4a33", seed: 21 }), -0.55, step, behind));
-    add(at(animal({ kind: "rabbit", outfit: "apron", cloth: "#3d5a4c", extra: "cap", seed: 31 }), 0.2, step, behind), ["parttimer", 1]).userData.cashier = true;
-    add(at(animal({ kind: "dog", outfit: "apron", cloth: "#3d5a4c", extra: "cap", seed: 32 }), 1.1, 0, 0.25, -0.6), ["parttimer", 25]);
-    this.espresso = add(at(espressoMachine(), -1.6, BAR_H, barZ - 0.02, Math.PI), ["espresso", 1]);
-    add(at(grinder(), -0.95, BAR_H, barZ - 0.02, Math.PI), ["espresso", 10]);
-    this.barista = add(at(animal({ kind: "bear", outfit: "apron", cloth: "#2f3b30", seed: 4 }), -2.15, step, behind), ["barista", 1]);
-    add(at(animal({ kind: "graycat", outfit: "apron", cloth: "#2f3b30", seed: 8 }), -2.85, step, behind, 0.4), ["barista", 25]);
-    add(at(showcase(), 1.15, 0, barZ - 0.02), ["dessert", 1]);
+    add(at(menu, backX + 1.45, 2.2, -D / 2 + 0.03)).userData.wall = "back";
+    // Pendants hang from the (unseen) ceiling over the bar; they step aside with the back wall.
+    add(group(...[-1.15, 0, 1.15].map((x) => at(pendant(0.95), BAR_X + x, WALL_H, barZ)))).userData.wall = "back";
+    add(at(plant(1, 1.3), -W / 2 + 0.35, 0, BAR_Z + 1.1));
+    add(at(plant(2, 0.9, "#b98a6a"), W / 2 - 0.5, 0, -D / 2 + 0.6), ["roaster", -1]);
+    add(at(plant(3, 1.1), -W / 2 + 0.4, 0, D / 2 - 0.4));
+    // Staff behind the bar (they walk between stations, see StaffCrew). The owner (you) is always there.
+    this.owner = staff(animal({ kind: "cat", outfit: "apron", cloth: "#6b4a33", seed: 21 }), BAR_X + 0.9, null, "bar");
+    staff(animal({ kind: "rabbit", outfit: "apron", cloth: "#3d5a4c", extra: "cap", seed: 31 }), BAR_R - 0.35, ["parttimer", 1], "cashier");
+    const server = staff(animal({ kind: "dog", outfit: "apron", cloth: "#3d5a4c", extra: "cap", seed: 32 }), BAR_R + 0.6, ["parttimer", 10], "floor");
+    server.position.set(BAR_R + 1.6, 0, BAR_Z + 1.2);
+    this.espresso = add(at(espressoMachine(), BAR_X - 0.15, BAR_H, barZ - 0.02, Math.PI), ["espresso", 1]);
+    add(at(grinder(), BAR_X + 0.5, BAR_H, barZ - 0.02, Math.PI), ["espresso", 10]);
+    this.barista = staff(animal({ kind: "bear", outfit: "apron", cloth: "#2f3b30", seed: 4 }), BAR_X - 0.7, ["barista", 1], "bar");
+    staff(animal({ kind: "graycat", outfit: "apron", cloth: "#2f3b30", seed: 8 }), BAR_X - 1.4, ["barista", 25], "bar");
+    add(at(showcase(), BAR_R + 1.25, 0, barZ - 0.02), ["dessert", 1]);
     // Tables; guests walk in and sit at them on their own (CustomerFlow).
-    const rug = group(rbox(2.2, 0.012, 3.2, 0.005, std("#c9b79c", 0.95)), at(rbox(2.0, 0.014, 3.0, 0.005, std("#b59f80", 0.95)), 0, 0.002, 0));
-    add(at(rug, -2.3, 0.006, 1.6), ["seats", 5]);
-    const tables = [[-0.35, 2.15, 0.3, 0], [-2.6, 1.0, 0, 5], [-2.6, 2.3, 0, 15], [1.55, 2.2, 0.2, 30]];
+    const rug = group(rbox(2.6, 0.012, 3.8, 0.005, std("#c9b79c", 0.95)), at(rbox(2.4, 0.014, 3.6, 0.005, std("#b59f80", 0.95)), 0, 0.002, 0));
+    add(at(rug, -W / 2 + 1.6, 0.006, sz(1.65)), ["seats", 5]);
+    const tables = [
+      [-0.6, 2.7, 0.3, 0], [-3.4, 0.95, 0, 5], [-3.4, 2.75, 0, 15],
+      [1.9, 2.8, 0.2, 30], [-1.95, 1.85, 0.5, 50], [3.45, 2.95, -0.3, 75],
+    ];
     this.seats = [];
     tables.forEach(([x, z, ry, n], i) => {
       const set = add(at(tableSet(3 + i * 2, 2 - (i % 2)), x, 0, z, ry), ["seats", n]);
@@ -1071,13 +1329,13 @@ export class CafeScene {
         this.seats.push({ table: set, pos, approach, ry: seat.ry + ry, taken: null });
       }
     });
-    add(at(animal({ kind: "bear", outfit: "sweater", cloth: "#3e4a5a", extra: "rider", seed: 41 }), 2.45, 0, -0.95, -Math.PI / 2 - 0.3), ["delivery", 1]);
-    add(at(roaster(), 2.85, 0, -2.45, -0.2), ["roaster", 1]);
-    add(at(breadRack(), 1.95, 0, -D / 2 + 0.24), ["bakery", 1]);
-    add(at(goodsIsland(), 2.45, 0, 0.45, 0.25), ["goods", 1]);
-    add(at(frames(3), -W / 2 + 0.02, 1.85, -2.45), ["branch", 1]).userData.wall = "left";
-    add(at(sacks(), 2.9, 0, -1.6, 0.3), ["farm", 1]);
-    add(at(worldMap(), 1.95, 2.3, -D / 2 + 0.02), ["global", 1]).userData.wall = "back";
+    add(at(animal({ kind: "bear", outfit: "sweater", cloth: "#3e4a5a", extra: "rider", seed: 41 }), W / 2 - 0.9, 0, sz(-0.95), -Math.PI / 2 - 0.3), ["delivery", 1]);
+    add(at(roaster(), W / 2 - 0.75, 0, -D / 2 + 0.55, -0.2), ["roaster", 1]);
+    add(at(breadRack(), BAR_R + 2.6, 0, -D / 2 + 0.24), ["bakery", 1]);
+    add(at(goodsIsland(), sx(2.45), 0, sz(0.45) - 0.2, 0.25), ["goods", 1]);
+    add(at(frames(3), -W / 2 + 0.02, 1.85, -D / 2 + 1.9), ["branch", 1]).userData.wall = "left";
+    add(at(sacks(), W / 2 - 0.7, 0, sz(-1.6), 0.3), ["farm", 1]);
+    add(at(worldMap(), BAR_R + 2.6, 2.3, -D / 2 + 0.02), ["global", 1]).userData.wall = "back";
     return list;
   }
 
@@ -1216,9 +1474,9 @@ export class CafeScene {
       v.panZ -= (-Math.sin(a) * dx - Math.cos(a) * dy * lift) * scale;
     };
     const turn = (v, dx, dy) => {
-      // Dragging across the whole stage turns the room half way round.
-      v.azimuth -= (dx / Math.max(1, el.clientWidth)) * Math.PI;
-      v.elevation += (dy / Math.max(1, el.clientHeight)) * 1.6;
+      // Dragging across the whole stage turns the room a full turn.
+      v.azimuth -= (dx / Math.max(1, el.clientWidth)) * Math.PI * 2;
+      v.elevation += (dy / Math.max(1, el.clientHeight)) * 2.6;
     };
     const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     const middle = () => { const [a, b] = [...pointers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
@@ -1319,6 +1577,7 @@ export class CafeScene {
     this.lastT = t;
     this.easeView(dt);
     this.flow.update(t, dt);
+    this.crew.update(t, dt);
     for (const p of this.people) {
       if (!p.visible && !p.parent?.visible) continue;
       const { head, arms, phase, sit, body, hopAt } = p.userData;
@@ -1330,7 +1589,7 @@ export class CafeScene {
     // Pouring: the owner lifts an arm for a moment.
     const since = t - (this.pourAt ?? -10);
     const pour = since < 0.9 ? Math.sin(Math.min(1, since / 0.9) * Math.PI) : 0;
-    this.owner.userData.arms[1].rotation.x = -pour * 0.9;
+    if (pour > 0) this.owner.userData.arms[1].rotation.x = -pour * 0.9;
     this.composer.render();
     this.bubbles.update(t, this.camera, this.size.w, this.size.h);
   }
