@@ -1113,17 +1113,30 @@ export class StaffCrew {
   }
 
   // A spot beside a table (not behind a chair), facing the table.
+  // A place to stand right at a table's edge: not on a chair, not in a guest, not against a wall or other furniture,
+  // as close as possible to `seat` (beside the guest being served), facing the middle of the table.
   besideTable(table, seat) {
     const centre = table.position;
-    const dir = seat ? seat.pos.clone().sub(centre) : new THREE.Vector3(1, 0, 0);
-    const obs = NAV.obstacles().filter((o) => Math.hypot(o.x - centre.x, o.z - centre.z) > 0.01);
-    const ok = (p) => Math.abs(p.x) < W / 2 - 0.3 && Math.abs(p.z) < D / 2 - 0.3 && !obs.some((o) => (p.x - o.x) ** 2 + (p.z - o.z) ** 2 < o.r * o.r);
-    for (const sign of [1, -1]) {
-      const side = new THREE.Vector3(dir.z, 0, -dir.x).normalize().multiplyScalar(0.78 * sign);
-      const spot = centre.clone().add(side);
-      if (ok(spot)) return { spot, face: Math.atan2(-side.x, -side.z) };
+    const chairs = this.flow.seats.filter((s2) => s2.table === table).map((s2) => s2.pos);
+    const obs = NAV.obstacles().filter((o) => Math.hypot(o.x - centre.x, o.z - centre.z) > 0.7);
+    const people = this.flow.pool.filter((c) => c.fig.visible && c.state === "sit" && c.seat?.table !== table).map((c) => c.fig.position);
+    const ok = (p) => Math.abs(p.x) < W / 2 - 0.35 && Math.abs(p.z) < D / 2 - 0.35 && p.z > BAR_Z + 0.6
+      && !chairs.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < 0.5)
+      && !people.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < 0.5)
+      && !obs.some((o) => (p.x - o.x) ** 2 + (p.z - o.z) ** 2 < (o.r + 0.18) ** 2);
+    const base = seat ? Math.atan2(seat.pos.x - centre.x, seat.pos.z - centre.z) : 0;
+    let best = null;
+    for (let i = 0; i < 24; i++) {
+      const a = base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 12);
+      const spot = new THREE.Vector3(centre.x + Math.sin(a) * 0.58, 0, centre.z + Math.cos(a) * 0.58);
+      if (!ok(spot)) continue;
+      // Beside the guest is better than straight across or right on top of their chair.
+      const off = Math.abs(Math.atan2(Math.sin(a - base), Math.cos(a - base)));
+      const score = seat ? Math.abs(off - Math.PI / 2) : 0;
+      if (!best || score < best.score) best = { spot, score, face: Math.atan2(centre.x - spot.x, centre.z - spot.z) };
+      if (!seat) break;
     }
-    return null;
+    return best && { spot: best.spot, face: best.face };
   }
 
   // Something to do on the floor: bring a treat to a seated guest, or wipe an empty table.
@@ -1325,6 +1338,8 @@ function detour(a, b, obs, depth) {
 // Walk toward the next point of `c.path`; returns true when the path is done.
 // Everyone who walks; two walkers who meet on the floor step round each other instead of passing through.
 const MOVERS = [];
+// People on the street (passers-by) and a test for places a guest can't step into outside; set once the city exists.
+const PAVEMENT = { people: [], blocked: () => false, pushOut: () => {} };
 const PERSONAL = 0.8;
 const onDeckAt = (p) => p.x <= PLATFORM.x1 + 0.3 && p.z < BAR_Z - 0.2;
 function walkStep(c, dt, speed = WALK_SPEED) {
@@ -1339,16 +1354,19 @@ function walkStep(c, dt, speed = WALK_SPEED) {
   const deck = onDeckAt(pos);
   const level = pos.y > F2 - 0.3 ? 2 : pos.y < 0.15 ? 1 : 0; // 0: on the stair
   const inside = Math.abs(pos.x) < W / 2 && Math.abs(pos.z) < D / 2 && level > 0;
-  // Behind the bar people keep a smaller distance (the lane is narrow); outside on the pavement nobody steers.
-  const room = deck ? 0.45 : PERSONAL;
+  // Behind the bar people keep a smaller distance (the lane is narrow); on the pavement they also step round passers-by.
+  const outside = !inside && level === 1 && (Math.abs(pos.x) > W / 2 + 0.05 || Math.abs(pos.z) > D / 2 + 0.05);
+  const room = deck ? 0.45 : outside ? 0.62 : PERSONAL;
   let px = 0, pz = 0;
-  if (inside && dist > 0.2) {
-    for (const o of MOVERS) {
-      if (o === c || !o.fig.visible || o.state === "sit" || onDeckAt(o.fig.position) !== deck || Math.abs(o.fig.position.y - pos.y) > 0.4) continue;
+  if ((inside || outside) && dist > 0.15) {
+    const others = outside ? [...MOVERS, ...PAVEMENT.people] : MOVERS;
+    for (const o of others) {
+      if (o === c || !o.fig.visible || !o.fig.parent || o.state === "sit" || Math.abs(o.fig.position.y - pos.y) > 0.4) continue;
+      if (!outside && onDeckAt(o.fig.position) !== deck) continue;
       const ax = pos.x - o.fig.position.x, az = pos.z - o.fig.position.z;
       const d = Math.hypot(ax, az);
       if (d >= room || d < 1e-4) continue;
-      if (ax * to.x + az * to.z > 0.25 * d) continue; // already past them
+      if (ax * to.x + az * to.z > 0.25 * d && d > 0.34) continue; // already past them (unless still touching)
       const k = ((room - d) / room) * Math.min(1, dist / 0.6) * 2.2;
       // Away from the other, leaning to one's own right so that both pick the same side.
       px += (ax / d * 0.6 - to.z) * k;
@@ -1359,13 +1377,26 @@ function walkStep(c, dt, speed = WALK_SPEED) {
   if (px || pz) {
     const size = Math.hypot(px, pz), push = speed * dt * Math.min(1.25, size) / size;
     const sx2 = nx + px * push, sz2 = nz + pz * push;
-    const clear = deck
+    const clear = outside
+      ? !PAVEMENT.blocked(sx2, sz2)
+      : deck
       ? sz2 > BACKWORK_Z - 0.05 && sz2 < STAFF_Z + 0.05 && sx2 > PLATFORM.x0 + 0.3 && sx2 < PLATFORM.x1 + 0.3
       : Math.abs(sx2) < W / 2 - 0.2 && Math.abs(sz2) < D / 2 - 0.2 && (level === 2 || sz2 > BAR_Z + 0.45)
         && !(level === 2 ? NAV.upstairs() : NAV.obstacles()).some((q) => (sx2 - q.x) ** 2 + (sz2 - q.z) ** 2 < q.r * q.r);
     if (clear) { nx = sx2; nz = sz2; }
   }
   pos.x = nx; pos.z = nz;
+  // Outside: never stand in a passer-by, another guest or a piece of street furniture.
+  if (outside) {
+    for (const o of [...MOVERS, ...PAVEMENT.people]) {
+      if (o === c || !o.fig.visible || !o.fig.parent || Math.abs(o.fig.position.y - pos.y) > 0.4) continue;
+      const dx = pos.x - o.fig.position.x, dz = pos.z - o.fig.position.z, d = Math.hypot(dx, dz);
+      if (d < 0.34 && d > 1e-4 && !PAVEMENT.blocked(pos.x + dx / d * (0.34 - d) * 0.5, pos.z + dz / d * (0.34 - d) * 0.5)) {
+        pos.x += dx / d * (0.34 - d) * 0.5; pos.z += dz / d * (0.34 - d) * 0.5;
+      }
+    }
+    PAVEMENT.pushOut(pos);
+  }
   // Guests climb the stair tread by tread (staff keep to the floor and the deck, see animateFigure).
   if (c.fig.userData.guest) pos.y += (groundAt(pos, pos.y) - pos.y) * Math.min(1, dt * 16);
   c.face = Math.atan2(to.x, to.z);
@@ -1659,6 +1690,9 @@ export class CafeScene {
     for (const piece of this.pieces) (piece.object.userData.floor === 2 ? this.up.group : root).add(piece.object);
     this.flow = new CustomerFlow(root, this.seats);
     this.city = new City(root, { W, D, T, WALL_H, DOOR_Z, WALK_X, WALK_Z });
+    PAVEMENT.people = this.city.walkers;
+    PAVEMENT.pushOut = (pos) => this.city.pushOut(pos);
+    PAVEMENT.blocked = (x, z) => (Math.abs(x) < W / 2 + 0.12 && Math.abs(z) < D / 2 + 0.12) || this.city.blocked(x, z);
     // Every figure in the room; their rigs are moved once a frame.
     this.figures = [];
     root.traverse((o) => { if (o.userData?.rig) this.figures.push(o); });

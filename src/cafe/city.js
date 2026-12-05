@@ -924,6 +924,15 @@ export class City {
     return [ax / len, az / len];
   }
 
+  // True where a person can't stand: inside furniture or off the pavement onto the road.
+  blocked(x, z) {
+    for (const o of this.obstacles) {
+      if (o.when && !o.when()) continue;
+      if ((x - o.x) ** 2 + (z - o.z) ** 2 < (o.r + 0.15) ** 2) return true;
+    }
+    return false;
+  }
+
   // Never stand inside a piece of furniture.
   pushOut(pos) {
     for (const o of this.obstacles) {
@@ -931,6 +940,15 @@ export class City {
       const dx = pos.x - o.x, dz = pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + 0.18;
       if (d < min && d > 1e-4) { pos.x = o.x + dx / d * min; pos.z = o.z + dz / d * min; }
     }
+  }
+
+  // Move `pos` out of a circle of `min` round `other` (`share` of the overlap: half when both will move apart).
+  apart(pos, other, min, share) {
+    const dx = pos.x - other.x, dz = pos.z - other.z, d = Math.hypot(dx, dz);
+    if (d >= min) return;
+    if (d < 1e-4) { pos.x += min * share; return; }
+    const k = (min - d) * share / d;
+    pos.x += dx * k; pos.z += dz * k;
   }
 
   update(t, dt, movers = []) {
@@ -979,6 +997,9 @@ export class City {
       const step = Math.min(d, w.speed * dt);
       const [mx, mz] = this.steer(w, pos, dx / d, dz / d, movers);
       pos.x += mx * step; pos.z += mz * step;
+      // Never through another person: if someone is closer than a body's width, step back out of them.
+      for (const other of this.walkers) if (other !== w) this.apart(pos, other.fig.position, 0.36, 0.5);
+      for (const m of movers) if (m.fig.visible && m.fig.parent && Math.abs(m.fig.position.y - pos.y) < 0.4) this.apart(pos, m.fig.position, 0.36, 1);
       this.pushOut(pos);
       let diff = Math.atan2(mx, mz) - w.fig.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));

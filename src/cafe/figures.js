@@ -304,7 +304,7 @@ export class Rig {
     if (w === "brew") Object.assign(p, { chestP: 0.14, headP: 0.2, uLx: -0.72, uRx: -0.78, uLz: 0.3, uRz: 0.3, uLy: 0.55, uRy: 0.55, fL: 0.85, fR: 0.8, aL: 0, aR: 0 });
     else if (w === "reach") Object.assign(p, { chestP: -0.04, headP: -0.2, uLx: -2.0, uLz: 0.25, uLy: 0.2, fL: 0.3, uRx: -0.3, fR: 0.6, aL: 0, aR: 0 });
     else if (w === "till") Object.assign(p, { chestP: 0.1, headP: 0.24, uLx: -0.66, uLz: 0.26, uLy: 0.6, fL: 0.95, uRx: -0.45, uRy: 0.5, fR: 0.9, aL: 0, aR: 0 });
-    else if (w === "wipe") Object.assign(p, { hipP: 0.16, chestP: 0.22, headP: 0.12, uLx: -0.95, uLz: 0.3, uLy: 0.4, fL: 0.45, uRx: -0.15, fR: 0.5, aL: 0, aR: 0, sL: 0.18, sR: 0.18, tLx: -0.12, tRx: -0.12 });
+    else if (w === "wipe") Object.assign(p, { hipP: 0.1, chestP: 0.16, headP: 0.22, uLx: -1.15, uLz: 0.22, uLy: 0.35, fL: 0.35, hL: 0.25, uRx: -0.35, uRz: 0.18, fR: 0.6, aL: 0, aR: 0 });
     else if (w === "serve") Object.assign(p, { chestP: 0.12, headP: 0.1, uLx: -1.05, uLz: 0.2, uLy: 0.5, fL: 0.55, hL: -0.2, uRx: -0.2, fR: 0.7, aL: 0, aR: 0 });
     if ((this.carry || this.held.some((h) => h.object.visible)) && !w) Object.assign(p, { uLx: -0.3, uLz: 0.3, uLy: 0.85, fL: 1.35, hL: -0.1, aL: 0.12 });
     return p;
@@ -381,7 +381,7 @@ export class Rig {
         if (w === "brew") { x += Math.sin(beat * 5) * 0.1; f += Math.sin(beat * 5 + 1) * 0.12; }
         else if (w === "reach") { x += Math.sin(beat * 2.4) * 0.22; f += Math.sin(beat * 2.4 + 0.8) * 0.2; }
         else if (w === "till") f += Math.max(0, Math.sin(beat * 7)) * 0.22;
-        else if (w === "wipe") { z += Math.sin(beat * 6) * 0.3; y += Math.sin(beat * 6) * 0.3; }
+        else if (w === "wipe") { z += Math.sin(beat * 4.5) * 0.14; x += Math.cos(beat * 4.5) * 0.08; } // small circles on the tabletop
         x -= pour * 0.95; f += pour * 0.35;
       } else {
         if (w === "brew") { x += Math.sin(beat * 5 + 1.6) * 0.1; f += Math.sin(beat * 5 + 2.6) * 0.12; }
