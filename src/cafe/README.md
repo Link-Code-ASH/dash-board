@@ -208,3 +208,16 @@ worker on first use; any missing clip, and the machine/cup/till sounds the libra
 - Expeditions (`TRIPS`, `TEAM_LEVELS`, `save.trips`, `save.souvenirs`): a team goes to a coffee region for `min`
   minutes; the prize (`share` × sales over the trip) is fixed when it leaves. Coming back may bring a souvenir of that
   region not found yet (`find`), each +SOUVENIR_BONUS to all sales, kept for good. Dock entry 탐험 (Trips.jsx).
+
+## Lines, upgrade cards and manager levels (round 16)
+- Everything people say lives in `lines.js` (about 540 lines). `say(list)` keeps the last ~60% of a list out of the
+  draw, so a line does not come back soon. Guests also say things about their own animal (`LINES.species`, picked by
+  `fig.userData.species`), muse while queueing (`LINES.queue`), and notice each interior piece (`LINES.decor[id]`).
+  Bubbles wrap at 14em.
+- Upgrade cards show what they improve (icon + short name + ×/+% tag), the upgrade's own name small, and the extra
+  earnings it adds (`rates` with it bought minus now, per second or per hand-made cup). The best extra-per-second for
+  the money wears the 추천 badge.
+- Managers train from Lv 1 to `MANAGER_MAX` (save.managerLv; missing = 1). Each level above 1 applies
+  `MANAGER_STEP` to every bake/order/sale, not only the automatic ones: baker = bake time −5%, courier = order pay
+  +12%, seller = showcase price +12%. Next level = hire price × `MANAGER_LV_PRICE`^level. Ovens store their own `ms`
+  so the progress bar is right after the baker speeds up.

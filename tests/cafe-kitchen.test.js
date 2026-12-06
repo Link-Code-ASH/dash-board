@@ -167,6 +167,44 @@ test("managers: hired once at their level, then bake, deliver and sell by themse
   assert.equal(validateSave(off).managers.baker, false, "kept as hired but off");
 });
 
+test("managers train with money: each level makes baking faster, orders and sales pay more", async () => {
+  const { hireManager, trainManager, managerLv, managerLvCost, managerBoost, bakeMs, orderReward, sellStock, bake } = await import("../src/cafe/model.js");
+  const { xpToNext, MANAGER_MAX } = await import("../src/cafe/data.js");
+  let xp = 0; for (let l = 1; l < 15; l++) xp += xpToNext(l);
+  let save = { ...newSave(T0), xp, cash: 1e30, staff: { parttimer: 10 } };
+  assert.equal(managerLv(save, "baker"), 0);
+  assert.equal(trainManager(save, "baker", T0).managerLv?.baker, undefined, "not hired yet");
+  for (const id of ["baker", "courier", "seller"]) save = hireManager(save, id, T0);
+  assert.equal(managerLv(save, "baker"), 1);
+  const cookie = RECIPES.find((r) => r.id === "cookie");
+  const order = { id: 1, guest: "cat", items: { cookie: 2 } };
+  const ms1 = bakeMs(save, cookie), pay1 = orderReward(save, order).amount;
+  const sold1 = sellStock({ ...save, stock: { cookie: 10 } }, T0).amount;
+  const cost1 = managerLvCost(save, "baker");
+  for (const id of ["baker", "courier", "seller"]) save = trainManager(save, id, T0);
+  assert.equal(managerLv(save, "baker"), 2);
+  assert.ok(managerLvCost(save, "baker") > cost1, "the next level costs more");
+  assert.ok(bakeMs(save, cookie) < ms1);
+  assert.ok(orderReward(save, order).amount > pay1 * 1.1);
+  assert.ok(sellStock({ ...save, stock: { cookie: 10 } }, T0).amount > sold1 * 1.1);
+  // An oven remembers its own time, so the progress bar is right.
+  assert.equal(bake(save, 0, "cookie", T0).ovens[0].ms, bakeMs(save, cookie));
+  // Capped, kept through a reload, and a broken value is dropped.
+  for (let i = 0; i < 20; i++) save = trainManager(save, "baker", T0);
+  assert.equal(managerLv(save, "baker"), MANAGER_MAX);
+  assert.equal(validateSave(save).managerLv.baker, MANAGER_MAX);
+  assert.equal(validateSave({ ...save, managerLv: { baker: "x", nobody: 3 } }).managerLv.baker, undefined);
+  assert.ok(managerBoost(save, "baker") > 0.4 && managerBoost(save, "baker") < 1);
+});
+
+test("lines: a pool does not repeat a recent line", async () => {
+  const { LINES, say } = await import("../src/cafe/lines.js");
+  const seen = [];
+  for (let i = 0; i < 200; i++) seen.push(say(LINES.greet));
+  const gap = Math.floor(LINES.greet.length * 0.6);
+  for (let i = gap; i < seen.length; i++) assert.ok(!seen.slice(i - gap, i).includes(seen[i]), `repeat at ${i}`);
+});
+
 test("expeditions: a team goes, comes back with the prize fixed at the start, and may bring a souvenir", async () => {
   const { sendTrip, returnTrip, teams, souvenirMultiplier, rates } = await import("../src/cafe/model.js");
   const { xpToNext, TRIPS } = await import("../src/cafe/data.js");

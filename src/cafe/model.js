@@ -1,7 +1,7 @@
 import {
   ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR, DECOR_BONUS, STYLE_BONUS, STYLE_PRICE, FEVER_MS, FEVER_X, GROWTH, LOGIN_REWARD_MIN, LOGIN_REWARD_SEC,
   MISSION_REWARD_MIN, MISSION_REWARD_SEC, MISSION_TEMPLATES, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES,
-  GUESTS, MANAGERS, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
+  GUESTS, MANAGERS, MANAGER_LV_PRICE, MANAGER_MAX, MANAGER_STEP, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
 } from "./data.js";
 
 // Pure game rules: every function takes a save and returns a new one, so they can be tested without a browser.
@@ -25,7 +25,7 @@ export function newSave(now = Date.now()) {
   return {
     version: VERSION, id: SAVE_ID, cash: 0, run: 0, allTime: 0, cups: 0, regulars: 0,
     staff: {}, upgrades: [], decor: [], achieved: [], stats: {}, today: null, login: null, stars: 0, towns: 0, rush: null,
-    xp: 0, ovens: [], stock: {}, orders: [], orderSeq: 0, orderAt: null, looks: {}, managers: {}, managedAt: null, trips: [], souvenirs: [],
+    xp: 0, ovens: [], stock: {}, orders: [], orderSeq: 0, orderAt: null, looks: {}, managers: {}, managerLv: {}, managedAt: null, trips: [], souvenirs: [],
     at: now, createdAt: now, runStartedAt: now,
   };
 }
@@ -53,7 +53,7 @@ export function validateSave(value) {
     towns: Number.isInteger(value.towns) && value.towns > 0 ? value.towns : 0,
     rush, at: finite(value.at, now), createdAt: finite(value.createdAt, now), runStartedAt: finite(value.runStartedAt, now),
     xp: finite(value.xp),
-    ovens: Array.isArray(value.ovens) ? value.ovens.slice(0, OVEN_LEVELS.length).map((oven) => (oven && recipeById.has(oven.r) && Number.isFinite(oven.end) ? { r: oven.r, end: oven.end } : null)) : [],
+    ovens: Array.isArray(value.ovens) ? value.ovens.slice(0, OVEN_LEVELS.length).map((oven) => (oven && recipeById.has(oven.r) && Number.isFinite(oven.end) ? { r: oven.r, end: oven.end, ...(Number.isFinite(oven.ms) && oven.ms > 0 ? { ms: oven.ms } : {}) } : null)) : [],
     stock: cleanCounts(value.stock),
     orders: Array.isArray(value.orders) ? value.orders.filter((order) => order && Number.isInteger(order.id) && typeof order.guest === "string" && order.items && typeof order.items === "object")
       .map((order) => ({ id: order.id, guest: order.guest, items: cleanCounts(order.items) })).filter((order) => Object.keys(order.items).length) : [],
@@ -62,6 +62,8 @@ export function validateSave(value) {
     looks: cleanLooks(value.looks, value.decor),
     managers: Object.fromEntries(Object.entries(value.managers && typeof value.managers === "object" ? value.managers : {})
       .filter(([id, on]) => managerById.has(id) && typeof on === "boolean")),
+    managerLv: Object.fromEntries(Object.entries(value.managerLv && typeof value.managerLv === "object" ? value.managerLv : {})
+      .filter(([id, lv]) => managerById.has(id) && Number.isInteger(lv) && lv > 1).map(([id, lv]) => [id, Math.min(MANAGER_MAX, lv)])),
     managedAt: Number.isFinite(value.managedAt) ? value.managedAt : null,
     trips: Array.isArray(value.trips) ? value.trips.slice(0, TEAM_LEVELS.length).map((trip) => (trip && tripById.has(trip.id) && Number.isFinite(trip.end) && Number.isFinite(trip.start)
       ? { id: trip.id, start: trip.start, end: trip.end, prize: finite(trip.prize) } : null)) : [],
@@ -452,6 +454,10 @@ export const recipesOpen = (save) => RECIPES.filter((recipe) => levelOf(save) >=
 export const recipeOf = (id) => recipeById.get(id);
 // What one piece sells for now: a share of the shop's sales over the baking time.
 export const pieceValue = (save, recipe) => Math.max(recipe.min, rates(save).perSec * recipe.sec * PIECE_SHARE / recipe.yield);
+// How long a batch takes (the baker manager's level makes it shorter), and what one piece sells for in the showcase
+// (the seller's level raises it).
+export const bakeMs = (save, recipe) => Math.round(recipe.sec * 1000 * managerBoost(save, "baker"));
+export const sellValue = (save, recipe) => pieceValue(save, recipe) * managerBoost(save, "seller");
 export function ovensDone(save, now = Date.now()) {
   return (save.ovens || []).filter((oven) => oven && oven.end <= now).length;
 }
@@ -460,7 +466,8 @@ export function bake(save, slot, recipeId, now = Date.now()) {
   if (!recipe || levelOf(save) < recipe.level || !(slot >= 0 && slot < ovenSlots(save)) || (save.ovens || [])[slot]) return save;
   const current = advance(save, now);
   const ovens = Array.from({ length: ovenSlots(current) }, (_, i) => (current.ovens || [])[i] || null);
-  ovens[slot] = { r: recipe.id, end: now + recipe.sec * 1000 };
+  const ms = bakeMs(current, recipe);
+  ovens[slot] = { r: recipe.id, end: now + ms, ms };
   return { ...current, ovens };
 }
 // Take finished batches out (one slot, or all of them): the pieces go to the showcase.
@@ -488,14 +495,14 @@ export function sellStock(save, now = Date.now(), id = null) {
   let amount = 0, pieces = 0;
   for (const [key, n] of Object.entries(stock)) {
     if (id && key !== id) continue;
-    amount += pieceValue(current, recipeById.get(key)) * n;
+    amount += sellValue(current, recipeById.get(key)) * n;
     pieces += n;
     delete stock[key];
   }
   if (!pieces) return { save: current, amount: 0, pieces };
   return { save: { ...earn(current, amount), stock }, amount, pieces };
 }
-export const stockValue = (save) => Object.entries(save.stock || {}).reduce((sum, [key, n]) => sum + pieceValue(save, recipeById.get(key)) * n, 0);
+export const stockValue = (save) => Object.entries(save.stock || {}).reduce((sum, [key, n]) => sum + sellValue(save, recipeById.get(key)) * n, 0);
 
 // ---- order board ----
 export const boardSize = (save) => ORDER_SLOTS.filter(([from]) => levelOf(save) >= from).at(-1)[1];
@@ -538,7 +545,7 @@ export function orderReward(save, order) {
     amount += pieceValue(save, recipe) * n * ORDER_X;
     xp += Math.round(recipe.xp * n / recipe.yield * 2);
   }
-  return { amount, xp };
+  return { amount: amount * managerBoost(save, "courier"), xp };
 }
 export const canFill = (save, order) => Object.entries(order.items).every(([key, n]) => ((save.stock || {})[key] || 0) >= n);
 export function deliverOrder(save, id, now = Date.now()) {
@@ -565,6 +572,17 @@ export const managerOf = (id) => managerById.get(id);
 export const hired = (save, id) => typeof (save.managers || {})[id] === "boolean";
 export const managerOn = (save, id) => (save.managers || {})[id] === true;
 export const managerCost = (save, id) => { const m = managerById.get(id); return Math.max(m.floor, rates(save).perSec * m.min * 60); };
+// A hired manager's level (1…MANAGER_MAX; 0 = not hired), what it does to their part of the bakery, and the next level's price.
+export const managerLv = (save, id) => (hired(save, id) ? Math.min(MANAGER_MAX, (save.managerLv || {})[id] || 1) : 0);
+export const managerBoost = (save, id, lv = managerLv(save, id)) => 1 + MANAGER_STEP[id] * Math.max(0, lv - 1);
+export const managerLvCost = (save, id) => managerCost(save, id) * MANAGER_LV_PRICE ** managerLv(save, id);
+export function trainManager(save, id, now = Date.now()) {
+  const current = advance(save, now);
+  const lv = managerLv(current, id);
+  const cost = managerLvCost(current, id);
+  if (!lv || lv >= MANAGER_MAX || current.cash < cost) return current;
+  return addXp({ ...current, cash: current.cash - cost, managerLv: { ...(current.managerLv || {}), [id]: lv + 1 } }, XP.upgrade);
+}
 export function hireManager(save, id, now = Date.now()) {
   const m = managerById.get(id);
   if (!m) throw new Error("없는 매니저입니다.");
@@ -606,9 +624,10 @@ export function runManagers(save, now = Date.now()) {
       ovens.forEach((oven, i) => {
         if (!oven || oven.end > t) return;
         const recipe = recipeById.get(oven.r);
+        const ms = bakeMs(current, recipe);
         let end = Math.max(oven.end, from);
-        for (let k = 0; end <= t && k < 2000; k++) { stock[recipe.id] = (stock[recipe.id] || 0) + recipe.yield; batches++; end += recipe.sec * 1000; }
-        ovens[i] = { r: recipe.id, end };
+        for (let k = 0; end <= t && k < 2000; k++) { stock[recipe.id] = (stock[recipe.id] || 0) + recipe.yield; batches++; end += ms; }
+        ovens[i] = { r: recipe.id, end, ms };
       });
       if (batches) { current = { ...current, ovens, stock, stats: bump(current, "bakes", batches) }; did.batches += batches; }
     }
@@ -631,7 +650,7 @@ export function runManagers(save, now = Date.now()) {
       for (const [key, n] of Object.entries(stock)) {
         const extra = n - (want[key] || 0);
         if (extra <= 0) continue;
-        amount += pieceValue(current, recipeById.get(key)) * extra;
+        amount += sellValue(current, recipeById.get(key)) * extra;
         pieces += extra;
         if (want[key]) stock[key] = want[key]; else delete stock[key];
       }

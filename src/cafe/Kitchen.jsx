@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { LEVEL_BONUS, ORDER_X, OVEN_LEVELS, RECIPES } from "./data.js";
 import {
-  boardSize, canFill, levelInfo, nextOrderIn, orderReward, ovenSlots, recipeOf, recipesOpen, stockValue, won,
+  bakeMs, boardSize, canFill, levelInfo, nextOrderIn, orderReward, ovenSlots, recipeOf, recipesOpen, stockValue, won,
 } from "./model.js";
 import { Dialog, Icon } from "./Extras.jsx";
 import { ManagerChip } from "./Trips.jsx";
@@ -29,9 +29,10 @@ export const clock = (ms) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 const bakeTime = (sec) => {
-  if (sec < 60) return `${sec}초`;
-  if (sec < 3600) return `${Math.round(sec / 60)}분`;
-  const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+  if (sec < 59.5) return `${Math.round(sec)}초`;
+  const all = Math.round(sec / 60);
+  if (all < 60) return `${all}분`;
+  const h = Math.floor(all / 60), m = all % 60;
   return m ? `${h}시간 ${m}분` : `${h}시간`;
 };
 
@@ -49,7 +50,7 @@ function Piece({ id, n, have, size = 40 }) {
 // ---- bakery: one card that reads left to right, 1 bake → 2 showcase → 3 deliver ----
 // Ovens bake pieces into the showcase; animals on the board order pieces and pay ×ORDER_X for them.
 // A piece an order is missing can be put in a free oven straight from the order card.
-export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, onSkip, onHire, onToggle, onClose }) {
+export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, onSkip, onHire, onToggle, onTrain, onClose }) {
   const [picking, setPicking] = useState(null);
   const [nudge, setNudge] = useState(0);
   const slots = ovenSlots(live);
@@ -77,7 +78,7 @@ export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, 
       <div className="cf-bake">
         <section className={`cf-bake-col is-oven${nudge && now - nudge < 900 ? " is-nudge" : ""}`} key={nudge}>
           <h3 className="cf-step"><i>1</i>굽기<span className="cf-step-note"><CookingPot size={15} strokeWidth={2.6} />{ovens.filter(Boolean).length}/{slots}</span></h3>
-          <ManagerChip id="baker" live={live} onHire={onHire} onToggle={onToggle} />
+          <ManagerChip id="baker" live={live} onHire={onHire} onToggle={onToggle} onTrain={onTrain} />
           <div className="cf-ovens">
             {OVEN_LEVELS.slice(0, slots + 1).map((need, slot) => {
               if (slot >= slots) return (
@@ -98,7 +99,7 @@ export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, 
                   <Icon icon={glyph} color={color} size={44} done={done} />
                   {done
                     ? <span className="cf-oven-take"><Sparkles size={14} strokeWidth={2.6} />×{recipe.yield}</span>
-                    : <span className="cf-oven-bar"><i style={{ width: `${Math.round(100 * (1 - left / (recipe.sec * 1000)))}%` }} /><span>{clock(left)}</span></span>}
+                    : <span className="cf-oven-bar"><i style={{ width: `${Math.round(100 * (1 - left / (oven.ms || recipe.sec * 1000)))}%` }} /><span>{clock(left)}</span></span>}
                 </button>
               );
             })}
@@ -118,11 +119,11 @@ export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, 
                     <button key={recipe.id} className={`cf-recipe${locked ? " is-locked" : ""}`} disabled={locked}
                       onClick={(event) => { onBake(picking, recipe.id, event); setPicking(null); }}>
                       {need > 0 && <span className="cf-recipe-want"><ClipboardList size={12} strokeWidth={2.8} />{need}</span>}
-                      <Icon icon={glyph} color={color} size={40} locked={locked} />
+                      <span className="cf-ico-wrap"><Icon icon={glyph} color={color} size={44} locked={locked} />{!locked && <span className="cf-ico-count">×{recipe.yield}</span>}</span>
                       <b>{recipe.name}</b>
                       {locked
                         ? <span className="cf-tag">Lv {recipe.level}</span>
-                        : <span className="cf-recipe-meta"><span><Hourglass size={12} strokeWidth={2.6} />{bakeTime(recipe.sec)}</span><span>×{recipe.yield}</span></span>}
+                        : <span className="cf-recipe-time"><Hourglass size={13} strokeWidth={2.6} />{bakeTime(bakeMs(live, recipe) / 1000).replace(" ", "")}</span>}
                     </button>
                   );
                 })}
@@ -135,7 +136,7 @@ export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, 
 
         <section className="cf-bake-col is-shelf">
           <h3 className="cf-step"><i>2</i>진열장</h3>
-          <ManagerChip id="seller" live={live} onHire={onHire} onToggle={onToggle} />
+          <ManagerChip id="seller" live={live} onHire={onHire} onToggle={onToggle} onTrain={onTrain} />
           <ul className="cf-shelf-list">
             {shelf.length ? shelf.map(([id, n]) => {
               const [glyph, color] = RECIPE_LOOK[id] || [Cookie, "#b9773a"];
@@ -159,7 +160,7 @@ export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, 
             <span className="cf-step-note"><ClipboardList size={15} strokeWidth={2.6} />{orders.length}/{boardSize(live)}</span>
             {wait !== null && <span className="cf-step-note"><Timer size={15} strokeWidth={2.6} />{clock(wait)}</span>}
           </h3>
-          <ManagerChip id="courier" live={live} onHire={onHire} onToggle={onToggle} />
+          <ManagerChip id="courier" live={live} onHire={onHire} onToggle={onToggle} onTrain={onTrain} />
           {orders.length ? (
             <ul className="cf-orders">
               {orders.map((order) => {

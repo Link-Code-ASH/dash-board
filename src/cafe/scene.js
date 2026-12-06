@@ -8,6 +8,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { DECOR } from "./data.js";
+import { LINES, say, speciesLines } from "./lines.js";
 import { chalkboard, floorPattern, marble, plaster, seeded, slats, softDot, subwayTiles, wallpaper, windowView, woodPlanks } from "./textures.js";
 import { figure, loadFigures } from "./figures.js";
 import { City } from "./city.js";
@@ -467,6 +468,7 @@ function ellipsoid(rx, ry, rz, material, seg = 24) {
 }
 export function animal(options = {}) {
   const fig = figure(options);
+  fig.userData.species = options.kind || "cat";
   if (options.extra === "rider") {
     // The delivery box rides on the back.
     const box = rbox(0.36, 0.36, 0.26, 0.04, mat("deliverybox", () => std("#d0613f", 0.55)));
@@ -478,76 +480,6 @@ export function animal(options = {}) {
 
 // ---------- customers that come and go ----------
 
-// What people say. Guests order, thank, chat at their table (often about the weather, the hour, a street event or
-// a piece of the interior they notice); staff greet, call out orders and chat with each other; anyone you click reacts.
-const LINES = {
-  greet: ["어서 오세요!", "어서 오세요~", "안녕하세요!", "오늘도 와 주셨네요!", "반가워요~", "자리 편하신 데 앉으세요"],
-  order: [
-    "아메리카노 한 잔이요", "따뜻한 라떼 주세요", "아이스로 부탁해요", "바닐라 라떼 하나요", "오늘의 원두는 뭐예요?", "카푸치노 한 잔이요",
-    "디카페인 되나요?", "샷 추가해 주세요", "카라멜 마키아토요", "제일 인기 있는 걸로요", "플랫화이트 있어요?", "콜드브루 한 잔이요",
-    "우유는 오트로 바꿔 주세요", "시럽 조금만요", "말차 라떼 주세요", "두 잔이요, 하나는 아이스로",
-  ],
-  orderCake: ["케이크도 하나 주세요", "라떼랑 치즈케이크요", "오늘 빵 뭐 있어요?", "쿠키 하나 추가요", "크루아상 데워 주세요"],
-  okay: ["네, 금방 드릴게요", "잠시만 기다려 주세요", "좋은 선택이에요", "네~ 바로 준비할게요", "오늘 원두 진짜 좋아요", "탁월한 선택!"],
-  ready: ["주문하신 커피 나왔습니다", "라떼 나왔어요~", "맛있게 드세요!", "뜨거우니 조심하세요", "하트 그려 드렸어요", "오늘의 한 잔 나왔어요"],
-  thanks: ["감사합니다!", "와, 향 좋다", "고마워요", "하트다!", "잘 마실게요~", "역시 여기야"],
-  pairs: [
-    ["여기 분위기 좋다", "그치? 자주 오자"], ["이 집 라떼 진짜 맛있어", "다음엔 케이크도 먹어보자"],
-    ["오늘 날씨 좋네", "커피 마시기 딱 좋은 날이야"], ["주말에 뭐 해?", "여기서 책 읽으려고"],
-    ["원두 향 너무 좋아", "직접 볶는대"], ["사장님 고양이 귀엽다", "쉿, 들리겠어"],
-    ["한 입만 줘", "딱 한 입이다?"], ["나 요즘 여기 매일 와", "나도 그래 ㅎㅎ"], ["이거 무슨 원두야?", "에티오피아래, 산뜻하지?"],
-  ],
-  // Longer conversations at a shared table, spoken in turn.
-  convos: [
-    ["우리 처음 만난 데가 여기였지?", "맞아, 그때도 비 왔잖아", "그날 라떼 맛 아직 기억나", "오늘도 같은 걸로 시켰어 ㅎㅎ"],
-    ["시험 끝나면 뭐 할 거야?", "여기서 하루 종일 쉴래", "케이크 세 개 먹자", "좋아, 약속!"],
-    ["나 바리스타 해 볼까?", "갑자기?", "라떼 아트가 너무 멋있어서", "일단 하트부터 연습해 봐"],
-    ["이 컵 예쁘다", "굿즈로 판대", "하나 살까?", "두 개 사서 하나 줘 ㅎㅎ"],
-    ["오늘 일 너무 많았어…", "고생했어, 달달한 거 먹자", "마카롱 시킬까?", "최고야"],
-    ["저 그림 누가 그렸을까", "사장님이 직접 골랐대", "취향 좋다", "카페도 사장님 닮았네"],
-  ],
-  alone: ["음, 향 좋다", "한 잔 더 마실까", "여기 자주 와야겠다", "조용해서 좋네", "책이 술술 읽힌다", "오늘 일기 써야지", "아, 행복해", "노트북 충전해야지", "이 자리 명당이다", "한숨 돌리자"],
-  bye: ["잘 마셨어요!", "또 올게요~", "내일 봐요!", "다음엔 친구 데려올게요", "덕분에 힘 났어요"],
-  deliver: ["주문하신 케이크 나왔어요", "따뜻한 물 드릴게요", "서비스 쿠키예요!", "리필해 드릴게요", "갓 구운 빵이에요", "맛있게 드세요~"],
-  delivered: ["와, 감사해요!", "고마워요~", "우와!", "센스 최고!", "빵 냄새 좋다"],
-  work: ["원두 채워 놓을게요", "우유 스팀 중~", "컵 정리 끝!", "샷 추출 완료", "테이블 정리할게요", "오븐 확인!", "얼음 채웠어요", "시럽 새로 꺼냈어요"],
-  // Staff chatting with each other now and then.
-  crew: [
-    ["오늘 손님 많네요", "힘내요, 우리!"], ["라떼 아트 늘었네요", "어제 연습했어요 ㅎㅎ"], ["원두 새로 들어왔어요", "향 미쳤다…"],
-    ["쉬는 시간에 뭐 먹을래요?", "크루아상이요!"], ["사장님 오늘 기분 좋아 보여요", "매출 오르나 봐요"], ["오븐 타이머 울렸어요", "제가 꺼낼게요!"],
-    ["단골 손님 오셨어요", "늘 드시던 걸로!"], ["컵이 모자라요", "창고에서 가져올게요"],
-  ],
-  // Said by a guest or staff member you click.
-  pokeGuest: ["헤헤", "간지러워요!", "사장님 안녕하세요!", "커피 맛있어요", "또 올게요!", "여기 최고예요", "꺄!", "앗, 놀랐잖아요", "오늘 기분 좋아요", "사장님 멋져요"],
-  pokeStaff: ["네, 사장님!", "열심히 할게요!", "오늘도 화이팅!", "맡겨만 주세요", "헤헤, 칭찬이죠?", "커피 한 잔 하실래요?", "손님 많아서 신나요"],
-  // Context: the town's weather and hour, a street event, the interior.
-  weather: {
-    clear: ["햇살 좋다", "창가 자리 따뜻해", "산책하다 들렀어요", "아이스 마시기 좋은 날"],
-    cloudy: ["좀 흐리네", "이런 날엔 따뜻한 게 좋아", "비 오려나?"],
-    rain: ["빗소리 좋다", "우산 깜빡했어…", "비 오는 날엔 라떼지", "비 그칠 때까지 있어야겠다", "창밖 보니까 운치 있다"],
-    snow: ["눈 온다!", "손 시려워…", "눈사람 만들고 싶다", "따뜻한 코코아 있어요?", "하얗게 쌓였네"],
-  },
-  phase: {
-    dawn: ["일찍 일어났다", "첫 손님인가?"],
-    morning: ["모닝커피 없인 못 살아", "출근 전에 한 잔!", "아침 빵 냄새 좋다", "잠 깨야지…"],
-    day: ["점심 먹고 커피 한 잔", "오후엔 졸려…", "디저트 타임!"],
-    evening: ["노을 예쁘다", "퇴근했다!", "저녁엔 디카페인"],
-    night: ["밤 카페 분위기 좋다", "야근이야…", "조명 아늑해", "밤에 마셔도 될까"],
-  },
-  event: {
-    busking: ["밖에 노래 좋다", "버스킹 하나 봐", "이 노래 알아!"],
-    group: ["우리 열 명이에요!", "자리 붙여 주세요~", "단체 사진 찍자!"],
-    influencer: ["여기 SNS에서 봤어요", "사진 찍어도 돼요?", "인증샷 필수!"],
-    festival: ["축제 구경하고 왔어", "사람 엄청 많아!", "풍선 받았다~"],
-    delivery: ["배달 엄청 들어오네", "바쁘다 바빠"],
-  },
-  decor: {
-    "sill-plants": ["화분 싱그럽다", "식물 잘 키우시네"], "floor-lamp": ["조명 아늑하다"], "table-flowers": ["꽃 향기 난다", "생화다!"],
-    "wall-clock": ["벌써 시간이…", "시계 귀엽다"], "record-player": ["이 노래 뭐예요?", "LP 소리 좋다"], bookshelf: ["책 빌려 봐도 돼요?", "이 책 재밌어"],
-    "neon-sign": ["간판 예쁘다", "사진 찍자!"], aquarium: ["물고기 귀여워", "어항 좀 봐!"], painting: ["그림 멋있다", "누구 그림이지?"],
-    "cat-tower": ["고양이 타워다!", "고양이는 어디 갔지?"], chandelier: ["샹들리에 반짝반짝", "조명 진짜 예쁘다"], trophy: ["황금 트로피다!", "대회 우승했대"],
-  },
-};
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 // Little icons (from the Lucide set) shown at the start of some bubbles.
@@ -709,16 +641,16 @@ export class CustomerFlow {
 
   people() { return this.pool.map((c) => c.fig); }
   // Something to say alone at a table: often about the weather, the hour, the street event or a piece of the interior.
-  chatter() {
+  chatter(fig) {
     const w = this.world;
-    const pools = [LINES.alone];
+    const pools = [LINES.alone, speciesLines(fig?.userData.species)];
     if (w) {
       pools.push(LINES.weather[w.weather?.id] || [], LINES.phase[w.phase?.id] || []);
       if (w.event) pools.push(LINES.event[w.event.id] || [], LINES.event[w.event.id] || []);
     }
     for (const id of this.decor || []) if (LINES.decor[id]) pools.push(LINES.decor[id]);
     const usable = pools.filter((list) => list.length);
-    return pick(pick(usable));
+    return say(pick(usable));
   }
 
   // A click brews a cup: the first customer in line is served at once.
@@ -745,6 +677,7 @@ export class CustomerFlow {
     c.state = "enter";
     c.greeted = false;
     c.ordered = false;
+    c.mused = false;
     c.served = false;
     c.waited = 0;
     c.poked = false;
@@ -775,16 +708,18 @@ export class CustomerFlow {
       if (c.state === "enter" || c.state === "shuffle") {
         if (c.state === "enter" && !c.greeted && c.grow >= 1) {
           c.greeted = true;
-          if (Math.random() < 0.6 && this.talk(this.staff(), pick(LINES.greet), { kind: "staff" }) && Math.random() < 0.4) this.talk(fig, this.chatter(), { delay: 1.6, force: true });
+          if (Math.random() < 0.6 && this.talk(this.staff(), say(LINES.greet), { kind: "staff" }) && Math.random() < 0.4) this.talk(fig, this.chatter(fig), { delay: 1.6, force: true });
         }
         if (this.step(c, dt)) { c.state = "queue"; c.wait = c.slot === 0 ? this.level.serve : Infinity; c.face = Math.PI; }
       } else if (c.state === "queue") {
+        // Further back in line, now and then a thought about the wait.
+        if (c.slot > 0 && !c.mused && Math.random() < dt * 0.08) { c.mused = true; this.talk(fig, say(LINES.queue)); }
         if (c.slot === 0) {
           if (!Number.isFinite(c.wait)) c.wait = this.level.serve;
           if (!c.ordered) {
             c.ordered = true;
-            const line = this.cake && Math.random() < 0.3 ? pick(LINES.orderCake) : pick(LINES.order);
-            if (this.talk(fig, line, { kind: "order" }) && Math.random() < 0.7) this.talk(this.staff(), pick(LINES.okay), { delay: 1.4, force: true, kind: "staff" });
+            const line = this.cake && Math.random() < 0.3 ? say(LINES.orderCake) : say(LINES.order);
+            if (this.talk(fig, line, { kind: "order" }) && Math.random() < 0.7) this.talk(this.staff(), say(LINES.okay), { delay: 1.4, force: true, kind: "staff" });
           }
           // Orders are taken only while someone stands at the register (or the guest has waited long enough).
           c.waited = (c.waited || 0) + dt;
@@ -814,7 +749,7 @@ export class CustomerFlow {
           if (c.order?.ready && c.wait > 0.5) c.wait = 0.5; // the drink is on the bar: take it
           if (c.wait <= 0) {
             fig.userData.cup.visible = true;
-            if (!c.order?.ready && Math.random() < 0.3) this.talk(fig, pick(LINES.thanks), { kind: "love" });
+            if (!c.order?.ready && Math.random() < 0.3) this.talk(fig, say(LINES.thanks), { kind: "love" });
             c.order = null;
             const seat = Math.random() < this.level.sitChance ? this.freeSeat() : null;
             if (seat) {
@@ -847,16 +782,16 @@ export class CustomerFlow {
           const mate = this.pool.find((o) => o !== c && o.state === "sit" && o.seat?.table === c.seat.table);
           if (mate) {
             // A short exchange, or now and then a longer conversation spoken in turn.
-            const lines = Math.random() < 0.35 ? pick(LINES.convos) : Math.random() < 0.4 ? [this.chatter(), pick(LINES.thanks.concat(["그러게", "맞아 맞아", "진짜?", "ㅎㅎ 그치"]))] : pick(LINES.pairs);
+            const lines = Math.random() < 0.35 ? say(LINES.convos) : Math.random() < 0.4 ? [this.chatter(fig), say(LINES.nod)] : say(LINES.pairs);
             if (this.talk(fig, lines[0])) {
               lines.slice(1).forEach((line, i) => this.talk(i % 2 ? fig : mate.fig, line, { delay: 2.2 * (i + 1), force: true }));
               c.chat = Math.max(c.chat, 2.4 * lines.length + 4);
               mate.chat = Math.max(mate.chat, 2.4 * lines.length + 4);
             }
-          } else if (Math.random() < 0.55) this.talk(fig, this.chatter());
+          } else if (Math.random() < 0.55) this.talk(fig, this.chatter(fig));
         }
         if (c.wait <= 0 || !c.seat.table.visible) {
-          if (Math.random() < 0.25) this.talk(fig, pick(LINES.bye), { kind: "love" });
+          if (Math.random() < 0.25) this.talk(fig, say(LINES.bye), { kind: "love" });
           setSitting(fig, false);
           c.seat.taken = null;
           c.state = "leave";
@@ -1876,7 +1811,7 @@ export class StaffCrew {
       const crew = this.active().filter((m) => m.state !== "walk");
       if (crew.length >= 2) {
         const a = pick(crew), b = pick(crew.filter((m) => m !== a));
-        const [x, y] = pick(LINES.crew);
+        const [x, y] = say(LINES.crew);
         if (this.talk(a.fig, x, { kind: "staff" })) this.talk(b.fig, y, { delay: 1.9, force: true, kind: "staff" });
       }
     }
@@ -1907,7 +1842,7 @@ export class StaffCrew {
         if (m.station?.register && !this.flow.queue.length) m.working = null;
         m.wait -= dt;
         if (m.wait <= 0) {
-          if (!m.station?.register && Math.random() < 0.06) this.talk(fig, pick(LINES.work), { kind: "work" });
+          if (!m.station?.register && Math.random() < 0.06) this.talk(fig, say(LINES.work), { kind: "work" });
           this.decide(m);
         }
       } else if (m.state === "brew") {
@@ -1926,7 +1861,7 @@ export class StaffCrew {
           m.cup.visible = false;
           this.sfx?.("cup");
           const guest = m.order.guest;
-          if (Math.random() < 0.5 && this.talk(fig, pick(LINES.ready), { kind: "staff" }) && Math.random() < 0.6) this.talk(guest.fig, pick(LINES.thanks), { delay: 1.2, force: true, kind: "love" });
+          if (Math.random() < 0.5 && this.talk(fig, say(LINES.ready), { kind: "staff" }) && Math.random() < 0.6) this.talk(guest.fig, say(LINES.thanks), { delay: 1.2, force: true, kind: "love" });
         }
         if (m.wait <= 0) { m.order = null; m.cup.visible = false; this.decide(m); }
       } else if (m.state === "job") {
@@ -1935,7 +1870,7 @@ export class StaffCrew {
         if (m.job.kind === "deliver" && !m.job.said && m.wait < 1.2) {
           m.job.said = true;
           m.cup.visible = false;
-          if (this.talk(fig, pick(LINES.deliver), { kind: "treat" }) && m.job.guest.state === "sit") this.talk(m.job.guest.fig, pick(LINES.delivered), { delay: 1.3, force: true, kind: "love" });
+          if (this.talk(fig, say(LINES.deliver), { kind: "treat" }) && m.job.guest.state === "sit") this.talk(m.job.guest.fig, say(LINES.delivered), { delay: 1.3, force: true, kind: "love" });
         }
         // Done: stay put a moment (still facing the table) before looking for the next thing to do.
         if (m.wait <= 0) { m.job = null; m.state = "rest"; m.wait = 3 + Math.random() * 4; }
@@ -2994,7 +2929,9 @@ export class CafeScene {
     const guest = this.flow.pool.find((c) => c.fig === fig && c.state !== "idle");
     const isStaff = !guest;
     this.bubbles.list = this.bubbles.list.filter((b) => (b.fig === fig ? (b.el.remove(), false) : true));
-    this.bubbles.say(fig, pick(isStaff ? LINES.pokeStaff : LINES.pokeGuest), t, { force: true, kind: isStaff ? "staff" : "love" });
+    const own = speciesLines(fig.userData.species);
+    const line = own.length && Math.random() < 0.3 ? say(own) : say(isStaff ? LINES.pokeStaff : LINES.pokeGuest);
+    this.bubbles.say(fig, line, t, { force: true, kind: isStaff ? "staff" : "love" });
     if (guest && !guest.poked) { guest.poked = true; this.onPoke?.("guest", point); }
     else if (isStaff) this.onPoke?.("staff", point);
     this.wake();

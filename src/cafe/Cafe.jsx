@@ -18,7 +18,7 @@ import {
   COMBO_GAP_MS, REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, catchBean, checkAchievements,
   EVENT_REWARD_MIN, claimEvent, claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
   owned, price, rates, regularDelay, nextMilestone, milestonesCrossed, buyDecor, buyStyle, hasStyle, styleNow, styleCost, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
-  upgradesOnOffer, won, pokeGuest, runManagers, managerWork, hireManager, toggleManager, sendTrip, returnTrip, teams, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, canFill,
+  upgradesOnOffer, won, pokeGuest, runManagers, managerWork, hireManager, trainManager, toggleManager, sendTrip, returnTrip, teams, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, canFill,
 } from "./model.js";
 import { BakeryDialog, LevelChip, LevelUp, WelcomeDialog } from "./Kitchen.jsx";
 import { TripsDialog } from "./Trips.jsx";
@@ -233,29 +233,57 @@ function StaffList({ save, live, step, onBuy }) {
   );
 }
 
-// A short effect tag for an upgrade, and the badge it wears.
+const SHORT_NAME = {
+  espresso: "에스프레소", dessert: "디저트", seats: "좌석", delivery: "배달", roaster: "로스팅", bakery: "베이커리",
+  goods: "굿즈", branch: "지점", farm: "농장", global: "해외 매장",
+};
+// What an upgrade improves (icon, colour, short name), its effect tag, and what it adds once bought.
 function upgradeLook(upgrade) {
   const e = upgrade.effect || {};
-  if (e.type === "staff") { const [icon, color] = LOOK[e.id] || [Coffee, "#8a5a3c"]; return [icon, color, `×${e.x}`]; }
-  if (e.type === "tap") return [Hand, "#b8873a", `×${e.x}`];
-  if (e.type === "tapRate") return [Hand, "#b8873a", `+${Math.round(e.v * 100)}%`];
-  if (e.type === "all") return [Sparkles, "#c9a25a", `+${Math.round((e.x - 1) * 100)}%`];
-  if (e.type === "rushLong") return [Timer, "#d0613f", "×2"];
-  return [Heart, "#d77a8f", "↑"];
+  if (e.type === "staff") {
+    const [icon, color] = LOOK[e.id] || [Coffee, "#8a5a3c"];
+    return { icon, color, target: SHORT_NAME[e.id] || STAFF.find((line) => line.id === e.id)?.name || "", tag: `×${e.x}`, per: "sec" };
+  }
+  if (e.type === "tap") return { icon: Hand, color: "#b8873a", target: "직접 내린 잔", tag: `×${e.x}`, per: "tap" };
+  if (e.type === "tapRate") return { icon: Hand, color: "#b8873a", target: "직접 내린 잔", tag: `+${Math.round(e.v * 100)}%`, per: "tap" };
+  if (e.type === "all") return { icon: Sparkles, color: "#c9a25a", target: "모든 매출", tag: `+${Math.round((e.x - 1) * 100)}%`, per: "sec" };
+  if (e.type === "rushLong") return { icon: Timer, color: "#d0613f", target: "바쁜 시간", tag: `×${e.x}`, gain: [Timer, `시간 ×${e.x}`] };
+  return { icon: Heart, color: "#d77a8f", target: "단골 손님", tag: `×${(1 / (e.x || 1)).toFixed(1)}`, gain: [Heart, `방문 ×${(1 / (e.x || 1)).toFixed(1)}`] };
 }
 
 function UpgradeList({ live, onBuy }) {
   const offer = upgradesOnOffer(live).slice(0, 12);
+  const now = rates(live);
+  // What each one would add: the shop's earnings with it bought, minus now.
+  const gains = Object.fromEntries(offer.map((upgrade) => {
+    const next = rates({ ...live, upgrades: [...live.upgrades, upgrade.id] });
+    return [upgrade.id, { sec: Math.max(0, next.perSec - now.perSec), tap: Math.max(0, next.perTap - now.perTap) }];
+  }));
   if (!offer.length) return <div className="cf-empty"><ArrowBigUpDash size={22} /></div>;
+  // The best buy: most extra earnings per second for the money.
+  const best = offer.reduce((top, upgrade) => {
+    const value = (gains[upgrade.id]?.sec || 0) / upgrade.cost;
+    return value > top.value ? { id: upgrade.id, value } : top;
+  }, { id: null, value: 0 }).id;
   return (
     <div className="cf-upgrade-grid" aria-label="업그레이드">
       {offer.map((upgrade) => {
-        const [icon, color, tag] = upgradeLook(upgrade);
+        const look = upgradeLook(upgrade);
         const can = live.cash >= upgrade.cost;
+        const gain = gains[upgrade.id] || { sec: 0, tap: 0 };
+        const [GainIcon, gainText] = look.gain || [TrendingUp, `+${won(look.per === "tap" ? gain.tap : gain.sec)}`];
         return (
-          <button key={upgrade.id} className={`cf-upgrade${can ? " is-ready" : ""}`} disabled={!can} onClick={(event) => onBuy(upgrade.id, event)} title={upgrade.note}>
-            <span className="cf-upgrade-top"><Badge icon={icon} color={color} /><span className="cf-tag">{tag}</span></span>
-            <b>{upgrade.name}</b>
+          <button key={upgrade.id} className={`cf-upgrade is-boost${can ? " is-ready" : ""}`} disabled={!can} onClick={(event) => onBuy(upgrade.id, event)} title={upgrade.note}>
+            {upgrade.id === best && <span className="cf-best">추천</span>}
+            <span className="cf-up-head">
+              <Badge icon={look.icon} color={look.color} />
+              <span className="cf-up-what"><b>{look.target}</b><span className="cf-tag">{look.tag}</span></span>
+            </span>
+            <span className="cf-up-name">{upgrade.name}</span>
+            <span className={`cf-up-gain${look.gain ? " is-other" : ""}`}>
+              <GainIcon size={15} strokeWidth={2.8} />{gainText}
+              {!look.gain && <small>{look.per === "tap" ? "/잔" : "/초"}</small>}
+            </span>
             <span className="cf-buy">{won(upgrade.cost)}</span>
           </button>
         );
@@ -747,6 +775,7 @@ function CafeGame() {
     if (result?.amount > 0) { celebrateAt(event); sfx("flip"); say(`주문 완료 +${won(result.amount)}원 · XP +${result.xp}`, "gold"); sceneRef.current?.cheer(); }
   };
   const hire = (id, event) => { play((current, t) => hireManager(current, id, t)); celebrateAt(event); sfx("fanfare"); };
+  const train = (id, event) => { play((current, t) => trainManager(current, id, t)); celebrateAt(event); sfx("pluck"); };
   const toggle = (id) => { play((current, t) => toggleManager(current, id, t)); sfx("click"); };
   const send = (slot, id, event) => { play((current, t) => sendTrip(current, slot, id, t)); celebrateAt(event); sfx("pluck"); };
   const comeBack = (slot, event) => {
@@ -895,7 +924,7 @@ function CafeGame() {
 
         {dialog === "welcome" && welcome && <WelcomeDialog welcome={welcome} live={live} now={now}
           onOpen={(id) => { store.dismissWelcome(); sfx("pop"); setDialog(id); }} onClose={() => { store.dismissWelcome(); close(); }} />}
-        {dialog === "bakery" && <BakeryDialog live={live} now={now} onBake={bakeIt} onCollect={collect} onSell={sell} onDeliver={deliver} onSkip={skip} onHire={hire} onToggle={toggle} onClose={close} />}
+        {dialog === "bakery" && <BakeryDialog live={live} now={now} onBake={bakeIt} onCollect={collect} onSell={sell} onDeliver={deliver} onSkip={skip} onHire={hire} onToggle={toggle} onTrain={train} onClose={close} />}
         {dialog === "trips" && <TripsDialog live={live} now={now} onSend={send} onReturn={comeBack} onClose={close} />}
         {dialog === "missions" && <MissionsDialog live={live} now={now} onClaim={claim} onClose={close} />}
         {dialog === "login" && <LoginDialog live={live} now={now} due={due} onClaim={attend} onClose={close} />}

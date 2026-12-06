@@ -246,6 +246,12 @@ export const MANAGERS = [
   { id: "courier", name: "배달 매니저", label: "자동 배달", level: 9, min: 40, floor: 5e7 }, // delivers every order the showcase can fill
   { id: "seller", name: "판매 매니저", label: "자동 판매", level: 14, min: 60, floor: 1e9 }, // sells what no order on the board waits for
 ];
+// Hired managers can be trained with money, Lv 1 → MANAGER_MAX. Each level above 1 adds `step` to what they improve
+// (for every bake, order or sale, not only the automatic ones): baker = shorter bake time, courier = order pay,
+// seller = showcase price. The next level costs the hire price × MANAGER_LV_PRICE^level.
+export const MANAGER_MAX = 10;
+export const MANAGER_LV_PRICE = 1.9;
+export const MANAGER_STEP = { baker: -0.05, courier: 0.12, seller: 0.12 };
 
 // ---- expeditions: send a team to a coffee region; it comes back with money, XP and maybe a souvenir ----
 // The money is `share` × the shop's sales over the trip (fixed when the team leaves). Souvenirs are kept for good

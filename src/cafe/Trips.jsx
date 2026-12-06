@@ -1,10 +1,10 @@
 import React from "react";
 import {
   Backpack, Bike, Bird, ChefHat, Coins, Compass, Drum, Feather, Gem, Hourglass, Lock, Luggage, Mountain, Package, Plane, Shell, Shirt,
-  Star, Sunrise, Tent, TreePalm, Flower2, Cherry, Coffee, Guitar, Volleyball, TrendingUp, Flame,
+  Star, Sunrise, Tent, TreePalm, Flower2, Cherry, Coffee, Guitar, Volleyball, TrendingUp, Flame, ArrowBigUp, ChevronsRight,
 } from "lucide-react";
-import { MANAGERS, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS } from "./data.js";
-import { hired, levelOf, managerCost, managerOn, teams, tripOf, tripPrize, won } from "./model.js";
+import { MANAGERS, MANAGER_MAX, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS } from "./data.js";
+import { hired, levelOf, managerBoost, managerCost, managerLv, managerLvCost, managerOn, teams, tripOf, tripPrize, won } from "./model.js";
 import { Dialog, Icon } from "./Extras.jsx";
 
 // Expeditions (teams sent to coffee regions) and the bakery managers. Numbers and icons, no sentences.
@@ -103,7 +103,9 @@ export function TripsDialog({ live, now, onSend, onReturn, onClose }) {
 
 // A bakery manager at the top of its column: locked (level), hire (price), or a switch.
 const MANAGER_LOOK = { baker: [ChefHat, "#c4703a"], courier: [Bike, "#3f7fa8"], seller: [Coins, "#c68f22"] };
-export function ManagerChip({ id, live, onHire, onToggle }) {
+// What a manager's level improves: bake time (baker), order pay (courier), showcase price (seller).
+const BOOST_LOOK = { baker: Hourglass, courier: Bike, seller: Coins };
+export function ManagerChip({ id, live, onHire, onToggle, onTrain }) {
   const m = MANAGERS.find((x) => x.id === id);
   const [glyph, color] = MANAGER_LOOK[id];
   const level = levelOf(live);
@@ -111,15 +113,38 @@ export function ManagerChip({ id, live, onHire, onToggle }) {
   const on = managerOn(live, id);
   const cost = managerCost(live, id);
   const can = !own && level >= m.level && live.cash >= cost;
+  const lv = managerLv(live, id);
+  const pct = Math.round((managerBoost(live, id) - 1) * 100);
+  const next = Math.round((managerBoost(live, id, lv + 1) - 1) * 100);
+  const trainCost = managerLvCost(live, id);
+  const canTrain = own && lv < MANAGER_MAX && live.cash >= trainCost;
+  const Boost = BOOST_LOOK[id];
+  const sign = (v) => (v > 0 ? `+${v}%` : `${v}%`);
   return (
-    <div className={`cf-manager${on ? " is-on" : ""}${own ? "" : " is-off"}`} title={m.name}>
-      <Icon icon={glyph} color={color} size={34} locked={!own && level < m.level} />
-      <b>{m.label}</b>
-      {own
-        ? <button className={`cf-switch${on ? " is-on" : ""}`} role="switch" aria-checked={on} aria-label={m.label} onClick={() => onToggle(id)}><i /></button>
-        : level < m.level
-          ? <span className="cf-tag">Lv {m.level}</span>
-          : <button className={`cf-hire${can ? " is-ready" : ""}`} disabled={!can} onClick={(event) => onHire(id, event)}>{won(cost)}</button>}
+    <div className={`cf-manager${on ? " is-on" : ""}${own ? " is-hired" : " is-off"}`} title={m.name}>
+      <div className="cf-manager-row">
+        <Icon icon={glyph} color={color} size={34} locked={!own && level < m.level} />
+        <b>{m.label}</b>
+        {own && <span className="cf-lv">Lv {lv}</span>}
+        {own
+          ? <button className={`cf-switch${on ? " is-on" : ""}`} role="switch" aria-checked={on} aria-label={m.label} onClick={() => onToggle(id)}><i /></button>
+          : level < m.level
+            ? <span className="cf-tag">Lv {m.level}</span>
+            : <button className={`cf-hire${can ? " is-ready" : ""}`} disabled={!can} onClick={(event) => onHire(id, event)}>{won(cost)}</button>}
+      </div>
+      {own && (
+        <div className="cf-manager-row">
+          <span className="cf-boost" title={m.name}>
+            <Boost size={14} strokeWidth={2.6} />{sign(pct)}
+            {lv < MANAGER_MAX && <><ChevronsRight size={13} strokeWidth={2.8} /><em>{sign(next)}</em></>}
+          </span>
+          {lv < MANAGER_MAX
+            ? <button className={`cf-hire is-train${canTrain ? " is-ready" : ""}`} disabled={!canTrain} onClick={(event) => onTrain(id, event)} aria-label={`${m.name} Lv ${lv + 1}`}>
+                <ArrowBigUp size={15} strokeWidth={2.6} />{won(trainCost)}
+              </button>
+            : <span className="cf-tag is-green">MAX</span>}
+        </div>
+      )}
     </div>
   );
 }
