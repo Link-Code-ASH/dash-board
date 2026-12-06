@@ -189,6 +189,8 @@ export const ACHIEVEMENTS = [
   ...achieve("bakes", "구운 빵", [10, 100, 500], ["첫 오븐", "빵 굽는 향기", "제빵 명장"]),
   ...achieve("orders", "배달한 주문", [5, 50, 300], ["주문 받았어요", "단골 주문", "주문 폭주"]),
   ...achieve("pokes", "손님과 인사", [10, 100, 500], ["반가워요", "인기 사장님", "동네 연예인"]),
+  ...achieve("trips", "탐험", [1, 20, 100], ["첫 여행", "산지 탐방가", "커피 탐험가"]),
+  ...achieve("souvenirs", "기념품", [1, 9, 18], ["첫 기념품", "기념품 선반", "세계 수집가"]),
   ...achieve("staffRun", "한 가게 직원·설비", [50, 200, 500], ["작은 팀", "북적이는 가게", "대형 매장"]),
 ];
 
@@ -235,3 +237,26 @@ export const GUESTS = [
 
 // Things that open at a level, for the level-up card (recipes and oven slots are added from the tables above).
 export const LEVEL_PERKS = [[5, "orders"], [11, "orders"], [20, "orders"]];
+
+// ---- managers: hired once (kept when moving to a new town), they run part of the bakery for you, also while you
+// are away (up to OFFLINE_CAP_MS). The price is `min` sales-minutes at the time you hire (at least `floor` won).
+// Work they do earns money as usual; bakes they take out give no XP and orders they deliver half.
+export const MANAGERS = [
+  { id: "baker", name: "제빵 매니저", label: "자동 굽기", level: 5, min: 20, floor: 2e5 }, // takes batches out, puts the same recipe back in
+  { id: "courier", name: "배달 매니저", label: "자동 배달", level: 9, min: 40, floor: 5e7 }, // delivers every order the showcase can fill
+  { id: "seller", name: "판매 매니저", label: "자동 판매", level: 14, min: 60, floor: 1e9 }, // sells what no order on the board waits for
+];
+
+// ---- expeditions: send a team to a coffee region; it comes back with money, XP and maybe a souvenir ----
+// The money is `share` × the shop's sales over the trip (fixed when the team leaves). Souvenirs are kept for good
+// (also in a new town) and each adds SOUVENIR_BONUS to all sales; a trip finds one it has not found yet with `find`.
+export const SOUVENIR_BONUS = 0.02;
+export const TEAM_LEVELS = [3, 9, 17]; // teams open with the level
+export const TRIPS = [
+  { id: "santos", name: "브라질 산투스", min: 15, level: 3, share: 0.35, xp: 20, find: 0.35, souvenirs: [["parrot", "앵무새 인형"], ["sack", "원두 자루"], ["ball", "축구공"]] },
+  { id: "huila", name: "콜롬비아 우일라", min: 60, level: 5, share: 0.4, xp: 50, find: 0.45, souvenirs: [["orchid", "난초 화분"], ["poncho", "판초"], ["mountain", "안데스 엽서"]] },
+  { id: "yirgacheffe", name: "에티오피아 예가체프", min: 180, level: 8, share: 0.45, xp: 110, find: 0.55, souvenirs: [["jebena", "제베나 주전자"], ["drum", "작은 북"], ["cherry", "커피 체리"]] },
+  { id: "antigua", name: "과테말라 안티구아", min: 360, level: 12, share: 0.5, xp: 190, find: 0.65, souvenirs: [["volcano", "화산 돌"], ["weave", "수직 천"], ["quetzal", "케찰 깃털"]] },
+  { id: "nyeri", name: "케냐 니에리", min: 540, level: 16, share: 0.55, xp: 260, find: 0.75, souvenirs: [["sunrise", "사바나 사진"], ["tent", "캠핑 랜턴"], ["beads", "구슬 팔찌"]] },
+  { id: "kona", name: "하와이 코나", min: 720, level: 20, share: 0.6, xp: 340, find: 0.85, souvenirs: [["shell", "조개 목걸이"], ["ukulele", "우쿨렐레"], ["palm", "야자수 셔츠"]] },
+];

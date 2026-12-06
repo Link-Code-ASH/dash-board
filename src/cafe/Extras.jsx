@@ -1,7 +1,7 @@
 import React from "react";
 import {
   ArrowBigUpDash, BarChart3, Bean, CalendarCheck, Check, ChefHat, ClipboardList, PartyPopper, Coffee, Gift, Heart, Lock, Medal, MessageCircle, MonitorSmartphone,
-  ScrollText, Settings, Sofa, Volume2, Music, Building2, Sparkles, Star, Store, TrendingUp, Users, X, Zap, Cloud, CloudOff, Hand, Timer, Palette,
+  ScrollText, Settings, Sofa, Volume2, Music, Building2, Sparkles, Star, Store, TrendingUp, Users, X, Zap, Cloud, CloudOff, Hand, Timer, Palette, Compass, Luggage,
 } from "lucide-react";
 import { ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR } from "./data.js";
 import {
@@ -18,7 +18,7 @@ const MISSION_LOOK = {
 };
 const ACHIEVE_LOOK = {
   cups: [Coffee, "#8a5a3c"], allTime: [TrendingUp, "#3b7f3a"], regulars: [Heart, "#d77a8f"], towns: [Store, "#5a7a9a"],
-  decor: [Sofa, "#a07850"], styles: [Palette, "#c98fb8"], beans: [Bean, "#c68f22"], combo: [Zap, "#8a6fb0"], staffRun: [Users, "#5f8a6e"],
+  decor: [Sofa, "#a07850"], styles: [Palette, "#c98fb8"], trips: [Compass, "#3f8fb8"], souvenirs: [Luggage, "#c4703a"], beans: [Bean, "#c68f22"], combo: [Zap, "#8a6fb0"], staffRun: [Users, "#5f8a6e"],
   level: [Star, "#3f93c8"], pokes: [Heart, "#d77a8f"], bakes: [ChefHat, "#c4703a"], orders: [ClipboardList, "#3f7fa8"], events: [PartyPopper, "#e0a13a"],
 };
 const count = (n) => Math.floor(n).toLocaleString("ko-KR");

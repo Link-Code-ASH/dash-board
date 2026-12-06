@@ -18,15 +18,16 @@ import {
   COMBO_GAP_MS, REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, catchBean, checkAchievements,
   EVENT_REWARD_MIN, claimEvent, claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
   owned, price, rates, regularDelay, nextMilestone, milestonesCrossed, buyDecor, buyStyle, hasStyle, styleNow, styleCost, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
-  upgradesOnOffer, won, pokeGuest, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, canFill,
+  upgradesOnOffer, won, pokeGuest, runManagers, managerWork, hireManager, toggleManager, sendTrip, returnTrip, teams, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, canFill,
 } from "./model.js";
 import { BakeryDialog, LevelChip, LevelUp, WelcomeDialog } from "./Kitchen.jsx";
+import { TripsDialog } from "./Trips.jsx";
 import { createCafeStore } from "./store.js";
 import { clockLabel, nextEvent, worldAt } from "./world.js";
 import { CafeSound } from "./sound.js";
 import { cafeLock, localCafeStorage } from "./storage.js";
 import { cafeCloud } from "./cloud.js";
-import { ChefHat, ClipboardList } from "lucide-react";
+import { ChefHat, ClipboardList, Compass } from "lucide-react";
 import { AchievementsDialog, Dock, GoldenBean, LoginDialog, MissionsDialog, SettingsDialog, StatsDialog, missionState } from "./Extras.jsx";
 import "./cafe.css";
 
@@ -481,14 +482,20 @@ function CafeGame() {
   const play = (transform) => {
     let fresh = [];
     let from = 1;
+    let managed = null;
     const next = store.act((current, t) => {
-      const before = refillOrders(startDay(current, t), t);
+      // Managers catch up first (they may have worked for hours while you were away).
+      const span = t - (current.managedAt ?? t);
+      const ran = runManagers(startDay(current, t), t);
+      if (span > 120000 && ran.did.amount + ran.did.batches > 0) managed = ran.did;
+      const before = refillOrders(ran.save, t);
       from = levelInfo(before.xp).level;
       const result = checkAchievements(transform(before, t));
       fresh = result.fresh;
       return result.save;
     });
     for (const a of fresh) say(`${a.name} +${Math.round(ACHIEVE_BONUS * 100)}%`, "award");
+    if (managed) say(`매니저 · ${[managed.batches && `빵 ${managed.batches}판`, managed.orders && `주문 ${managed.orders}건`, managed.amount > 0 && `+${won(managed.amount)}원`].filter(Boolean).join(" · ")}`, "gold");
     const to = levelInfo(next.xp).level;
     if (to > from) {
       const levels = Array.from({ length: to - from }, (_, i) => from + 1 + i);
@@ -563,6 +570,11 @@ function CafeGame() {
   useEffect(() => {
     if (ready && welcome && !dialog) setDialog("welcome");
   }, [ready, !!welcome]);
+
+  // Managers at work: whenever one of them has something to do, let them do it.
+  useEffect(() => {
+    if (ready && live && managerWork(live, now)) play((current) => current);
+  }, [ready, Math.floor(now / 1000)]);
 
   // Achievements that come from time passing (total sales) are checked every few seconds.
   useEffect(() => {
@@ -734,6 +746,17 @@ function CafeGame() {
     play((current, t) => { result = deliverOrder(current, id, t); return result.save; });
     if (result?.amount > 0) { celebrateAt(event); sfx("flip"); say(`주문 완료 +${won(result.amount)}원 · XP +${result.xp}`, "gold"); sceneRef.current?.cheer(); }
   };
+  const hire = (id, event) => { play((current, t) => hireManager(current, id, t)); celebrateAt(event); sfx("fanfare"); };
+  const toggle = (id) => { play((current, t) => toggleManager(current, id, t)); sfx("click"); };
+  const send = (slot, id, event) => { play((current, t) => sendTrip(current, slot, id, t)); celebrateAt(event); sfx("pluck"); };
+  const comeBack = (slot, event) => {
+    let result;
+    play((current, t) => { result = returnTrip(current, slot, t); return result.save; });
+    if (result?.amount > 0) {
+      celebrateAt(event); sfx(result.souvenir ? "fanfare" : "coin");
+      say(`${result.trip.name} +${won(result.amount)}원 · XP +${result.xp}${result.souvenir ? ` · 기념품 ${result.trip.souvenirs.find(([sid]) => `${result.trip.id}:${sid}` === result.souvenir)[1]}` : ""}`, "gold");
+    }
+  };
   const skip = (id) => { play((current, t) => skipOrder(current, id, t)); sfx("click"); };
   const move = () => {
     const before = live.stars;
@@ -756,6 +779,7 @@ function CafeGame() {
   const fillable = (live.orders || []).filter((order) => canFill(live, order)).length;
   const dock = [
     { id: "bakery", label: "베이커리", icon: ChefHat, color: "#c4703a", dot: ovensReady + fillable || (ovensIdle ? true : 0) },
+    { id: "trips", label: "탐험", icon: Compass, color: "#3f8fb8", dot: (live.trips || []).filter((trip) => trip && trip.end <= now).length || (teams(live) > (live.trips || []).filter(Boolean).length ? true : 0) },
     { id: "missions", label: "미션", icon: ScrollText, color: "#d0613f", dot: missions.ready },
     { id: "login", label: "출석", icon: CalendarCheck, color: "#3f7fa8", dot: due },
     { id: "achieve", label: "업적", icon: Medal, color: "#c68f22", dot: 0 },
@@ -871,7 +895,8 @@ function CafeGame() {
 
         {dialog === "welcome" && welcome && <WelcomeDialog welcome={welcome} live={live} now={now}
           onOpen={(id) => { store.dismissWelcome(); sfx("pop"); setDialog(id); }} onClose={() => { store.dismissWelcome(); close(); }} />}
-        {dialog === "bakery" && <BakeryDialog live={live} now={now} onBake={bakeIt} onCollect={collect} onSell={sell} onDeliver={deliver} onSkip={skip} onClose={close} />}
+        {dialog === "bakery" && <BakeryDialog live={live} now={now} onBake={bakeIt} onCollect={collect} onSell={sell} onDeliver={deliver} onSkip={skip} onHire={hire} onToggle={toggle} onClose={close} />}
+        {dialog === "trips" && <TripsDialog live={live} now={now} onSend={send} onReturn={comeBack} onClose={close} />}
         {dialog === "missions" && <MissionsDialog live={live} now={now} onClaim={claim} onClose={close} />}
         {dialog === "login" && <LoginDialog live={live} now={now} due={due} onClaim={attend} onClose={close} />}
         {dialog === "achieve" && <AchievementsDialog live={live} onClose={close} />}

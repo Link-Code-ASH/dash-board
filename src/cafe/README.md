@@ -197,3 +197,14 @@ worker on first use; any missing clip, and the machine/cup/till sounds the libra
   `look:<piece>:<style>` in the counts and only that copy shows (`userData.lookNeed`). Table cloths, flowers and the
   downstairs table pendants are added to each table (`tableBits`).
 - Interior tab: an owned piece's card shows round swatches; tap an owned one to switch, a locked one to see its price.
+
+## Managers and expeditions (round 15)
+- Managers (`MANAGERS`, `save.managers` = { id: on }): hired once (kept in a new town) from a chip under each bakery
+  column title; price = `min` minutes of sales (at least `floor`). 제빵 takes finished batches out and puts the same
+  recipe back in, 배달 delivers every order the showcase can fill, 판매 sells what no order is waiting for.
+  `runManagers` works from `save.managedAt` to now in ORDER_EVERY_MS steps (at most OFFLINE_CAP_MS back) and runs in
+  `play()` before anything else; Cafe.jsx calls it every second while `managerWork` says there is work. Their bakes give
+  no XP, their deliveries half.
+- Expeditions (`TRIPS`, `TEAM_LEVELS`, `save.trips`, `save.souvenirs`): a team goes to a coffee region for `min`
+  minutes; the prize (`share` × sales over the trip) is fixed when it leaves. Coming back may bring a souvenir of that
+  region not found yet (`find`), each +SOUVENIR_BONUS to all sales, kept for good. Dock entry 탐험 (Trips.jsx).

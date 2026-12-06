@@ -1,13 +1,14 @@
 import React, { useState } from "react";
 import {
   Bird, Cake, CakeSlice, Candy, Cat, Check, ChefHat, ChevronRight, ClipboardList, Coins, Cookie, CookingPot, Croissant, Dessert, Dog, Donut,
-  Flame, Gift, Hourglass, Lock, PawPrint, Rabbit, Sparkles, Squirrel, Star, Timer, TrendingUp, Turtle, Wheat, X,
+  Flame, Gift, Hourglass, Lock, Luggage, PawPrint, Rabbit, Sparkles, Squirrel, Star, Timer, TrendingUp, Turtle, Wheat, X,
 } from "lucide-react";
 import { LEVEL_BONUS, ORDER_X, OVEN_LEVELS, RECIPES } from "./data.js";
 import {
   boardSize, canFill, levelInfo, nextOrderIn, orderReward, ovenSlots, recipeOf, recipesOpen, stockValue, won,
 } from "./model.js";
 import { Dialog, Icon } from "./Extras.jsx";
+import { ManagerChip } from "./Trips.jsx";
 
 // Kitchen (ovens and the showcase), the order board, the level-up banner and the welcome-back card.
 // Same chunky look as the other dialogs; numbers and icons, no sentences.
@@ -48,7 +49,7 @@ function Piece({ id, n, have, size = 40 }) {
 // ---- bakery: one card that reads left to right, 1 bake → 2 showcase → 3 deliver ----
 // Ovens bake pieces into the showcase; animals on the board order pieces and pay ×ORDER_X for them.
 // A piece an order is missing can be put in a free oven straight from the order card.
-export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, onSkip, onClose }) {
+export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, onSkip, onHire, onToggle, onClose }) {
   const [picking, setPicking] = useState(null);
   const [nudge, setNudge] = useState(0);
   const slots = ovenSlots(live);
@@ -76,6 +77,7 @@ export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, 
       <div className="cf-bake">
         <section className={`cf-bake-col is-oven${nudge && now - nudge < 900 ? " is-nudge" : ""}`} key={nudge}>
           <h3 className="cf-step"><i>1</i>굽기<span className="cf-step-note"><CookingPot size={15} strokeWidth={2.6} />{ovens.filter(Boolean).length}/{slots}</span></h3>
+          <ManagerChip id="baker" live={live} onHire={onHire} onToggle={onToggle} />
           <div className="cf-ovens">
             {OVEN_LEVELS.slice(0, slots + 1).map((need, slot) => {
               if (slot >= slots) return (
@@ -133,6 +135,7 @@ export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, 
 
         <section className="cf-bake-col is-shelf">
           <h3 className="cf-step"><i>2</i>진열장</h3>
+          <ManagerChip id="seller" live={live} onHire={onHire} onToggle={onToggle} />
           <ul className="cf-shelf-list">
             {shelf.length ? shelf.map(([id, n]) => {
               const [glyph, color] = RECIPE_LOOK[id] || [Cookie, "#b9773a"];
@@ -156,6 +159,7 @@ export function BakeryDialog({ live, now, onBake, onCollect, onSell, onDeliver, 
             <span className="cf-step-note"><ClipboardList size={15} strokeWidth={2.6} />{orders.length}/{boardSize(live)}</span>
             {wait !== null && <span className="cf-step-note"><Timer size={15} strokeWidth={2.6} />{clock(wait)}</span>}
           </h3>
+          <ManagerChip id="courier" live={live} onHire={onHire} onToggle={onToggle} />
           {orders.length ? (
             <ul className="cf-orders">
               {orders.map((order) => {
@@ -231,9 +235,11 @@ export function WelcomeDialog({ welcome, live, now, onOpen, onClose }) {
   const idle = ovenSlots(live) - (live.ovens || []).filter(Boolean).length;
   const orders = live.orders || [];
   const fillable = orders.filter((order) => canFill(live, order)).length;
+  const back = (live.trips || []).filter((trip) => trip && trip.end <= now).length;
   const rows = [
     done > 0 && { id: "bakery", icon: Flame, color: "#d0613f", text: `오븐 ${done}개 완성`, go: "굽기" },
     idle > 0 && !done && { id: "bakery", icon: CookingPot, color: "#c4703a", text: `빈 오븐 ${idle}칸`, go: "굽기" },
+    back > 0 && { id: "trips", icon: Luggage, color: "#3f8fb8", text: `탐험 ${back}팀 도착`, go: "탐험" },
     orders.length > 0 && { id: "bakery", icon: ClipboardList, color: "#3f7fa8", text: `주문 ${orders.length}건${fillable ? ` · 바로 ${fillable}` : ""}`, go: "배달" },
   ].filter(Boolean);
   return (

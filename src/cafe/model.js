@@ -1,7 +1,7 @@
 import {
   ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR, DECOR_BONUS, STYLE_BONUS, STYLE_PRICE, FEVER_MS, FEVER_X, GROWTH, LOGIN_REWARD_MIN, LOGIN_REWARD_SEC,
   MISSION_REWARD_MIN, MISSION_REWARD_SEC, MISSION_TEMPLATES, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES,
-  GUESTS, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
+  GUESTS, MANAGERS, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
 } from "./data.js";
 
 // Pure game rules: every function takes a save and returns a new one, so they can be tested without a browser.
@@ -16,13 +16,16 @@ const staffById = new Map(STAFF.map((line) => [line.id, line]));
 const upgradeById = new Map(UPGRADES.map((upgrade) => [upgrade.id, upgrade]));
 const decorById = new Map(DECOR.map((item) => [item.id, item]));
 const recipeById = new Map(RECIPES.map((recipe) => [recipe.id, recipe]));
+const managerById = new Map(MANAGERS.map((m) => [m.id, m]));
+const tripById = new Map(TRIPS.map((trip) => [trip.id, trip]));
+const souvenirIds = new Set(TRIPS.flatMap((trip) => trip.souvenirs.map(([id]) => `${trip.id}:${id}`)));
 const finite = (value, fallback = 0) => (Number.isFinite(value) && value >= 0 ? value : fallback);
 
 export function newSave(now = Date.now()) {
   return {
     version: VERSION, id: SAVE_ID, cash: 0, run: 0, allTime: 0, cups: 0, regulars: 0,
     staff: {}, upgrades: [], decor: [], achieved: [], stats: {}, today: null, login: null, stars: 0, towns: 0, rush: null,
-    xp: 0, ovens: [], stock: {}, orders: [], orderSeq: 0, orderAt: null, looks: {},
+    xp: 0, ovens: [], stock: {}, orders: [], orderSeq: 0, orderAt: null, looks: {}, managers: {}, managedAt: null, trips: [], souvenirs: [],
     at: now, createdAt: now, runStartedAt: now,
   };
 }
@@ -57,6 +60,12 @@ export function validateSave(value) {
     orderSeq: Number.isInteger(value.orderSeq) && value.orderSeq >= 0 ? value.orderSeq : 0,
     orderAt: Number.isFinite(value.orderAt) ? value.orderAt : null,
     looks: cleanLooks(value.looks, value.decor),
+    managers: Object.fromEntries(Object.entries(value.managers && typeof value.managers === "object" ? value.managers : {})
+      .filter(([id, on]) => managerById.has(id) && typeof on === "boolean")),
+    managedAt: Number.isFinite(value.managedAt) ? value.managedAt : null,
+    trips: Array.isArray(value.trips) ? value.trips.slice(0, TEAM_LEVELS.length).map((trip) => (trip && tripById.has(trip.id) && Number.isFinite(trip.end) && Number.isFinite(trip.start)
+      ? { id: trip.id, start: trip.start, end: trip.end, prize: finite(trip.prize) } : null)) : [],
+    souvenirs: [...new Set(Array.isArray(value.souvenirs) ? value.souvenirs.filter((id) => souvenirIds.has(id)) : [])],
   };
 }
 // The wall and floor style in use, and each piece of furniture's style: only what you own, and only in its own place.
@@ -152,7 +161,7 @@ export function starMultiplier(save) {
 
 // Earnings per second (without a rush) and per hand-made cup, plus each line's share.
 export function rates(save) {
-  const keep = starMultiplier(save) * decorMultiplier(save) * levelMultiplier(save);
+  const keep = starMultiplier(save) * decorMultiplier(save) * levelMultiplier(save) * souvenirMultiplier(save);
   let all = keep * achieveMultiplier(save);
   let tapX = 1;
   let tapRate = 0;
@@ -425,6 +434,7 @@ export function achievementValue(save, stat) {
   if (stat === "level") return levelOf(save);
   if (stat === "decor") return (save.decor || []).filter((id) => decorById.has(id)).length;
   if (stat === "styles") return stylesOwned(save);
+  if (stat === "souvenirs") return (save.souvenirs || []).length;
   if (stat === "staffRun") return Object.values(save.staff || {}).reduce((a, b) => a + b, 0);
   return statNow(save, stat);
 }
@@ -548,6 +558,115 @@ export function skipOrder(save, id, now = Date.now()) {
   if (!current.orders.some((o) => o.id === id)) return current;
   const orderAt = current.orders.length >= boardSize(current) ? now : current.orderAt;
   return { ...current, orders: current.orders.filter((o) => o.id !== id), orderAt };
+}
+
+// ---- managers ----
+export const managerOf = (id) => managerById.get(id);
+export const hired = (save, id) => typeof (save.managers || {})[id] === "boolean";
+export const managerOn = (save, id) => (save.managers || {})[id] === true;
+export const managerCost = (save, id) => { const m = managerById.get(id); return Math.max(m.floor, rates(save).perSec * m.min * 60); };
+export function hireManager(save, id, now = Date.now()) {
+  const m = managerById.get(id);
+  if (!m) throw new Error("없는 매니저입니다.");
+  const current = advance(save, now);
+  const cost = managerCost(current, id);
+  if (hired(current, id) || levelOf(current) < m.level || current.cash < cost) return current;
+  return addXp({ ...current, cash: current.cash - cost, managers: { ...(current.managers || {}), [id]: true }, managedAt: current.managedAt ?? now }, XP.upgrade);
+}
+export function toggleManager(save, id, now = Date.now()) {
+  if (!hired(save, id)) return save;
+  return { ...save, managers: { ...save.managers, [id]: !managerOn(save, id) }, managedAt: save.managedAt ?? now };
+}
+// Pieces the order board is waiting for (the seller keeps those back).
+function reserved(save) {
+  const want = {};
+  for (const order of save.orders || []) for (const [key, n] of Object.entries(order.items)) want[key] = (want[key] || 0) + n;
+  return want;
+}
+// Is there something for a manager to do right now?
+export function managerWork(save, now = Date.now()) {
+  if (managerOn(save, "baker") && (save.ovens || []).some((oven) => oven && oven.end <= now)) return true;
+  if (managerOn(save, "courier") && (save.orders || []).some((order) => canFill(save, order))) return true;
+  if (managerOn(save, "seller")) { const want = reserved(save); if (Object.entries(save.stock || {}).some(([key, n]) => n > (want[key] || 0))) return true; }
+  return false;
+}
+// Let the managers work from where they stopped up to `now`, step by step (an order every ORDER_EVERY_MS can arrive
+// in between), at most OFFLINE_CAP_MS back. Returns the save and what they did.
+export function runManagers(save, now = Date.now()) {
+  const did = { batches: 0, orders: 0, sold: 0, amount: 0 };
+  const any = MANAGERS.some((m) => managerOn(save, m.id));
+  if (!any) return { save: save.managedAt === null ? save : { ...save, managedAt: null }, did };
+  let current = advance(save, now);
+  const from = Math.max(save.managedAt ?? now, now - OFFLINE_CAP_MS);
+  for (let t = Math.min(now, from + ORDER_EVERY_MS); ; t = Math.min(now, t + ORDER_EVERY_MS)) {
+    if (managerOn(current, "baker")) {
+      const ovens = [...(current.ovens || [])];
+      const stock = { ...(current.stock || {}) };
+      let batches = 0;
+      ovens.forEach((oven, i) => {
+        if (!oven || oven.end > t) return;
+        const recipe = recipeById.get(oven.r);
+        let end = Math.max(oven.end, from);
+        for (let k = 0; end <= t && k < 2000; k++) { stock[recipe.id] = (stock[recipe.id] || 0) + recipe.yield; batches++; end += recipe.sec * 1000; }
+        ovens[i] = { r: recipe.id, end };
+      });
+      if (batches) { current = { ...current, ovens, stock, stats: bump(current, "bakes", batches) }; did.batches += batches; }
+    }
+    current = refillOrders(current, t);
+    if (managerOn(current, "courier")) {
+      for (const order of [...current.orders]) {
+        if (!canFill(current, order)) continue;
+        const xpBefore = current.xp;
+        const result = deliverOrder(current, order.id, t);
+        if (!result.amount) continue;
+        // Half the XP for an order a manager delivered.
+        current = { ...result.save, xp: xpBefore + Math.floor((result.save.xp - xpBefore) / 2) };
+        did.orders++; did.amount += result.amount;
+      }
+    }
+    if (managerOn(current, "seller")) {
+      const want = reserved(current);
+      const stock = { ...(current.stock || {}) };
+      let amount = 0, pieces = 0;
+      for (const [key, n] of Object.entries(stock)) {
+        const extra = n - (want[key] || 0);
+        if (extra <= 0) continue;
+        amount += pieceValue(current, recipeById.get(key)) * extra;
+        pieces += extra;
+        if (want[key]) stock[key] = want[key]; else delete stock[key];
+      }
+      if (pieces) { current = { ...earn(current, amount), stock }; did.sold += pieces; did.amount += amount; }
+    }
+    if (t >= now) break;
+  }
+  return { save: { ...current, managedAt: now }, did };
+}
+
+// ---- expeditions ----
+export const tripOf = (id) => tripById.get(id);
+export const teams = (save) => TEAM_LEVELS.filter((level) => levelOf(save) >= level).length;
+export const tripPrize = (save, trip) => Math.max(2e4, rates(save).perSec * trip.min * 60 * trip.share);
+export const souvenirMultiplier = (save) => 1 + SOUVENIR_BONUS * (save.souvenirs || []).filter((id) => souvenirIds.has(id)).length;
+export function sendTrip(save, slot, id, now = Date.now()) {
+  const trip = tripById.get(id);
+  if (!trip || levelOf(save) < trip.level || !(slot >= 0 && slot < teams(save)) || (save.trips || [])[slot]) return save;
+  const current = advance(save, now);
+  const trips = Array.from({ length: teams(current) }, (_, i) => (current.trips || [])[i] || null);
+  trips[slot] = { id, start: now, end: now + trip.min * 60000, prize: tripPrize(current, trip) };
+  return { ...current, trips };
+}
+// A team that is back: its money and XP, and with luck a souvenir from that region you do not have yet.
+export function returnTrip(save, slot, now = Date.now(), random = Math.random) {
+  const current = advance(save, now);
+  const away = (current.trips || [])[slot];
+  if (!away || away.end > now) return { save: current, amount: 0 };
+  const trip = tripById.get(away.id);
+  const trips = [...current.trips];
+  trips[slot] = null;
+  const missing = trip.souvenirs.map(([sid]) => `${trip.id}:${sid}`).filter((key) => !(current.souvenirs || []).includes(key));
+  const souvenir = missing.length && random() < trip.find ? missing[Math.floor(random() * missing.length)] : null;
+  const next = { ...earn(current, away.prize), trips, stats: bump(current, "trips"), souvenirs: souvenir ? [...(current.souvenirs || []), souvenir] : current.souvenirs || [] };
+  return { save: addXp(next, trip.xp), amount: away.prize, xp: trip.xp, souvenir, trip };
 }
 
 // ---- new town (prestige) ----

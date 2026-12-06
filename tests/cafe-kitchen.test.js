@@ -136,3 +136,55 @@ test("furniture styles: the first comes with the piece, others are bought, switc
   assert.equal(validateSave(save).looks.sofa, "pink");
   assert.deepEqual(validateSave({ ...save, looks: { sofa: "navy", piano: "white" } }).looks, {}, "hand-edited looks are dropped");
 });
+
+test("managers: hired once at their level, then bake, deliver and sell by themselves, also for the time away", async () => {
+  const { hireManager, toggleManager, runManagers, managerWork, managerCost, bake, refillOrders } = await import("../src/cafe/model.js");
+  const { xpToNext } = await import("../src/cafe/data.js");
+  let xp = 0; for (let l = 1; l < 15; l++) xp += xpToNext(l);
+  let save = { ...newSave(T0), xp, cash: 1e15, staff: { parttimer: 10 } };
+  assert.equal(hireManager({ ...save, xp: 0 }, "baker", T0).managers.baker, undefined, "locked below its level");
+  save = hireManager(save, "baker", T0);
+  assert.equal(save.managers.baker, true);
+  assert.ok(save.cash < 1e15 && 1e15 - save.cash >= managerCost(save, "baker") * 0.99);
+  save = bake(save, 0, "cookie", T0);
+  // An hour later: the baker took out 60 batches and kept the oven going.
+  let ran = runManagers(save, T0 + 3600e3);
+  assert.equal(ran.did.batches, 60);
+  assert.equal(ran.save.stock.cookie, 240);
+  assert.ok(ran.save.ovens[0].end > T0 + 3600e3);
+  assert.equal(ran.save.xp, save.xp, "no XP for a manager's bakes");
+  // The seller sells what no order is waiting for; the courier delivers what it can.
+  save = hireManager(hireManager(ran.save, "seller", T0 + 3600e3), "courier", T0 + 3600e3);
+  save = refillOrders({ ...save, orders: [{ id: 1, guest: "cat", items: { cookie: 3 } }], orderAt: T0 + 3600e3 }, T0 + 3600e3);
+  ran = runManagers(save, T0 + 3600e3 + 1000);
+  assert.equal(ran.did.orders, 1);
+  assert.equal(ran.save.stock.cookie || 0, 0, "the rest was sold");
+  assert.ok(ran.did.amount > 0);
+  assert.equal(managerWork(ran.save, T0 + 3600e3 + 1000), false);
+  // Switched off: nothing happens.
+  const off = toggleManager(toggleManager(toggleManager(ran.save, "baker"), "seller"), "courier");
+  assert.equal(runManagers(off, T0 + 99e6).did.batches, 0);
+  assert.equal(validateSave(off).managers.baker, false, "kept as hired but off");
+});
+
+test("expeditions: a team goes, comes back with the prize fixed at the start, and may bring a souvenir", async () => {
+  const { sendTrip, returnTrip, teams, souvenirMultiplier, rates } = await import("../src/cafe/model.js");
+  const { xpToNext, TRIPS } = await import("../src/cafe/data.js");
+  let xp = 0; for (let l = 1; l < 3; l++) xp += xpToNext(l);
+  let save = { ...newSave(T0), xp, staff: { parttimer: 10 } };
+  assert.equal(teams(save), 1);
+  assert.equal(sendTrip(save, 0, "kona", T0), save, "region not open yet");
+  save = sendTrip(save, 0, "santos", T0);
+  const trip = save.trips[0];
+  assert.equal(trip.end, T0 + TRIPS[0].min * 60000);
+  assert.equal(sendTrip(save, 0, "santos", T0), save, "the team is away");
+  assert.equal(returnTrip(save, 0, T0 + 1000).amount, 0, "not back yet");
+  const before = rates(save).perSec;
+  const back = returnTrip(save, 0, trip.end, () => 0);
+  assert.equal(back.amount, trip.prize);
+  assert.equal(back.save.trips[0], null);
+  assert.equal(back.souvenir, "santos:parrot");
+  assert.ok(souvenirMultiplier(back.save) > 1 && rates(back.save).perSec > before);
+  assert.equal(validateSave({ ...back.save, souvenirs: ["santos:parrot", "nope"] }).souvenirs.length, 1);
+  assert.equal(returnTrip(sendTrip(back.save, 0, "santos", T0 + 1), 0, T0 + 99e6, () => 0.99).souvenir, null, "unlucky: no souvenir");
+});
