@@ -19,8 +19,7 @@ import { modules } from "./hub/registry.jsx";
 import { navigationStrokeWidth } from "./hub/icons.jsx";
 import { appBase, installedModule, useHubRoute } from "./hub/routing.js";
 import LingoProvider from "./lingo/LingoProvider.jsx";
-import EduProvider, { useEdu } from "./edu/EduProvider.jsx";
-import { plannedNextSchools } from "./edu/model.js";
+import EduProvider from "./edu/EduProvider.jsx";
 import ContentsProvider from "./contents/ContentsProvider.jsx";
 import { claimAutomaticRecovery, isModuleLoadError, openLatestApp } from "./hub/moduleRecovery.js";
 
@@ -69,19 +68,6 @@ function HubShell({ route, navigate }) {
       : route,
   );
   const module = modules.find((item) => item.id === route.module) || modules[0];
-  // Edu reminder: students whose next school is still only planned.
-  const eduState = useEdu();
-  const alerts = { edu: eduState?.ready ? plannedNextSchools(eduState.edu).length : 0 };
-  const navIcon = (id, Icon, size) => (
-    <span className="hub-nav-icon">
-      <Icon size={size} strokeWidth={navigationStrokeWidth} />
-      {alerts[id] > 0 && (
-        <span className="hub-nav-badge" aria-label={`알림 ${alerts[id]}개`}>
-          {alerts[id]}
-        </span>
-      )}
-    </span>
-  );
   const settings = route.module === "settings";
   const toggleSettings = () =>
     settings
@@ -153,7 +139,7 @@ function HubShell({ route, navigate }) {
                 aria-current={route.module === id ? "page" : undefined}
                 onClick={() => navigate(id)}
               >
-                {navIcon(id, Icon, 20)}
+                <Icon size={20} strokeWidth={navigationStrokeWidth} />
                 <span>{name}</span>
               </button>
             ))}
@@ -255,7 +241,7 @@ function HubShell({ route, navigate }) {
               aria-current={route.module === id ? "page" : undefined}
               onClick={() => navigate(id)}
             >
-              {navIcon(id, Icon, 21)}
+              <Icon size={21} strokeWidth={navigationStrokeWidth} />
               <span>{name}</span>
             </button>
           ))}

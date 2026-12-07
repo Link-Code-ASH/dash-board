@@ -39,8 +39,8 @@ A middle-school grade 3 student can carry an optional `nextSchool` (one of
 `NEXT_SCHOOL_OPTIONS`, picked from a list) and `nextSchoolStatus`
 (`planned` → `confirmed`). Records without these keys stay valid; a save that
 omits them keeps the stored values. Active students with a planned next school
-are listed at the top of 원생 관리 with a 확정 button (`nextSchool.confirm`), and
-their count shows as a badge on the Edu menu until every one is confirmed.
+are listed at the top of 원생 관리 with a 확정 button (`nextSchool.confirm`) until every one is
+confirmed. The owner wants this reminder only there, not as a badge on the Edu menu.
 
 ## Consultations and Flow
 

@@ -232,7 +232,6 @@ html body #root .hub-app .edu-workspace .edu-next-chip { display: inline-flex; a
 html body #root .hub-app .edu-workspace .edu-next-chip.planned { background: #fff3db; color: #91661b; }
 html body #root .hub-app .edu-workspace .edu-next-chip.confirmed { background: #eaf4ee; color: #4c7a60; }
 html body #root .hub-app .edu-workspace .edu-student-tags { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-html body #root .hub-app .edu-workspace .edu-nav-alert { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 2px; border-radius: 9px; background: #d9982a; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
 html body #root .hub-app .edu-workspace .edu-next-school-panel { background: #fffaf0; border: 1px solid #f0ddb5; border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }
 html body #root .hub-app .edu-workspace .edu-next-school-heading { display: flex; align-items: center; gap: 12px; color: #8e6a26; }
 html body #root .hub-app .edu-workspace .edu-next-school-heading strong { font-size: 14px; font-weight: 650; }
