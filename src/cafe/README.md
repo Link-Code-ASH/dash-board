@@ -217,6 +217,8 @@ worker on first use; any missing clip, and the machine/cup/till sounds the libra
 - Upgrade cards show what they improve (icon + short name + ×/+% tag), the upgrade's own name small, and the extra
   earnings it adds (`rates` with it bought minus now, per second or per hand-made cup). The best extra-per-second for
   the money wears the 추천 badge.
+- The seller keeps back what the board's orders need plus `SELLER_KEEP` batches per kind for orders still to come.
+- Nothing opens by itself on entry (애쉬 2026-12-07): no welcome card, no attendance card, and catch-up level-ups/achievements in the first 5 s are applied without banners.
 - Managers train from Lv 1 to `MANAGER_MAX` (save.managerLv; missing = 1). Each level above 1 applies
   `MANAGER_STEP` to every bake/order/sale, not only the automatic ones: baker = bake time −5%, courier = order pay
   +12%, seller = showcase price +12%. Next level = hire price × `MANAGER_LV_PRICE`^level. Ovens store their own `ms`

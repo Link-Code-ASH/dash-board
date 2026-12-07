@@ -1,7 +1,7 @@
 import {
   ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR, DECOR_BONUS, STYLE_BONUS, STYLE_PRICE, FEVER_MS, FEVER_X, GROWTH, LOGIN_REWARD_MIN, LOGIN_REWARD_SEC,
   MISSION_REWARD_MIN, MISSION_REWARD_SEC, MISSION_TEMPLATES, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES,
-  GUESTS, MANAGERS, MANAGER_LV_PRICE, MANAGER_MAX, MANAGER_STEP, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
+  GUESTS, MANAGERS, MANAGER_LV_PRICE, MANAGER_MAX, MANAGER_STEP, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, SELLER_KEEP, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
 } from "./data.js";
 
 // Pure game rules: every function takes a save and returns a new one, so they can be tested without a browser.
@@ -595,10 +595,12 @@ export function toggleManager(save, id, now = Date.now()) {
   if (!hired(save, id)) return save;
   return { ...save, managers: { ...save.managers, [id]: !managerOn(save, id) }, managedAt: save.managedAt ?? now };
 }
-// Pieces the order board is waiting for (the seller keeps those back).
+// Pieces the seller keeps back: everything the orders on the board wait for, plus SELLER_KEEP batches of each kind
+// for orders still to come (an order pays ORDER_X times the showcase price).
 function reserved(save) {
   const want = {};
   for (const order of save.orders || []) for (const [key, n] of Object.entries(order.items)) want[key] = (want[key] || 0) + n;
+  for (const key of Object.keys(save.stock || {})) want[key] = (want[key] || 0) + SELLER_KEEP * (recipeById.get(key)?.yield || 0);
   return want;
 }
 // Is there something for a manager to do right now?

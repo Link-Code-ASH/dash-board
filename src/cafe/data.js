@@ -224,6 +224,7 @@ export const RECIPES = [
 ];
 export const PIECE_SHARE = 0.4; // a batch sold piece by piece is worth 40% of the shop's sales over its baking time
 export const ORDER_X = 2.2; // an order pays this many times what its pieces would sell for
+export const SELLER_KEEP = 2; // the seller manager keeps this many batches of each kind for orders still to come
 // Oven slots open with the level.
 export const OVEN_LEVELS = [1, 3, 7, 12, 18];
 

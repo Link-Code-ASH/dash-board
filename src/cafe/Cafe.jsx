@@ -20,7 +20,7 @@ import {
   owned, price, rates, regularDelay, nextMilestone, milestonesCrossed, buyDecor, buyStyle, hasStyle, styleNow, styleCost, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
   upgradesOnOffer, won, pokeGuest, runManagers, managerWork, hireManager, trainManager, toggleManager, sendTrip, returnTrip, teams, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, canFill,
 } from "./model.js";
-import { BakeryDialog, LevelChip, LevelUp, WelcomeDialog } from "./Kitchen.jsx";
+import { BakeryDialog, LevelChip, LevelUp } from "./Kitchen.jsx";
 import { TripsDialog } from "./Trips.jsx";
 import { createCafeStore } from "./store.js";
 import { clockLabel, nextEvent, worldAt } from "./world.js";
@@ -462,7 +462,6 @@ function loadPrefs() {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; }
   catch { return defaults; }
 }
-const SETTLED = /동기화됨|연결됨|이 기기에 저장|불러왔습니다/;
 const recipeName = (id) => RECIPES.find((recipe) => recipe.id === id)?.name || id;
 const OVEN_LEVELS_OPEN = (save) => OVEN_LEVELS.filter((level) => levelInfo(save.xp).level >= level).length;
 const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
@@ -475,7 +474,6 @@ function CafeGame() {
   const gameRef = useRef(null);
   const panelRef = useRef(null);
   const comboRef = useRef({ n: 0, at: 0 });
-  const askedLogin = useRef("");
   const [tab, setTab] = useState("staff");
   const [step, setStep] = useState(1);
   const [open, setOpen] = useState(true);
@@ -515,6 +513,13 @@ function CafeGame() {
   };
   // Every game action: start today's mission count if needed, apply it, then record any achievement it reached.
   // Orders that arrived meanwhile are put on the board first; a level reached shows the level-up banner.
+  const openedAt = useRef(Infinity);
+  // On entry, everything earned while away (achievements reached, managers' work) is recorded quietly, then banners resume.
+  useEffect(() => {
+    if (!ready) return;
+    play((current, t) => advance(current, t));
+    openedAt.current = Date.now();
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const play = (transform) => {
     let fresh = [];
     let from = 1;
@@ -530,6 +535,8 @@ function CafeGame() {
       fresh = result.fresh;
       return result.save;
     });
+    // Right after you come in, catch-up results are applied quietly: no banners or cards (only what you press shows).
+    if (Date.now() - openedAt.current < 5000) return next;
     for (const a of fresh) say(`${a.name} +${Math.round(ACHIEVE_BONUS * 100)}%`, "award");
     if (managed) say(`매니저 · ${[managed.batches && `빵 ${managed.batches}판`, managed.orders && `주문 ${managed.orders}건`, managed.amount > 0 && `+${won(managed.amount)}원`].filter(Boolean).join(" · ")}`, "gold");
     const to = levelInfo(next.xp).level;
@@ -602,9 +609,10 @@ function CafeGame() {
     const timer = setTimeout(() => setJump(null), 3600);
     return () => clearTimeout(timer);
   }, [jump?.key]);
-  // Coming back after a while: one card with the money made and what is waiting (ovens, orders).
+  // Nothing pops up when you come in (애쉬 opens what they want from the dock); the money made while away is already
+  // in the till, so the "welcome back" summary is just dropped.
   useEffect(() => {
-    if (ready && welcome && !dialog) setDialog("welcome");
+    if (ready && welcome) store.dismissWelcome();
   }, [ready, !!welcome]);
 
   // Managers at work: whenever one of them has something to do, let them do it.
@@ -622,15 +630,6 @@ function CafeGame() {
     }, 5000);
     return () => clearInterval(timer);
   }, [ready, store]);
-
-  // Attendance pops up once a day, after the account's save has been checked (never over a fresh, unsynced one).
-  useEffect(() => {
-    if (!ready || !live || dialog || welcome || !SETTLED.test(status || "")) return;
-    const day = dayKey(now);
-    if (askedLogin.current === day || !loginDue(live, now)) return;
-    askedLogin.current = day;
-    setDialog("login");
-  }, [ready, status, live?.login?.day, dialog, !!welcome, dayKey(now)]);
 
   // Sound starts with the first press (browsers keep audio locked until then) and stops when the cafe closes.
   useEffect(() => {
@@ -931,8 +930,6 @@ function CafeGame() {
           )}
         </aside>
 
-        {dialog === "welcome" && welcome && <WelcomeDialog welcome={welcome} live={live} now={now}
-          onOpen={(id) => { store.dismissWelcome(); sfx("pop"); setDialog(id); }} onClose={() => { store.dismissWelcome(); close(); }} />}
         {dialog === "bakery" && <BakeryDialog live={live} now={now} onBake={bakeIt} onCollect={collect} onSell={sell} onDeliver={deliver} onSkip={skip} onHire={hire} onToggle={toggle} onTrain={train} onClose={close} />}
         {dialog === "trips" && <TripsDialog live={live} now={now} onSend={send} onReturn={comeBack} onClose={close} />}
         {dialog === "missions" && <MissionsDialog live={live} now={now} onClaim={claim} onClose={close} />}

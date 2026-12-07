@@ -158,7 +158,8 @@ test("managers: hired once at their level, then bake, deliver and sell by themse
   save = refillOrders({ ...save, orders: [{ id: 1, guest: "cat", items: { cookie: 3 } }], orderAt: T0 + 3600e3 }, T0 + 3600e3);
   ran = runManagers(save, T0 + 3600e3 + 1000);
   assert.equal(ran.did.orders, 1);
-  assert.equal(ran.save.stock.cookie || 0, 0, "the rest was sold");
+  const { SELLER_KEEP } = await import("../src/cafe/data.js");
+  assert.equal(ran.save.stock.cookie, SELLER_KEEP * RECIPES.find((r) => r.id === "cookie").yield, "the rest was sold, a reserve kept for orders to come");
   assert.ok(ran.did.amount > 0);
   assert.equal(managerWork(ran.save, T0 + 3600e3 + 1000), false);
   // Switched off: nothing happens.
