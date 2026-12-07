@@ -20,8 +20,26 @@ export function schoolOptionsFor(grade) {
 export const NEXT_SCHOOL_STATUS = Object.freeze({ planned: '예정', confirmed: '확정' });
 const STATUSES = new Set(['scheduled', 'completed', 'cancelled']);
 const NOTES_REQUIRED = '상담을 완료하려면 상담 내용을 입력해 주세요.';
-const PROFILE_FIELDS = ['name', 'birthYear', 'school', 'grade', 'studentPhone', 'guardianPhone', 'nextSchool', 'nextSchoolStatus'];
+const PROFILE_FIELDS = ['name', 'birthYear', 'school', 'grade', 'studentPhone', 'guardianPhone', 'registered', 'nextSchool', 'nextSchoolStatus'];
 const OPTIONAL_PROFILE_FIELDS = new Set(['nextSchool', 'nextSchoolStatus']);
+
+/** Formats Korean phone numbers while typing: 010-1234-5678, 02-123-4567, 031-123-4567. */
+export function formatPhone(value) {
+  const digits = String(value ?? '').replace(/\D/g, '').slice(0, 11);
+  if (digits.startsWith('02')) {
+    if (digits.length <= 2) return digits;
+    if (digits.length <= 5) return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+    if (digits.length <= 9) return `${digits.slice(0, 2)}-${digits.slice(2, 5)}-${digits.slice(5)}`;
+    return `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6, 10)}`;
+  }
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  if (digits.length <= 10) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+}
+
+/** Older records have no `registered` key and count as registered (등록). */
+export const isRegistered = (student) => student?.registered !== false;
 const CONSULTATION_FIELDS = ['studentId', 'title', 'date', 'time', 'notes', 'status'];
 const dateFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -153,6 +171,7 @@ export function normalizeEdu(source) {
     assertTimestamp(student.createdAt);
     assertTimestamp(student.updatedAt);
     if (student.withdrawnAt !== undefined) assertTimestamp(student.withdrawnAt);
+    if (student.registered !== undefined && typeof student.registered !== 'boolean') throw new TypeError('등록 여부를 확인해 주세요.');
     // Optional: older records have no next-school fields.
     if (student.nextSchool !== undefined) assertText(student.nextSchool, '진학 예정학교', { max: 200 });
     if (student.nextSchoolStatus !== undefined && student.nextSchoolStatus !== '' && !Object.hasOwn(NEXT_SCHOOL_STATUS, student.nextSchoolStatus)) {
@@ -246,8 +265,9 @@ function profileInput(values, now, previous) {
   if (nextSchool && !NEXT_SCHOOL_OPTIONS.includes(nextSchool) && nextSchool !== previous?.nextSchool) throw new TypeError('진학 예정학교를 목록에서 선택해 주세요.');
   const statusInput = keep ? previous?.nextSchoolStatus : values.nextSchoolStatus;
   const nextSchoolStatus = nextSchool ? (statusInput === 'confirmed' ? 'confirmed' : 'planned') : '';
+  const registered = values.registered === undefined ? isRegistered(previous) : values.registered !== false;
   return {
-    nextSchool, nextSchoolStatus,
+    registered, nextSchool, nextSchoolStatus,
     name: inputText(values.name, '이름', { required: true, max: 100 }), birthYear,
     school, grade,
     studentPhone: inputText(values.studentPhone, '본인 연락처', { max: 100 }),
@@ -318,11 +338,12 @@ export function applyEduAction(edu, action, { now = new Date(), actor = 'local' 
     const previous = action.id !== undefined ? requireStudent(source, action.id) : source.students.find((student) => student.id === action.createId) ?? null;
     const values = profileInput(action.values, date, previous);
     const { grade, ...profile } = values;
-    const before = previous ? { ...previous, grade: currentGrade(previous, date), nextSchool: previous.nextSchool ?? '', nextSchoolStatus: previous.nextSchoolStatus ?? '' } : null;
+    const before = previous ? { ...previous, grade: currentGrade(previous, date), registered: isRegistered(previous), nextSchool: previous.nextSchool ?? '', nextSchoolStatus: previous.nextSchoolStatus ?? '' } : null;
     // Empty optional fields are not news: skip "없음 → 없음" history rows.
     const changes = changesFor(PROFILE_FIELDS, before, values).filter((change) => !OPTIONAL_PROFILE_FIELDS.has(change.field) || (change.before ?? '') !== change.after);
     // Keep records without a next school free of empty keys.
     if (!profile.nextSchool && previous?.nextSchool === undefined) { delete profile.nextSchool; delete profile.nextSchoolStatus; }
+    if (profile.registered && previous?.registered === undefined) delete profile.registered;
     if (!changes.length) return source;
     const academic = previous && before.grade === grade ? previous.academic : {
       referenceGrade: grade, referenceYear: seoulYear(date), referenceId: uid(),

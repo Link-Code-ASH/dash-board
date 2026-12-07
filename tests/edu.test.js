@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EDU_VERSION, GRADE_OPTIONS, seoulDateKey, seoulYear, countingAge, currentGrade, gradeLabel,
-  normalizeEdu, reconcilePromotions, pendingTransitions, applyEduAction, plannedNextSchools, NEXT_SCHOOL_OPTIONS, schoolOptionsFor,
+  normalizeEdu, reconcilePromotions, pendingTransitions, applyEduAction, plannedNextSchools, NEXT_SCHOOL_OPTIONS, schoolOptionsFor, formatPhone, isRegistered,
 } from '../src/edu/model.js';
 
 const NOW = new Date('2026-10-11T00:00:00Z');
@@ -353,4 +353,30 @@ test('middle and high school students pick their school from the list; others ty
   const renamed = saveProfile(legacy, { name: '새이름' });
   assert.equal(renamed.students[0].school, '김천중학교');
   assert.equal(saveProfile(legacy, { school: '김천중' }).students[0].school, '김천중');
+});
+
+test('phone numbers get hyphens while typing', () => {
+  assert.equal(formatPhone('01012345678'), '010-1234-5678');
+  assert.equal(formatPhone('010-12'), '010-12');
+  assert.equal(formatPhone('0101234'), '010-123-4');
+  assert.equal(formatPhone('0212345678'), '02-1234-5678');
+  assert.equal(formatPhone('021234567'), '02-123-4567');
+  assert.equal(formatPhone('0541234567'), '054-123-4567');
+  assert.equal(formatPhone('010 1234 5678 99'), '010-1234-5678');
+  assert.equal(formatPhone(''), '');
+});
+
+test('registration status defaults to registered and older records stay registered', () => {
+  const edu = create();
+  assert.equal(Object.hasOwn(edu.students[0], 'registered'), false);
+  assert.equal(isRegistered(edu.students[0]), true);
+  const prospect = create({ registered: false });
+  assert.equal(prospect.students[0].registered, false);
+  assert.equal(isRegistered(prospect.students[0]), false);
+  const joined = saveProfile(prospect, { registered: true });
+  assert.equal(isRegistered(joined.students[0]), true);
+  assert.deepEqual(joined.events.at(-1).changes, [{ field: 'registered', before: false, after: true }]);
+  const kept = applyEduAction(prospect, { type: 'student.save', id: prospect.students[0].id, values: { ...values, name: '새이름' } }, options);
+  assert.equal(kept.students[0].registered, false, 'saves without the field keep it');
+  assert.throws(() => normalizeEdu({ ...edu, students: [{ ...edu.students[0], registered: 'yes' }] }), /등록 여부/);
 });
