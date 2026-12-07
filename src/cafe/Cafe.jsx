@@ -18,7 +18,7 @@ import {
   COMBO_GAP_MS, REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, catchBean, checkAchievements,
   EVENT_REWARD_MIN, claimEvent, claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
   owned, price, rates, regularDelay, nextMilestone, milestonesCrossed, buyDecor, buyStyle, hasStyle, styleNow, styleCost, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
-  upgradesOnOffer, won, pokeGuest, runManagers, managerWork, hireManager, trainManager, toggleManager, sendTrip, returnTrip, teams, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, canFill,
+  upgradesOnOffer, won, pokeGuest, runManagers, managerWork, hireManager, trainManager, toggleManager, sendTrip, returnTrip, teams, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, orderReady, startOrder,
 } from "./model.js";
 import { BakeryDialog, LevelChip, LevelUp } from "./Kitchen.jsx";
 import { TripsDialog } from "./Trips.jsx";
@@ -794,6 +794,7 @@ function CafeGame() {
     }
   };
   const skip = (id) => { play((current, t) => skipOrder(current, id, t)); sfx("click"); };
+  const startIt = (id, event) => { play((current, t) => startOrder(current, id, t)); celebrateAt(event); sfx("pluck"); };
   const move = () => {
     const before = live.stars;
     const next = play((current, t) => openNewTown(current, t));
@@ -812,7 +813,8 @@ function CafeGame() {
   const due = loginDue(live, now);
   const ovensReady = (live.ovens || []).filter((oven) => oven && oven.end <= now).length;
   const ovensIdle = Math.max(0, (OVEN_LEVELS_OPEN(live)) - (live.ovens || []).filter(Boolean).length);
-  const fillable = (live.orders || []).filter((order) => canFill(live, order)).length;
+  // Orders waiting for you: not started yet, or done and ready to deliver.
+  const fillable = (live.orders || []).filter((order) => !Number.isFinite(order.bake) || orderReady(order, now)).length;
   const dock = [
     // Every badge is a count of things waiting for you there (never a "!"), so they all look alike.
     { id: "bakery", label: "베이커리", icon: ChefHat, color: "#c4703a", dot: ovensReady + fillable + ovensIdle },
@@ -930,7 +932,7 @@ function CafeGame() {
           )}
         </aside>
 
-        {dialog === "bakery" && <BakeryDialog live={live} now={now} onBake={bakeIt} onCollect={collect} onSell={sell} onDeliver={deliver} onSkip={skip} onHire={hire} onToggle={toggle} onTrain={train} onClose={close} />}
+        {dialog === "bakery" && <BakeryDialog live={live} now={now} onBake={bakeIt} onCollect={collect} onSell={sell} onDeliver={deliver} onStart={startIt} onSkip={skip} onHire={hire} onToggle={toggle} onTrain={train} onClose={close} />}
         {dialog === "trips" && <TripsDialog live={live} now={now} onSend={send} onReturn={comeBack} onClose={close} />}
         {dialog === "missions" && <MissionsDialog live={live} now={now} onClaim={claim} onClose={close} />}
         {dialog === "login" && <LoginDialog live={live} now={now} due={due} onClaim={attend} onClose={close} />}

@@ -1,7 +1,7 @@
 import {
   ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR, DECOR_BONUS, STYLE_BONUS, STYLE_PRICE, FEVER_MS, FEVER_X, GROWTH, LOGIN_REWARD_MIN, LOGIN_REWARD_SEC,
   MISSION_REWARD_MIN, MISSION_REWARD_SEC, MISSION_TEMPLATES, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES,
-  GUESTS, MANAGERS, MANAGER_LV_PRICE, MANAGER_MAX, MANAGER_STEP, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, SELLER_KEEP, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
+  GUESTS, MANAGERS, MANAGER_LV_PRICE, MANAGER_MAX, MANAGER_STEP, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
 } from "./data.js";
 
 // Pure game rules: every function takes a save and returns a new one, so they can be tested without a browser.
@@ -56,7 +56,9 @@ export function validateSave(value) {
     ovens: Array.isArray(value.ovens) ? value.ovens.slice(0, OVEN_LEVELS.length).map((oven) => (oven && recipeById.has(oven.r) && Number.isFinite(oven.end) ? { r: oven.r, end: oven.end, ...(Number.isFinite(oven.ms) && oven.ms > 0 ? { ms: oven.ms } : {}) } : null)) : [],
     stock: cleanCounts(value.stock),
     orders: Array.isArray(value.orders) ? value.orders.filter((order) => order && Number.isInteger(order.id) && typeof order.guest === "string" && order.items && typeof order.items === "object")
-      .map((order) => ({ id: order.id, guest: order.guest, items: cleanCounts(order.items) })).filter((order) => Object.keys(order.items).length) : [],
+      .map((order) => ({ id: order.id, guest: order.guest, items: cleanCounts(order.items),
+        ...(Number.isFinite(order.bake) && Number.isFinite(order.ms) ? { bake: order.bake, ms: order.ms } : {}) }))
+      .filter((order) => Object.keys(order.items).length) : [],
     orderSeq: Number.isInteger(value.orderSeq) && value.orderSeq >= 0 ? value.orderSeq : 0,
     orderAt: Number.isFinite(value.orderAt) ? value.orderAt : null,
     looks: cleanLooks(value.looks, value.decor),
@@ -547,18 +549,27 @@ export function orderReward(save, order) {
   }
   return { amount: amount * managerBoost(save, "courier"), xp };
 }
-export const canFill = (save, order) => Object.entries(order.items).every(([key, n]) => ((save.stock || {})[key] || 0) >= n);
+// Orders are baked on their own, just for that order (the ovens bake for the showcase only): press 굽기 on the order,
+// wait its time (every batch it needs, one after another; the baker's level makes it shorter), then deliver.
+export const orderMs = (save, order) => Object.entries(order.items)
+  .reduce((sum, [key, n]) => { const recipe = recipeById.get(key); return sum + Math.ceil(n / recipe.yield) * bakeMs(save, recipe); }, 0);
+export const orderReady = (order, now = Date.now()) => Number.isFinite(order.bake) && order.bake <= now;
+export function startOrder(save, id, now = Date.now()) {
+  const current = refillOrders(advance(save, now), now);
+  const order = current.orders.find((o) => o.id === id);
+  if (!order || Number.isFinite(order.bake)) return current;
+  const ms = orderMs(current, order);
+  return { ...current, orders: current.orders.map((o) => (o.id === id ? { ...o, bake: now + ms, ms } : o)) };
+}
 export function deliverOrder(save, id, now = Date.now()) {
   const current = refillOrders(advance(save, now), now);
   const order = current.orders.find((o) => o.id === id);
-  if (!order || !canFill(current, order)) return { save: current, amount: 0 };
-  const stock = { ...current.stock };
-  for (const [key, n] of Object.entries(order.items)) { stock[key] -= n; if (!stock[key]) delete stock[key]; }
+  if (!order || !orderReady(order, now)) return { save: current, amount: 0 };
   const { amount, xp } = orderReward(current, order);
   const orders = current.orders.filter((o) => o.id !== id);
   // A full board was waiting: the next order starts counting now.
   const orderAt = current.orders.length >= boardSize(current) ? now : current.orderAt;
-  return { save: addXp({ ...earn(current, amount), stock, orders, orderAt, stats: bump(current, "orders") }, xp), amount, xp, order };
+  return { save: addXp({ ...earn(current, amount), orders, orderAt, stats: bump(current, "orders") }, xp), amount, xp, order };
 }
 export function skipOrder(save, id, now = Date.now()) {
   const current = refillOrders(advance(save, now), now);
@@ -595,19 +606,11 @@ export function toggleManager(save, id, now = Date.now()) {
   if (!hired(save, id)) return save;
   return { ...save, managers: { ...save.managers, [id]: !managerOn(save, id) }, managedAt: save.managedAt ?? now };
 }
-// Pieces the seller keeps back: everything the orders on the board wait for, plus SELLER_KEEP batches of each kind
-// for orders still to come (an order pays ORDER_X times the showcase price).
-function reserved(save) {
-  const want = {};
-  for (const order of save.orders || []) for (const [key, n] of Object.entries(order.items)) want[key] = (want[key] || 0) + n;
-  for (const key of Object.keys(save.stock || {})) want[key] = (want[key] || 0) + SELLER_KEEP * (recipeById.get(key)?.yield || 0);
-  return want;
-}
 // Is there something for a manager to do right now?
 export function managerWork(save, now = Date.now()) {
   if (managerOn(save, "baker") && (save.ovens || []).some((oven) => oven && oven.end <= now)) return true;
-  if (managerOn(save, "courier") && (save.orders || []).some((order) => canFill(save, order))) return true;
-  if (managerOn(save, "seller")) { const want = reserved(save); if (Object.entries(save.stock || {}).some(([key, n]) => n > (want[key] || 0))) return true; }
+  if (managerOn(save, "courier") && (save.orders || []).some((order) => !Number.isFinite(order.bake) || orderReady(order, now))) return true;
+  if (managerOn(save, "seller") && Object.values(save.stock || {}).some((n) => n > 0)) return true;
   return false;
 }
 // Let the managers work from where they stopped up to `now`, step by step (an order every ORDER_EVERY_MS can arrive
@@ -635,8 +638,9 @@ export function runManagers(save, now = Date.now()) {
     }
     current = refillOrders(current, t);
     if (managerOn(current, "courier")) {
+      // Deliver what is done, then start every order that is still waiting.
       for (const order of [...current.orders]) {
-        if (!canFill(current, order)) continue;
+        if (!orderReady(order, t)) continue;
         const xpBefore = current.xp;
         const result = deliverOrder(current, order.id, t);
         if (!result.amount) continue;
@@ -644,19 +648,13 @@ export function runManagers(save, now = Date.now()) {
         current = { ...result.save, xp: xpBefore + Math.floor((result.save.xp - xpBefore) / 2) };
         did.orders++; did.amount += result.amount;
       }
+      for (const order of current.orders) if (!Number.isFinite(order.bake)) current = startOrder(current, order.id, t);
     }
     if (managerOn(current, "seller")) {
-      const want = reserved(current);
-      const stock = { ...(current.stock || {}) };
+      // The showcase is for sale only, so the seller sells all of it.
       let amount = 0, pieces = 0;
-      for (const [key, n] of Object.entries(stock)) {
-        const extra = n - (want[key] || 0);
-        if (extra <= 0) continue;
-        amount += sellValue(current, recipeById.get(key)) * extra;
-        pieces += extra;
-        if (want[key]) stock[key] = want[key]; else delete stock[key];
-      }
-      if (pieces) { current = { ...earn(current, amount), stock }; did.sold += pieces; did.amount += amount; }
+      for (const [key, n] of Object.entries(current.stock || {})) { amount += sellValue(current, recipeById.get(key)) * n; pieces += n; }
+      if (pieces) { current = { ...earn(current, amount), stock: {} }; did.sold += pieces; did.amount += amount; }
     }
     if (t >= now) break;
   }

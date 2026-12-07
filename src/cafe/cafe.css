@@ -1253,6 +1253,8 @@ html body #root .hub-app .cf-room {
     &.is-nudge { animation: cf-nudge 0.45s ease; }
   }
   & .cf-flow { display: grid; place-items: center; color: #c9ad85; }
+  /* Between the showcase and the orders: a dashed divider (orders are baked on their own, not from the showcase). */
+  & .cf-flow.is-split { width: 0; margin: 14px 5px; border-left: 2px dashed #d9c4a0; }
   & .cf-step {
     display: flex;
     align-items: center;
@@ -1637,7 +1639,21 @@ html body #root .hub-app .cf-room {
   }
   & .cf-order-who { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 52px; & small { font-size: 12px; line-height: 1; color: var(--muted); white-space: nowrap; } }
   & .cf-order-who .cf-ico { border-radius: 999px; }
-  & .cf-order-items { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+  & .cf-order-mid { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; & .cf-oven-bar { max-width: 200px; } }
+  & .cf-order-items { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+  & .cf-order-pay { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: 999px; background: #f3e6cc; box-shadow: var(--well);
+    color: var(--muted); font-size: 13.5px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; & svg { flex: none; } & svg + svg, & svg:nth-of-type(2) { margin-left: 5px; } }
+  /* An order not started yet: a matcha button with its baking time. */
+  & .cf-claim.cf-order-go {
+    --stroke: #276b43;
+    border-color: var(--stroke);
+    background: radial-gradient(130% 90% at 50% 0%, #a6e5b3, #6cc282 55%, #4fa86a);
+    box-shadow: var(--candy), 0 4px 0 var(--stroke);
+    color: #fff;
+    text-shadow: 0 2px 0 var(--stroke), 1.4px 0 0 var(--stroke), -1.4px 0 0 var(--stroke), 0 -1.4px 0 var(--stroke);
+    &:active { translate: 0 4px; box-shadow: var(--candy), 0 0 0 var(--stroke); }
+  }
+  & .cf-claim.cf-order-wait { color: #b9a58d; }
   & .cf-order-prize { display: flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1; & b { font-size: 17px; } & small { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; opacity: 0.9; } }
   & .cf-order-skip {
     position: absolute;
@@ -1695,6 +1711,7 @@ html body #root .hub-app .cf-room {
     & .cf-day { height: 84px; }
     & .cf-bake { grid-template-columns: minmax(0, 1fr); }
     & .cf-flow { rotate: 90deg; height: 20px; }
+    & .cf-flow.is-split { rotate: none; width: auto; height: 0; margin: 4px 14px; border-left: 0; border-top: 2px dashed #d9c4a0; }
     & .cf-ovens { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     & .cf-recipe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     & .cf-recipes { position: fixed; inset: 10px; z-index: 12; }

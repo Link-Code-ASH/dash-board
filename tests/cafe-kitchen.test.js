@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  addXp, bake, boardSize, buyStaff, canFill, collectOvens, deliverOrder, levelInfo, levelOf, makeOrder, newSave, openNewTown,
+  addXp, bake, boardSize, buyStaff, collectOvens, deliverOrder, orderMs, startOrder, levelInfo, levelOf, makeOrder, newSave, openNewTown,
   ovenSlots, rates, refillOrders, sellStock, skipOrder, tap, unlocksAt, validateSave,
 } from "../src/cafe/model.js";
 import { ORDER_EVERY_MS, RECIPES, xpToNext } from "../src/cafe/data.js";
@@ -58,13 +58,20 @@ test("orders pile up over time, up to the board size, and pay for pieces", () =>
     assert.ok(Object.keys(order.items).length >= 1);
     for (const key of Object.keys(order.items)) assert.ok(RECIPES.find((r) => r.id === key).level <= level);
   }
+  // An order is baked on its own (not from the showcase): start it, wait its time, deliver.
   const order = save.orders[0];
-  assert.equal(deliverOrder(save, order.id, T0 + 10 * ORDER_EVERY_MS).amount, 0, "needs the pieces");
-  const stocked = { ...save, stock: { ...order.items } };
-  assert.ok(canFill(stocked, order));
-  const t = T0 + 10 * ORDER_EVERY_MS + 1000;
-  const result = deliverOrder(stocked, order.id, t);
+  const t0 = T0 + 10 * ORDER_EVERY_MS;
+  assert.equal(deliverOrder(save, order.id, t0).amount, 0, "not baked yet");
+  const started = startOrder({ ...save, stock: {} }, order.id, t0);
+  const ms = orderMs(started, order);
+  assert.ok(ms > 0 && started.orders[0].bake === t0 + ms);
+  assert.equal(startOrder(started, order.id, t0 + 5).orders[0].bake, t0 + ms, "starting twice changes nothing");
+  assert.equal(deliverOrder(started, order.id, t0 + ms - 1).amount, 0, "still baking");
+  assert.equal(validateSave(started).orders[0].bake, t0 + ms, "kept through a reload");
+  const t = t0 + ms + 1000;
+  const result = deliverOrder(started, order.id, t);
   assert.ok(result.amount > 0);
+  assert.deepEqual(result.save.stock, {}, "the showcase is not touched");
   assert.equal(result.save.orders.length, boardSize(save) - 1);
   assert.equal(result.save.stats.orders, 1);
   // The freed slot fills again one interval later.
@@ -153,17 +160,18 @@ test("managers: hired once at their level, then bake, deliver and sell by themse
   assert.equal(ran.save.stock.cookie, 240);
   assert.ok(ran.save.ovens[0].end > T0 + 3600e3);
   assert.equal(ran.save.xp, save.xp, "no XP for a manager's bakes");
-  // The seller sells what no order is waiting for; the courier delivers what it can.
+  // The seller sells the whole showcase; the courier starts every order and delivers it when it is done.
   save = hireManager(hireManager(ran.save, "seller", T0 + 3600e3), "courier", T0 + 3600e3);
   save = refillOrders({ ...save, orders: [{ id: 1, guest: "cat", items: { cookie: 3 } }], orderAt: T0 + 3600e3 }, T0 + 3600e3);
+  save = toggleManager(save, "baker");
   ran = runManagers(save, T0 + 3600e3 + 1000);
-  assert.equal(ran.did.orders, 1);
-  const { SELLER_KEEP } = await import("../src/cafe/data.js");
-  assert.equal(ran.save.stock.cookie, SELLER_KEEP * RECIPES.find((r) => r.id === "cookie").yield, "the rest was sold, a reserve kept for orders to come");
+  assert.equal(ran.save.stock.cookie || 0, 0, "the showcase was sold");
+  assert.ok(Number.isFinite(ran.save.orders.find((o) => o.id === 1).bake), "the order was started");
+  ran = runManagers(ran.save, T0 + 2 * 3600e3);
+  assert.ok(ran.did.orders >= 1, "and delivered once baked");
   assert.ok(ran.did.amount > 0);
-  assert.equal(managerWork(ran.save, T0 + 3600e3 + 1000), false);
   // Switched off: nothing happens.
-  const off = toggleManager(toggleManager(toggleManager(ran.save, "baker"), "seller"), "courier");
+  const off = toggleManager(toggleManager(ran.save, "seller"), "courier"); // the baker is already off
   assert.equal(runManagers(off, T0 + 99e6).did.batches, 0);
   assert.equal(validateSave(off).managers.baker, false, "kept as hired but off");
 });
