@@ -167,15 +167,23 @@ function milestone(have) {
   return { share: next.share, label: `${next.at}`, x: next.x };
 }
 
-// The game's rounded display font, loaded once when the cafe opens.
+// The game's rounded display font, loaded once when the cafe opens. Jua draws its letters high in the line (ascent
+// 80%, letters centred 36.5% above the baseline), so text sat above the middle of every pill and button. The font
+// faces are loaded with ascent/descent overrides that put the letters' middle on the middle of the line.
+const FONT_CSS = "https://fonts.googleapis.com/css2?family=Jua&display=swap";
+export const centreJua = (css) => css.replace(/font-family: 'Jua';/g, "font-family: 'Jua'; ascent-override: 88%; descent-override: 12%; line-gap-override: 0%;");
 function useGameFont() {
   useEffect(() => {
     if (document.getElementById("cf-font")) return;
-    const link = document.createElement("link");
-    link.id = "cf-font";
-    link.rel = "stylesheet";
-    link.href = "https://fonts.googleapis.com/css2?family=Jua&display=swap";
-    document.head.appendChild(link);
+    const style = document.createElement("style");
+    style.id = "cf-font";
+    document.head.appendChild(style);
+    fetch(FONT_CSS).then((r) => (r.ok ? r.text() : Promise.reject())).then((css) => { style.textContent = centreJua(css); }).catch(() => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = FONT_CSS;
+      document.head.appendChild(link);
+    });
   }, []);
 }
 

@@ -221,3 +221,7 @@ worker on first use; any missing clip, and the machine/cup/till sounds the libra
   `MANAGER_STEP` to every bake/order/sale, not only the automatic ones: baker = bake time −5%, courier = order pay
   +12%, seller = showcase price +12%. Next level = hire price × `MANAGER_LV_PRICE`^level. Ovens store their own `ms`
   so the progress bar is right after the baker speeds up.
+- Text centring (round 17): Jua draws letters high in the line, so text sat 1.5–3px above the middle of pills and
+  buttons. `useGameFont` fetches the Google Fonts CSS and adds `ascent-override: 88%; descent-override: 12%` (falls
+  back to a plain link). Measured with an ink-diff script over every small shape with text at 1366/1920/390: almost
+  all within ±1px. Font sizes are limited to one scale: 11, 12, 13.5, 15, 17, 18, 20, 24, 26, 30, 38, 46.
