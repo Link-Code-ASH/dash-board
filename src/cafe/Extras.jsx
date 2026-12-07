@@ -264,7 +264,7 @@ export function Dock({ items, onOpen }) {
         <button key={id} className="cf-dock-btn" onClick={() => onOpen(id)} aria-label={label} style={{ "--hue": color }}>
           <span className="cf-dock-ico"><Glyph size={19} strokeWidth={2.5} /></span>
           <span className="cf-dock-label">{label}</span>
-          {dot ? <i className="cf-dot">{dot === true ? "!" : dot}</i> : null}
+          {dot > 0 ? <i className="cf-dot">{dot > 9 ? "9+" : dot}</i> : null}
         </button>
       ))}
     </nav>

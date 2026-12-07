@@ -815,10 +815,11 @@ function CafeGame() {
   const ovensIdle = Math.max(0, (OVEN_LEVELS_OPEN(live)) - (live.ovens || []).filter(Boolean).length);
   const fillable = (live.orders || []).filter((order) => canFill(live, order)).length;
   const dock = [
-    { id: "bakery", label: "베이커리", icon: ChefHat, color: "#c4703a", dot: ovensReady + fillable || (ovensIdle ? true : 0) },
-    { id: "trips", label: "탐험", icon: Compass, color: "#3f8fb8", dot: (live.trips || []).filter((trip) => trip && trip.end <= now).length || (teams(live) > (live.trips || []).filter(Boolean).length ? true : 0) },
-    { id: "missions", label: "미션", icon: ScrollText, color: "#d0613f", dot: missions.ready },
-    { id: "login", label: "출석", icon: CalendarCheck, color: "#3f7fa8", dot: due },
+    // Every badge is a count of things waiting for you there (never a "!"), so they all look alike.
+    { id: "bakery", label: "베이커리", icon: ChefHat, color: "#c4703a", dot: ovensReady + fillable + ovensIdle },
+    { id: "trips", label: "탐험", icon: Compass, color: "#3f8fb8", dot: (live.trips || []).filter((trip) => trip && trip.end <= now).length + Math.max(0, teams(live) - (live.trips || []).filter(Boolean).length) },
+    { id: "missions", label: "미션", icon: ScrollText, color: "#d0613f", dot: Number(missions.ready) || 0 },
+    { id: "login", label: "출석", icon: CalendarCheck, color: "#3f7fa8", dot: due ? 1 : 0 },
     { id: "achieve", label: "업적", icon: Medal, color: "#c68f22", dot: 0 },
     { id: "stats", label: "기록", icon: BarChart3, color: "#5f8a6e", dot: 0 },
     { id: "settings", label: "설정", icon: Settings, color: "#8a7a6a", dot: 0 },
