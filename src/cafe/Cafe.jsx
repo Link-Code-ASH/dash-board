@@ -466,6 +466,7 @@ const recipeName = (id) => RECIPES.find((recipe) => recipe.id === id)?.name || i
 const OVEN_LEVELS_OPEN = (save) => OVEN_LEVELS.filter((level) => levelInfo(save.xp).level >= level).length;
 const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
 
+const SETTLED = /동기화됨|연결됨|이 기기에 저장|불러왔습니다/;
 function CafeGame() {
   useGameFont();
   const { save, ready, status, welcome, store } = useCafeStore();
@@ -514,6 +515,7 @@ function CafeGame() {
   // Every game action: start today's mission count if needed, apply it, then record any achievement it reached.
   // Orders that arrived meanwhile are put on the board first; a level reached shows the level-up banner.
   const openedAt = useRef(Infinity);
+  const askedLogin = useRef("");
   // On entry, everything earned while away (achievements reached, managers' work) is recorded quietly, then banners resume.
   useEffect(() => {
     if (!ready) return;
@@ -630,6 +632,16 @@ function CafeGame() {
     }, 5000);
     return () => clearInterval(timer);
   }, [ready, store]);
+
+  // Attendance is the one card that opens by itself: once a day, after the account's save has been checked (never over a
+  // fresh, unsynced one). Everything else waits for a press (애쉬 2026-12-07/08).
+  useEffect(() => {
+    if (!ready || !live || dialog || welcome || !SETTLED.test(status || "")) return;
+    const day = dayKey(now);
+    if (askedLogin.current === day || !loginDue(live, now)) return;
+    askedLogin.current = day;
+    setDialog("login");
+  }, [ready, status, live?.login?.day, dialog, !!welcome, dayKey(now)]);
 
   // Sound starts with the first press (browsers keep audio locked until then) and stops when the cafe closes.
   useEffect(() => {
