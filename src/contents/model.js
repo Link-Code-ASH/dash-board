@@ -14,6 +14,13 @@ export const STATUSES = [
   { id: "ongoing", label: "보는 중" },
   { id: "dropped", label: "중단" },
   { id: "upcoming", label: "출시 예정" },
+  { id: "todo", label: "볼 것" },
+];
+// The three parts of Contents: waiting for release, to watch or play, and finished (reviewed).
+export const PARTS = [
+  { id: "upcoming", label: "출시 예정" },
+  { id: "todo", label: "볼 것 · 해볼 것" },
+  { id: "done", label: "리뷰" },
 ];
 // Rarity is derived from the rating only, never stored.
 export const RARITIES = [
@@ -36,6 +43,9 @@ export const uid = () => crypto.randomUUID();
 export const typeLabel = (id) => TYPES.find((type) => type.id === id)?.label || "기타";
 export const statusLabel = (id) => STATUSES.find((status) => status.id === id)?.label || "";
 export const isUpcoming = (item) => item.status === "upcoming";
+export const isTodo = (item) => item.status === "todo";
+// Which of the three parts a title sits in; every finished status (done, ongoing, dropped) is a review.
+export const partOf = (item) => isUpcoming(item) ? "upcoming" : isTodo(item) ? "todo" : "done";
 export const localDateKey = (date = new Date()) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 // Days until release: positive = still waiting, 0 = today, negative = already out. null when undated.
@@ -96,7 +106,7 @@ const matches = (item, type, query) => {
 
 // Gallery of titles already enjoyed (upcoming ones wait on their own shelf).
 export function visibleItems(items, { type = "all", sort = "recent", query = "" } = {}) {
-  const list = items.filter((item) => !isUpcoming(item) && matches(item, type, query));
+  const list = items.filter((item) => partOf(item) === "done" && matches(item, type, query));
   const byDate = (a, b) => (b.date || b.createdAt).localeCompare(a.date || a.createdAt);
   const sorters = {
     recent: byDate,
@@ -110,7 +120,7 @@ export function visibleItems(items, { type = "all", sort = "recent", query = "" 
 
 // Archive numbers: No.1 is the oldest record still kept; upcoming titles get no number.
 export function archiveNumbers(items) {
-  const kept = items.filter((item) => !item.deletedAt && !isUpcoming(item))
+  const kept = items.filter((item) => !item.deletedAt && partOf(item) === "done")
     .sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || "") || a.id.localeCompare(b.id));
   return new Map(kept.map((item, index) => [item.id, index + 1]));
 }
@@ -129,6 +139,12 @@ export function upcomingItems(items, { type = "all", query = "" } = {}) {
     .sort((a, b) => (a.releaseDate || "9999").localeCompare(b.releaseDate || "9999") || a.title.localeCompare(b.title, "ko"));
 }
 
+// To watch or play: newest added first.
+export function backlogItems(items, { type = "all", query = "" } = {}) {
+  return items.filter((item) => isTodo(item) && matches(item, type, query))
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "") || a.title.localeCompare(b.title, "ko"));
+}
+
 // Release dates shown in Flow's schedule.
 export function releasesOn(items, date) {
   return items.filter((item) => !item.deletedAt && item.releaseDate === date)
@@ -137,13 +153,14 @@ export function releasesOn(items, date) {
 
 export function collectionStats(items, year = new Date().getFullYear()) {
   const all = items.filter((item) => !item.deletedAt);
-  const live = all.filter((item) => !isUpcoming(item));
+  const live = all.filter((item) => partOf(item) === "done");
   const rated = live.filter((item) => item.rating > 0);
   const counts = Object.fromEntries(TYPES.map((type) => [type.id, 0]));
   for (const item of all) counts[item.type] = (counts[item.type] || 0) + 1;
   return {
     all: all.length,
-    upcoming: all.length - live.length,
+    upcoming: all.filter(isUpcoming).length,
+    todo: all.filter(isTodo).length,
     total: live.length,
     average: rated.length ? Math.round((rated.reduce((sum, item) => sum + item.rating, 0) / rated.length) * 10) / 10 : 0,
     legendary: live.filter((item) => rarityOf(item.rating).id === "legendary").length,

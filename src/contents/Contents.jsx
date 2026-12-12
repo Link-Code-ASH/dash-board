@@ -2,13 +2,13 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHubRuntime } from "../hub/context.jsx";
 import {
-  BookOpen, BookText, Check, Clapperboard, ExternalLink, Gamepad2, Hourglass, ImagePlus, MessageCircle, Minus, Pencil, Plus, RefreshCw,
-  Search, Send, Shapes, Sparkles, Trash2, Tv, X,
+  ArrowRight, BookOpen, BookText, CalendarDays, Check, ChevronDown, Clapperboard, ExternalLink, Gamepad2, Hourglass, ImagePlus,
+  ListTodo, MessageCircle, Minus, Pencil, Plus, RefreshCw, Search, Send, Shapes, Sparkles, Star, Trash2, Tv, X,
 } from "lucide-react";
 import { useContents } from "./ContentsProvider.jsx";
 import {
-  TYPES, archiveNumbers, collectionStats, dDayLabel, daysUntil, emptyItem, isUpcoming, localDateKey, typeLabel, uid,
-  upcomingItems, visibleItems,
+  PARTS, TYPES, archiveNumbers, backlogItems, collectionStats, dDayLabel, daysUntil, emptyItem, isTodo, isUpcoming, localDateKey,
+  typeLabel, uid, upcomingItems, visibleItems,
 } from "./model.js";
 import { awaitingAnswer, nextQuestion } from "./interview.js";
 import { coverUrl, imageFromUrl, naverSearch, prepareCover, proxyImage, saveCover } from "./cloud.js";
@@ -102,16 +102,123 @@ function RecordCard({ item, number, onOpen }) {
   );
 }
 
-function UpcomingRow({ item, onOpen }) {
+// A small type picker that opens a popover of the seven kinds.
+function TypePick({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (event) => { if (!ref.current?.contains(event.target)) setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  const Icon = typeIcons[value] || Shapes;
+  return (
+    <span className="ct-typepick" ref={ref}>
+      <button type="button" className="ct-typepick-btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)} title="종류 바꾸기">
+        <Icon size={15} strokeWidth={1.8} /><span>{typeLabel(value)}</span><ChevronDown size={13} />
+      </button>
+      {open && (
+        <span className="ct-typepick-menu" role="listbox" aria-label="종류">
+          {TYPES.map((type) => {
+            const TypeIcon = typeIcons[type.id];
+            return (
+              <button key={type.id} type="button" role="option" aria-selected={value === type.id} onClick={() => { onChange(type.id); setOpen(false); }}>
+                <TypeIcon size={15} strokeWidth={1.8} />{type.label}
+              </button>
+            );
+          })}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const TYPE_KEY = "hub-contents-quick-type-v1";
+const readType = (part) => { try { return JSON.parse(localStorage.getItem(TYPE_KEY) || "{}")[part] || "drama"; } catch { return "drama"; } };
+const writeType = (part, type) => {
+  try { localStorage.setItem(TYPE_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(TYPE_KEY) || "{}"), [part]: type })); } catch { /* private mode */ }
+};
+
+// One line to add a title: pick the kind, type the name, press Enter. Upcoming titles also take a date.
+function QuickAdd({ part, onAdd }) {
+  const [title, setTitle] = useState("");
+  const [type, setType] = useState(() => readType(part));
+  const [date, setDate] = useState("");
+  const inputRef = useRef(null);
+  const pick = (next) => { setType(next); writeType(part, next); inputRef.current?.focus(); };
+  const submit = (event) => {
+    event.preventDefault();
+    if (!title.trim()) { inputRef.current?.focus(); return; }
+    onAdd({ title: title.trim(), type, releaseDate: part === "upcoming" ? date : "" });
+    setTitle("");
+    setDate("");
+    inputRef.current?.focus();
+  };
+  const placeholder = { upcoming: "기다리는 작품", todo: "보고 싶은 작품", done: "다 본 작품" }[part];
+  return (
+    <form className={`ct-quick ct-quick-${part}`} onSubmit={submit}>
+      <TypePick value={type} onChange={pick} />
+      <input ref={inputRef} className="ct-quick-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder={placeholder} maxLength={120} aria-label={`${placeholder} 제목`} />
+      {part === "upcoming" && (
+        <label className={date ? "ct-quick-date has-date" : "ct-quick-date"} title="출시일 (Flow 일정에 표시돼요)">
+          <CalendarDays size={15} />
+          <span>{date ? dotted(date).slice(5) : "날짜"}</span>
+          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} aria-label="출시일" />
+        </label>
+      )}
+      <button type="submit" className="ct-quick-add" aria-label="추가"><Plus size={17} /></button>
+    </form>
+  );
+}
+
+function UpcomingRow({ item, onOpen, onMove }) {
   const days = daysUntil(item.releaseDate);
   return (
-    <button type="button" className={`ct-up-row${days !== null && days <= 0 ? " is-out" : ""}`} onClick={() => onOpen(item.id)}>
-      <span className="ct-dday">{dDayLabel(days)}</span>
-      <span className="ct-up-body">
-        <strong>{item.title}</strong>
-        <span>{typeLabel(item.type)} · {item.releaseDate ? dotted(item.releaseDate) : "출시일 미정"}</span>
+    <div className={`ct-row${days !== null && days <= 0 ? " is-out" : ""}`}>
+      <button type="button" className="ct-row-main" onClick={() => onOpen(item.id)}>
+        <span className="ct-dday">{dDayLabel(days)}</span>
+        <span className="ct-row-body">
+          <strong>{item.title}</strong>
+          <span>{typeLabel(item.type)} · {item.releaseDate ? dotted(item.releaseDate) : "출시일 미정"}</span>
+        </span>
+      </button>
+      <span className="ct-row-actions">
+        <button type="button" onClick={() => onMove(item, "todo")} title="볼 것으로 옮기기" aria-label={`${item.title} 볼 것으로 옮기기`}><ArrowRight size={15} /></button>
+        <button type="button" onClick={() => onMove(item, "done")} title="다 봤어요 (리뷰로)" aria-label={`${item.title} 다 봤어요`}><Check size={15} /></button>
       </span>
-    </button>
+    </div>
+  );
+}
+
+function TodoRow({ item, onOpen, onMove }) {
+  const Icon = typeIcons[item.type] || Shapes;
+  return (
+    <div className="ct-row">
+      <button type="button" className="ct-row-main" onClick={() => onOpen(item.id)}>
+        <span className="ct-row-icon"><Icon size={16} strokeWidth={1.8} /></span>
+        <span className="ct-row-body">
+          <strong>{item.title}</strong>
+          <span>{item.review || typeLabel(item.type)}</span>
+        </span>
+      </button>
+      <span className="ct-row-actions">
+        <button type="button" className="ct-row-done" onClick={() => onMove(item, "done")} title="다 봤어요 (리뷰로)" aria-label={`${item.title} 다 봤어요`}><Check size={15} /><span>다 봤어요</span></button>
+      </span>
+    </div>
+  );
+}
+
+function Panel({ part, count, icon: Icon, hint, children, extra = null }) {
+  return (
+    <section className={`ct-panel ct-panel-${part}`} aria-label={PARTS.find((entry) => entry.id === part).label}>
+      <div className="ct-panel-head">
+        <h2><Icon size={16} strokeWidth={2} />{PARTS.find((entry) => entry.id === part).label}<b>{count}</b></h2>
+        {extra}
+      </div>
+      {hint && <p className="ct-panel-hint">{hint}</p>}
+      {children}
+    </section>
   );
 }
 
@@ -248,10 +355,15 @@ function Dialogue({ item, onChange }) {
   );
 }
 
-function Record({ item, number, onClose, onEdit, onRemove, onComplete, onDialogue, onCover }) {
+function Record({ item, number, onClose, onEdit, onRemove, onMove, onPatch, onDialogue, onCover }) {
   const url = useCover(item);
   const intake = useImageIntake(onCover);
   const upcoming = isUpcoming(item);
+  const todo = isTodo(item);
+  const waiting = upcoming || todo;
+  const [review, setReview] = useState(item.review);
+  useEffect(() => { setReview(item.review); }, [item.id, item.review]);
+  const saveReview = () => { if (review.trim() !== item.review) onPatch({ review: review.trim() }); };
   const days = daysUntil(item.releaseDate);
   const [confirm, setConfirm] = useState(false);
   return (
@@ -262,13 +374,16 @@ function Record({ item, number, onClose, onEdit, onRemove, onComplete, onDialogu
           {intake.busy ? "표지를 가져오는 중…" : intake.error || "이미지를 끌어다 놓거나 붙여넣어 표지 바꾸기"}
         </p>
         <div className="ct-record-meta">
-          <span className="ct-no">{upcoming ? "출시 예정" : recordNo(number)}</span>
+          <span className="ct-no">{upcoming ? "출시 예정" : todo ? "볼 것" : recordNo(number)}</span>
           <h2>{item.title}</h2>
           <span className="ct-type">{typeLabel(item.type)}</span>
           {upcoming ? (
-            <p className="ct-record-score"><b className="ct-dday">{dDayLabel(days)}</b><span>{item.releaseDate ? `${dotted(item.releaseDate)} 출시` : "출시일 미정"}</span></p>
-          ) : (
-            <p className="ct-record-score"><Stars rating={item.rating} size={20} /><b>{item.rating ? item.rating.toFixed(1) : "–"}</b></p>
+            <label className="ct-record-score ct-record-date">
+              <b className="ct-dday">{dDayLabel(days)}</b>
+              <input type="date" className="ct-input" value={item.releaseDate} onChange={(event) => onPatch({ releaseDate: event.target.value })} aria-label="출시일" />
+            </label>
+          ) : todo ? null : (
+            <RatingPicker compact value={item.rating} onChange={(rating) => onPatch({ rating })} />
           )}
           <span className="ct-updated">마지막 수정 {editedOn(item)}</span>
         </div>
@@ -281,8 +396,9 @@ function Record({ item, number, onClose, onEdit, onRemove, onComplete, onDialogu
             </>
           ) : (
             <>
-              {upcoming && <button type="button" className="ct-btn ct-btn-primary" onClick={onComplete}><Check size={16} />다 봤어요</button>}
-              <button type="button" className={upcoming ? "ct-btn" : "ct-btn ct-btn-primary"} onClick={onEdit}><Pencil size={16} />수정</button>
+              {waiting && <button type="button" className="ct-btn ct-btn-primary" onClick={() => onMove(item, "done")}><Check size={16} />다 봤어요</button>}
+              {upcoming && <button type="button" className="ct-btn" onClick={() => onMove(item, "todo")}><ListTodo size={16} />볼 것으로</button>}
+              <button type="button" className={waiting ? "ct-btn ct-btn-square" : "ct-btn"} onClick={onEdit} aria-label="제목·종류·표지 수정" title="제목·종류·표지 수정"><Pencil size={16} />{waiting ? null : "수정"}</button>
               <button type="button" className="ct-btn ct-btn-icon" onClick={() => setConfirm(true)} aria-label="기록 지우기"><Trash2 size={16} /></button>
             </>
           )}
@@ -290,10 +406,11 @@ function Record({ item, number, onClose, onEdit, onRemove, onComplete, onDialogu
       </aside>
       <div className="ct-record-main">
         <section className="ct-oneline">
-          <h3>{upcoming ? "메모" : "한 줄 평"}</h3>
-          <p className={item.review ? "" : "is-empty"}>{item.review || (upcoming ? "아직 메모가 없어요." : "문답을 나눈 뒤 한 문장으로 남겨 보세요.")}</p>
+          <h3>{waiting ? "메모" : "한 줄 평"}</h3>
+          <textarea className="ct-oneline-input" rows={2} value={review} onChange={(event) => setReview(event.target.value)} onBlur={saveReview}
+            placeholder={upcoming ? "기대하는 점, 예고편 링크 등" : todo ? "어디서 볼지, 누가 추천했는지 등" : "한 문장으로 남긴다면?"} aria-label={waiting ? "메모" : "한 줄 평"} />
         </section>
-        {!upcoming && <Dialogue item={item} onChange={onDialogue} />}
+        {!waiting && <Dialogue item={item} onChange={onDialogue} />}
       </div>
     </Modal>
   );
@@ -301,26 +418,27 @@ function Record({ item, number, onClose, onEdit, onRemove, onComplete, onDialogu
 
 // Each star has a left half (x.5) and a right half (x.0) as separate targets, so a click always lands on
 // a clear value. Hovering only shows a faint preview; the chosen value stays solid until another click.
-function RatingPicker({ value, onChange }) {
+function RatingPicker({ value, onChange, compact = false }) {
   const [hover, setHover] = useState(null);
   const step = (delta) => onChange(Math.min(5, Math.max(0, value + delta)));
   return (
-    <div className="ct-rating-picker">
+    <div className={compact ? "ct-rating-picker is-compact" : "ct-rating-picker"}>
       <div className="ct-rating-stars" role="radiogroup" aria-label="별점" onPointerLeave={() => setHover(null)}>
         {[0, 1, 2, 3, 4].map((index) => (
           <span key={index} className="ct-star-slot">
-            <StarGlyph fill={starFill(value, index)} ghost={hover === null ? 0 : starFill(hover, index)} size={34} />
+            <StarGlyph fill={starFill(value, index)} ghost={hover === null ? 0 : starFill(hover, index)} size={compact ? 26 : 34} />
             {[0.5, 1].map((part) => {
               const score = index + part;
               return (
                 <button key={part} type="button" role="radio" aria-checked={value === score} aria-label={`${score.toFixed(1)}점`}
                   className={part === 0.5 ? "ct-half ct-half-left" : "ct-half ct-half-right"}
-                  onPointerEnter={() => setHover(score)} onClick={() => onChange(score)} />
+                  onPointerEnter={() => setHover(score)} onClick={() => onChange(compact && value === score ? 0 : score)} />
               );
             })}
           </span>
         ))}
       </div>
+      {compact ? <strong className="ct-rating-value">{(hover ?? value) ? (hover ?? value).toFixed(1) : "–"}</strong> : (<>
       <div className="ct-rating-step">
         <button type="button" onClick={() => step(-0.5)} disabled={value <= 0} aria-label="0.5점 내리기"><Minus size={16} /></button>
         <strong>{value ? value.toFixed(1) : "–"}</strong>
@@ -331,6 +449,7 @@ function RatingPicker({ value, onChange }) {
           : value > 0 ? <button type="button" onClick={() => onChange(0)}>지우기</button>
             : <em>평가 전</em>}
       </div>
+      </>)}
     </div>
   );
 }
@@ -399,8 +518,9 @@ function Editor({ initial, number, onClose, onSave }) {
     catch (problem) { setError(problem.message); setBusy(false); }
   };
   const upcoming = isUpcoming(draft);
+  const todo = isTodo(draft);
   return (
-    <Modal label={upcoming ? "출시 예정 작품" : initial.title ? "기록 수정" : "새 기록"} onClose={onClose} className="ct-editor" intake={intake}>
+    <Modal label={upcoming ? "출시 예정 작품" : todo ? "볼 것" : initial.title ? "기록 수정" : "새 기록"} onClose={onClose} className="ct-editor" intake={intake}>
       <form onSubmit={submit}>
         <aside className="ct-editor-side">
           <button type="button" className="ct-drop" onClick={() => fileRef.current?.click()} aria-label="표지 이미지 고르기">
@@ -451,7 +571,7 @@ function Editor({ initial, number, onClose, onSave }) {
           </div>
         </aside>
         <div className="ct-form">
-          <span className="ct-no">{upcoming ? "출시 예정" : initial.title ? recordNo(number) : "새 기록"}</span>
+          <span className="ct-no">{upcoming ? "출시 예정" : todo ? "볼 것" : initial.title ? recordNo(number) : "새 기록"}</span>
           <label className="ct-field">
             <span>제목</span>
             <input className="ct-input ct-input-title" autoFocus value={draft.title} onChange={(event) => set({ title: event.target.value })} placeholder="작품 이름" maxLength={120} />
@@ -474,16 +594,16 @@ function Editor({ initial, number, onClose, onSave }) {
               <span>출시일 · Flow 일정에 자동으로 표시돼요</span>
               <input className="ct-input" type="date" value={draft.releaseDate} onChange={(event) => set({ releaseDate: event.target.value })} />
             </label>
-          ) : (
+          ) : todo ? null : (
             <div className="ct-field">
               <span>평가</span>
               <RatingPicker value={draft.rating} onChange={(rating) => set({ rating })} />
             </div>
           )}
           <label className="ct-field">
-            <span>{upcoming ? "메모" : "한 줄 평"}</span>
+            <span>{upcoming || todo ? "메모" : "한 줄 평"}</span>
             <textarea className="ct-input ct-textarea" rows={3} value={draft.review} onChange={(event) => set({ review: event.target.value })}
-              placeholder={upcoming ? "기대하는 점, 예고편 링크 등" : "한 문장으로 남긴다면? 문답을 나눈 뒤에 적어도 돼요."} />
+              placeholder={upcoming ? "기대하는 점, 예고편 링크 등" : todo ? "어디서 볼지, 누가 추천했는지 등" : "한 문장으로 남긴다면? 문답을 나눈 뒤에 적어도 돼요."} />
           </label>
           {error && <p className="ct-error" role="alert">{error}</p>}
           <div className="ct-actions">
@@ -499,14 +619,18 @@ function Editor({ initial, number, onClose, onSave }) {
 
 export default function Contents({ route }) {
   const { items, ready, status, change, userId } = useContents();
+  const { displayMode } = useHubRuntime();
+  const mobile = displayMode === "mobile";
   const [type, setType] = useState("all");
   const [sort, setSort] = useState("edited");
   const [query, setQuery] = useState("");
+  const [tab, setTab] = useState("done");
   const [openId, setOpenId] = useState(null);
   const [editing, setEditing] = useState(null);
   const stats = useMemo(() => collectionStats(items), [items]);
   const shown = useMemo(() => visibleItems(items, { type, sort, query }), [items, type, sort, query]);
   const coming = useMemo(() => upcomingItems(items, { type, query }), [items, type, query]);
+  const backlog = useMemo(() => backlogItems(items, { type, query }), [items, type, query]);
   const numbers = useMemo(() => archiveNumbers(items), [items]);
   // Flow's release chips open a title here via #/contents/item:<id>.
   useEffect(() => {
@@ -515,112 +639,119 @@ export default function Contents({ route }) {
   }, [route?.section]);
   const opened = items.find((item) => item.id === openId && !item.deletedAt);
 
+  const stamp = (patch) => (current) => ({ ...current, ...patch, updatedAt: new Date().toISOString() });
   const save = async (draft) => {
     const now = new Date().toISOString();
     await change(draft.id, (current) => ({ ...(current || {}), ...draft, updatedAt: now }));
     setEditing(null);
     setOpenId(draft.id);
   };
+  // Quick add: one line per part. A finished title opens right away so it can be rated.
+  const add = async (part, { title, type: kind, releaseDate }) => {
+    const item = { ...emptyItem(), title, type: kind, status: part, releaseDate, date: part === "done" ? localDateKey() : "" };
+    await change(item.id, () => item);
+    if (part === "done") setOpenId(item.id);
+  };
+  // Moving between parts keeps everything else; finishing a title dates it today and opens it for rating.
+  const move = async (item, part) => {
+    await change(item.id, stamp(part === "done" ? { status: "done", date: localDateKey() } : { status: part }));
+    if (part === "done") setOpenId(item.id);
+  };
+  const patch = (fields) => { void change(opened.id, stamp(fields)); };
   const remove = async () => {
     const now = new Date().toISOString();
     await change(opened.id, (current) => ({ ...current, deletedAt: now, updatedAt: now }));
     setOpenId(null);
   };
-  const saveDialogue = (dialogue) => {
-    const now = new Date().toISOString();
-    void change(opened.id, (current) => ({ ...current, dialogue, updatedAt: now }));
-  };
+  const saveDialogue = (dialogue) => { void change(opened.id, stamp({ dialogue })); };
   // An image dropped or pasted on an open record becomes its cover right away.
   const setCover = async (blob) => {
     const id = await saveCover(userId, await prepareCover(blob));
-    const now = new Date().toISOString();
-    await change(opened.id, (current) => ({ ...current, cover: id, coverUrl: "", updatedAt: now }));
+    await change(opened.id, stamp({ cover: id, coverUrl: "" }));
   };
-  const addUpcoming = () => setEditing({ ...emptyItem(), status: "upcoming", date: "" });
 
-  return (
-    <div className="ct-room">
-      <header className="ct-head">
-        <div className="ct-head-title">
-          <span className="ct-eyebrow">CONTENTS ARCHIVE</span>
-          <h1>Contents</h1>
-          <p>다 본 작품을 문답으로 남기는 기록 보관소</p>
-        </div>
-        <dl className="ct-stats">
-          <div><dt>기록</dt><dd>{stats.total}</dd></div>
-          <div><dt>평균 평점</dt><dd>{stats.average ? stats.average.toFixed(1) : "–"}</dd></div>
-          <div><dt>{new Date().getFullYear()}년</dt><dd>{stats.thisYear}</dd></div>
-          <div><dt>출시 예정</dt><dd>{stats.upcoming}</dd></div>
-        </dl>
-        <button type="button" className="ct-btn ct-btn-primary ct-add" onClick={() => setEditing(emptyItem())}>
-          <Plus size={18} /><span>새 기록</span>
-        </button>
-      </header>
-
-      <div className="ct-toolbar">
-        <div className="ct-filters" role="tablist" aria-label="종류">
-          <button type="button" role="tab" aria-selected={type === "all"} onClick={() => setType("all")}>전체<b>{stats.all}</b></button>
-          {TYPES.map((entry) => {
-            const Icon = typeIcons[entry.id];
-            return (
-              <button key={entry.id} type="button" role="tab" aria-selected={type === entry.id} onClick={() => setType(entry.id)}>
-                <Icon size={15} strokeWidth={1.8} />{entry.label}<b>{stats.counts[entry.id] || 0}</b>
-              </button>
-            );
-          })}
-        </div>
-        <div className="ct-tools">
-          <label className="ct-search">
-            <Search size={16} />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="검색" aria-label="제목, 한 줄 평 검색" />
-          </label>
+  const filtering = type !== "all" || query.trim();
+  const panels = {
+    upcoming: (
+      <Panel key="upcoming" part="upcoming" count={coming.length} icon={Hourglass}>
+        <QuickAdd part="upcoming" onAdd={(value) => add("upcoming", value)} />
+        {coming.length ? (
+          <div className="ct-rows">{coming.map((item) => <UpcomingRow key={item.id} item={item} onOpen={setOpenId} onMove={move} />)}</div>
+        ) : <p className="ct-panel-empty">{filtering ? "조건에 맞는 작품이 없어요." : "출시일을 넣으면 Flow 일정에 자동으로 떠요."}</p>}
+      </Panel>
+    ),
+    todo: (
+      <Panel key="todo" part="todo" count={backlog.length} icon={ListTodo}>
+        <QuickAdd part="todo" onAdd={(value) => add("todo", value)} />
+        {backlog.length ? (
+          <div className="ct-rows">{backlog.map((item) => <TodoRow key={item.id} item={item} onOpen={setOpenId} onMove={move} />)}</div>
+        ) : <p className="ct-panel-empty">{filtering ? "조건에 맞는 작품이 없어요." : "보고 싶은 작품을 제목만 적어 두세요."}</p>}
+      </Panel>
+    ),
+    done: (
+      <Panel key="done" part="done" count={shown.length} icon={Star}
+        extra={(
           <div className="ct-sort" role="group" aria-label="정렬">
             {SORTS.map((entry) => (
               <button key={entry.id} type="button" aria-pressed={sort === entry.id} onClick={() => setSort(entry.id)}>{entry.label}</button>
             ))}
           </div>
+        )}>
+        <QuickAdd part="done" onAdd={(value) => add("done", value)} />
+        {shown.length ? (
+          <div className="ct-cards">
+            {shown.map((item) => <RecordCard key={item.id} item={item} number={numbers.get(item.id)} onOpen={setOpenId} />)}
+          </div>
+        ) : <p className="ct-panel-empty">{filtering ? "조건에 맞는 기록이 없어요." : "다 본 작품을 적으면 별점과 한 줄 평을 바로 남길 수 있어요."}</p>}
+      </Panel>
+    ),
+  };
+
+  return (
+    <div className="ct-room">
+      <header className="ct-head">
+        <div className="ct-head-title">
+          <h1>Contents</h1>
+          <p>기다리는 작품, 볼 작품, 다 본 작품</p>
         </div>
+        <label className="ct-search">
+          <Search size={16} />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="검색" aria-label="제목, 메모, 한 줄 평 검색" />
+        </label>
+      </header>
+      <div className="ct-filters" role="tablist" aria-label="종류">
+        <button type="button" role="tab" aria-selected={type === "all"} onClick={() => setType("all")}>전체</button>
+        {TYPES.filter((entry) => stats.counts[entry.id] || type === entry.id).map((entry) => {
+          const Icon = typeIcons[entry.id];
+          return (
+            <button key={entry.id} type="button" role="tab" aria-selected={type === entry.id} onClick={() => setType(type === entry.id ? "all" : entry.id)}>
+              <Icon size={14} strokeWidth={1.8} />{entry.label}<b>{stats.counts[entry.id]}</b>
+            </button>
+          );
+        })}
       </div>
 
       {!ready ? (
         <p className="ct-status" role="status">{status}</p>
+      ) : mobile ? (
+        <>
+          <div className="ct-tabs" role="tablist" aria-label="Contents 구역">
+            {PARTS.map((part) => (
+              <button key={part.id} type="button" role="tab" aria-selected={tab === part.id} onClick={() => setTab(part.id)}>
+                {part.id === "todo" ? "볼 것" : part.label}<b>{{ upcoming: coming.length, todo: backlog.length, done: shown.length }[part.id]}</b>
+              </button>
+            ))}
+          </div>
+          {panels[tab]}
+        </>
       ) : (
-        <div className="ct-layout">
-          <section className="ct-archive" aria-label="기록">
-            <div className="ct-section-head">
-              <h2>기록</h2>
-              <span>{shown.length}개 · {SORTS.find((entry) => entry.id === sort)?.label}순</span>
-            </div>
-            {shown.length ? (
-              <div className="ct-cards">
-                {shown.map((item) => <RecordCard key={item.id} item={item} number={numbers.get(item.id)} onOpen={setOpenId} />)}
-              </div>
-            ) : (
-              <div className="ct-empty">
-                <strong>{stats.total ? "조건에 맞는 기록이 없어요" : "아직 비어 있는 아카이브"}</strong>
-                <p>{stats.total ? "다른 종류나 검색어로 찾아보세요." : "다 본 작품을 하나 기록하고, 채팅에서 Claude와 감상을 나눠 보세요."}</p>
-                {!stats.total && <button type="button" className="ct-btn ct-btn-primary" onClick={() => setEditing(emptyItem())}><Plus size={18} />새 기록</button>}
-              </div>
-            )}
-          </section>
-          <aside className="ct-upcoming" aria-label="출시 예정">
-            <div className="ct-section-head">
-              <h2>출시 예정</h2>
-              <button type="button" className="ct-btn ct-btn-small" onClick={addUpcoming}><Plus size={14} />추가</button>
-            </div>
-            {coming.length ? (
-              <div className="ct-up-list">{coming.map((item) => <UpcomingRow key={item.id} item={item} onOpen={setOpenId} />)}</div>
-            ) : (
-              <p className="ct-up-empty">기다리는 작품을 추가하면 출시일이 Flow 일정에 자동으로 표시돼요.</p>
-            )}
-          </aside>
-        </div>
+        <div className="ct-board">{panels.upcoming}{panels.todo}{panels.done}</div>
       )}
       {ready && <p className="ct-sync">{status}</p>}
 
       {opened && !editing && (
         <Record item={opened} number={numbers.get(opened.id)} onClose={() => setOpenId(null)} onEdit={() => setEditing(opened)} onRemove={remove}
-          onComplete={() => setEditing({ ...opened, status: "done", date: localDateKey() })} onDialogue={saveDialogue} onCover={setCover} />
+          onMove={move} onPatch={patch} onDialogue={saveDialogue} onCover={setCover} />
       )}
       {editing && <Editor initial={editing} number={numbers.get(editing.id)} onClose={() => setEditing(null)} onSave={save} />}
     </div>

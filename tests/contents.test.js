@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectionStats, emptyItem, rarityOf, validateBackup, validateItem, visibleItems } from "../src/contents/model.js";
+import { backlogItems, collectionStats, emptyItem, partOf, rarityOf, validateBackup, validateItem, visibleItems } from "../src/contents/model.js";
 import { createContentsStore } from "../src/contents/store.js";
 import { accountLock } from "../src/contents/storage.js";
 
@@ -239,4 +239,23 @@ test("dropped or pasted pictures are read from files or from the page's image, a
   assert.deepEqual(coverCrop(1200, 800), { x: 300, y: 0, width: 600, height: 800 }, "wide stills keep their middle");
   assert.deepEqual(coverCrop(600, 1200), { x: 0, y: 200, width: 600, height: 800 });
   assert.deepEqual(coverCrop(300, 400), { x: 0, y: 0, width: 300, height: 400 });
+});
+
+test("titles split into upcoming, to-watch and reviewed parts; the to-watch list stays out of the archive", () => {
+  const items = [
+    item("a", { status: "upcoming", releaseDate: "2027-01-01" }),
+    item("b", { status: "todo", type: "movie", createdAt: "2026-10-01T00:00:00.000Z" }),
+    item("c", { status: "todo", type: "game", title: "엘든 링", createdAt: "2026-10-05T00:00:00.000Z" }),
+    item("d", { status: "done", rating: 4 }),
+    item("e", { status: "todo", deletedAt: "2026-10-06T00:00:00.000Z" }),
+  ].map(validateItem);
+  assert.deepEqual(items.map(partOf), ["upcoming", "todo", "todo", "done", "todo"]);
+  assert.equal(validateItem(item("f", { status: "todo" })).status, "todo");
+  assert.deepEqual(backlogItems(items).map((x) => x.id), ["c", "b"]);
+  assert.deepEqual(backlogItems(items, { type: "movie" }).map((x) => x.id), ["b"]);
+  assert.deepEqual(backlogItems(items, { query: "엘든" }).map((x) => x.id), ["c"]);
+  assert.deepEqual(visibleItems(items).map((x) => x.id), ["d"]);
+  const stats = collectionStats(items);
+  assert.equal(stats.todo, 2);
+  assert.equal(stats.upcoming, 1);
 });
