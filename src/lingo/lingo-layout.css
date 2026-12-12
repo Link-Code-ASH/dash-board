@@ -91,7 +91,7 @@
 #root .hub-app .lgx .lgx-start:disabled { background: #c9d6cf; border-color: #c9d6cf; color: #f4f8f6; }
 
 /* Word cards */
-#root .hub-app .lgx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+#root .hub-app .lgx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
 #root .hub-app .lgx-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px 16px; border: 1px solid #e3eae6; border-radius: 16px; background: #fff; transition: border-color .15s ease, background-color .15s ease; }
 #root .hub-app .lgx-card:hover { border-color: #c9dad0; }
 #root .hub-app .lgx-card.is-selected { border-color: #7fa592; background: #f3f9f5; }
@@ -106,16 +106,16 @@
 #root .hub-app .lgx .lgx-stage.s5 { background: #386d5b; border-color: #386d5b; color: #fff; }
 #root .hub-app .lgx-card-word { cursor: pointer; }
 #root .hub-app .lgx-jp { display: flex; align-items: center; gap: 6px; min-width: 0; }
-#root .hub-app .lgx-jp strong { font-size: 30px; font-weight: 600; line-height: 1.25; letter-spacing: .5px; overflow-wrap: anywhere; color: #1f322d; }
-#root .hub-app .lgx-reading { display: block; margin-top: 2px; color: #6f7f78; font-size: 15px; overflow-wrap: anywhere; }
-#root .hub-app .lgx-meaning { margin: 10px 0 0 !important; color: #263a35; font-size: 18px; font-weight: 550; line-height: 1.45; overflow-wrap: anywhere; }
+#root .hub-app .lgx-jp strong { font-size: 34px; font-weight: 600; line-height: 1.25; letter-spacing: .5px; overflow-wrap: anywhere; color: #1f322d; }
+#root .hub-app .lgx-reading { display: block; margin-top: 2px; color: #6f7f78; font-size: 18px; overflow-wrap: anywhere; }
+#root .hub-app .lgx-meaning { margin: 10px 0 0 !important; color: #263a35; font-size: 21px; font-weight: 550; line-height: 1.45; overflow-wrap: anywhere; }
 #root .hub-app .lgx-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 #root .hub-app .lgx-tags:empty { display: none; }
-#root .hub-app .lgx-tags > span { padding: 4px 9px; border-radius: 12px; background: #eef3f0; color: #5f7b6b; font-size: 12px; line-height: 1.3; }
+#root .hub-app .lgx-tags > span { padding: 5px 11px; border-radius: 14px; background: #eef3f0; color: #5f7b6b; font-size: 14px; line-height: 1.3; }
 #root .hub-app .lgx-tags > .lgx-level { background: #f4efe0; color: #84702f; font-weight: 600; }
 #root .hub-app .lgx-tags > .lgx-topic { background: #f3f5f4; color: #7d8b84; }
-#root .hub-app .lgx-example { margin: 2px 0 0 !important; padding-top: 10px; border-top: 1px dashed #e3eae6; color: #5f6f68; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
-#root .hub-app .lgx-source { display: inline-flex; align-items: center; gap: 5px; color: #7b8a83; font-size: 12px; }
+#root .hub-app .lgx-example { margin: 2px 0 0 !important; padding-top: 10px; border-top: 1px dashed #e3eae6; color: #4f625a; font-size: 18px; line-height: 1.6; overflow-wrap: anywhere; }
+#root .hub-app .lgx-source { display: inline-flex; align-items: center; gap: 5px; color: #7b8a83; font-size: 14px; }
 #root .hub-app .lgx-pages { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 28px; font-size: 16px; color: #5f6f68; }
 #root .hub-app .lgx .lgx-pages button { min-height: 46px; padding: 0 22px; border: 1px solid #e0e8e3; border-radius: 12px; background: #fff; }
 
@@ -153,17 +153,28 @@
   #root .hub-app .lgx-bar-tools { width: 100%; }
 }
 
-/* Flashcards: larger type on wider screens (2026-12-12). */
+/* Flashcards: larger type everywhere, largest on wide screens (2026-12-12). */
+#root .hub-app .lingo-card-word { font-size: clamp(44px, 12vw, 60px); }
+#root .hub-app .lingo-answer-word { font-size: 38px; }
+#root .hub-app .lingo-reading { font-size: 20px; }
+#root .hub-app .lingo-answer .lingo-meaning { font-size: 26px; line-height: 1.4; }
+#root .hub-app .lingo-card-field-label { font-size: 14px; }
+#root .hub-app .lingo-hanja-items { font-size: 19px; line-height: 1.6; }
+#root .hub-app .lingo-example-text { font-size: 21px; }
+#root .hub-app .lingo-example rt { font-size: .6em; }
+#root .hub-app .lingo-translation { font-size: 17px; }
+#root .hub-app .lingo-card-parts > span, #root .hub-app .lingo-card-jlpt, #root .hub-app .lingo-card-topic { font-size: 14px; }
 @media (min-width: 861px) {
-  #root .hub-app .lingo-session { max-width: 880px; }
+  #root .hub-app .lingo-session { max-width: 920px; }
   #root .hub-app .lingo-session h2 { font-size: 22px; }
   #root .hub-app .lingo-session-progress { font-size: 15px; }
-  #root .hub-app .lingo-card-word { font-size: clamp(48px, 5vw, 72px); }
-  #root .hub-app .lingo-answer-word { font-size: 44px; }
-  #root .hub-app .lingo-reading { font-size: 22px; }
-  #root .hub-app .lingo-answer .lingo-meaning { font-size: 32px; }
-  #root .hub-app .lingo-hanja-items { font-size: 18px; }
-  #root .hub-app .lingo-example-text { font-size: 22px; }
-  #root .hub-app .lingo-translation { font-size: 18px; }
-  #root .hub-app .lingo-card-parts > span { font-size: 13px; }
+  #root .hub-app .lingo-card-word { font-size: clamp(56px, 6vw, 88px); }
+  #root .hub-app .lingo-answer-word { font-size: 52px; }
+  #root .hub-app .lingo-reading { font-size: 24px; }
+  #root .hub-app .lingo-answer .lingo-meaning { font-size: 36px; }
+  #root .hub-app .lingo-card-field-label { font-size: 15px; }
+  #root .hub-app .lingo-hanja-items { font-size: 24px; gap: 6px 26px; }
+  #root .hub-app .lingo-example-text { font-size: 28px; }
+  #root .hub-app .lingo-translation { font-size: 21px; }
+  #root .hub-app .lingo-card-parts > span, #root .hub-app .lingo-card-jlpt, #root .hub-app .lingo-card-topic { font-size: 15px; }
 }
