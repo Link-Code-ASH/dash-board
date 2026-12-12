@@ -33,7 +33,8 @@ into the pool row. After the dictionary loads, `compactChanges` moves stored
 pool words identical to their built-in copy out of the pool row (progress is
 uploaded first). The store no longer re-uploads unchanged decks.
 
-The first dictionary is the 5,000-word pool exported from 애쉬's backup. Claude
+The first 5,000 rows are 애쉬's pool exported from a backup; about 23,700 more were
+added the same day (see `dict/SOURCES.md`). Claude
 adds new words directly to this file (no Excel step). `N0` is HUB's unofficial
 level for words beyond N1. New 특성 tags must be added to `topicGroups.js`.
 
