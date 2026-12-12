@@ -6,7 +6,7 @@ import {
   Blinds, Flag, Grid3x3, Leaf, PaintRoller, PawPrint, Piano, TreePine,
   Umbrella, Image, Presentation, CakeSlice, LampCeiling, Table2, Palette, Armchair as Beanbag,
   BarChart3, CalendarCheck, Medal, ScrollText, Settings,
-  Camera, CloudRain, CloudSnow, CloudSun, Moon, Music, PartyPopper, Sun, Sunrise, Sunset, ArrowUp, ArrowDown,
+  Camera, CloudRain, CloudSnow, CloudSun, Moon, Music, PartyPopper, Sun, Sunrise, Sunset,
 } from "lucide-react";
 import { useHubRuntime } from "../hub/context.jsx";
 import { registerBackupProvider } from "../hub/moduleRegistry.js";
@@ -882,7 +882,7 @@ function CafeGame() {
         <div className="cf-corner">
           <button className="cf-round cf-floor" onClick={() => { const next = floor === 1 ? 2 : 1; setFloor(next); sceneRef.current?.setFloor(next); sfx("click"); }}
             aria-label={floor === 1 ? "2층 보기" : "1층 보기"} title={floor === 1 ? "2층 보기" : "1층 보기"}>
-            <b>{floor === 1 ? "2F" : "1F"}</b>{floor === 1 ? <ArrowUp size={14} strokeWidth={3} /> : <ArrowDown size={14} strokeWidth={3} />}
+            <b>{floor === 1 ? "2F" : "1F"}</b>
             {floor === 1 && upCount > 0 && <i className="cf-dot">{upCount}</i>}
           </button>
           <button className="cf-round" onClick={() => sceneRef.current?.resetView()} aria-label="처음 시점으로" title="처음 시점으로"><LocateFixed size={21} strokeWidth={2.4} /></button>

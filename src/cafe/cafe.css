@@ -451,8 +451,7 @@ html body #root .hub-app .cf-room {
     justify-content: center;
     gap: 0;
     line-height: 1;
-    & b { font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
-    & svg { width: 13px; height: 13px; }
+    & b { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
     & .cf-dot { top: -7px; right: -7px; }
   }
 
