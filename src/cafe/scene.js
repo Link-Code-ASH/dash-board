@@ -1152,6 +1152,27 @@ function painting(scene = "hills") {
       g.fillStyle = "#b8453a"; g.fillRect(w * 0.55, h * 0.6, w * 0.27, 10);
       return;
     }
+    if (scene === "night") {
+      const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#26304f"); sky.addColorStop(1, "#4a5d84");
+      g.fillStyle = sky; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#fff6d8"; g.beginPath(); g.arc(w * 0.74, h * 0.28, 24, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#3a4a6e"; g.beginPath(); g.arc(w * 0.78, h * 0.24, 22, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#fdf3c8"; for (let i = 0; i < 26; i++) g.fillRect((i * 83) % w, (i * 37) % (h * 0.6), 3, 3);
+      g.fillStyle = "#1f2a40"; g.beginPath(); g.moveTo(0, h * 0.82); g.quadraticCurveTo(w * 0.4, h * 0.62, w, h * 0.8); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+      g.fillStyle = "#f2d17a"; for (const [x, y] of [[0.22, 0.86], [0.3, 0.84], [0.62, 0.86]]) g.fillRect(w * x, h * y, 6, 6);
+      return;
+    }
+    if (scene === "forest") {
+      g.fillStyle = "#e9f0e0"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#c9dcb8"; g.fillRect(0, h * 0.72, w, h * 0.28);
+      for (let i = 0; i < 9; i++) {
+        const x = 20 + i * 36, s = 0.7 + ((i * 7) % 5) * 0.12;
+        g.fillStyle = "#6b4a33"; g.fillRect(x - 3, h * 0.72 - 10, 6, 16);
+        g.fillStyle = ["#4f7a45", "#5f8a5a", "#3f6f3c"][i % 3];
+        g.beginPath(); g.moveTo(x, h * 0.72 - 110 * s); g.lineTo(x + 26 * s, h * 0.72 - 6); g.lineTo(x - 26 * s, h * 0.72 - 6); g.fill();
+      }
+      return;
+    }
     if (scene === "flower") {
       g.fillStyle = "#f3e6d0"; g.fillRect(0, 0, w, h);
       g.fillStyle = "#d9c4a4"; g.fillRect(0, h * 0.78, w, h * 0.22);
@@ -1444,7 +1465,7 @@ function monstera(style = "base") {
     g.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.02, 8, 28), mat("basketrim", () => std("#a07a44", 0.9))), 0, 0.42, 0));
     g.children.at(-1).rotation.x = Math.PI / 2;
   } else {
-    const color = style === "terra" ? "#c0704a" : "#f2ede4";
+    const color = { terra: "#c0704a", black: "#2e2e33", mint: "#a8d4c4" }[style] || "#f2ede4";
     g.add(lathe([[0, 0], [0.18, 0], [0.24, 0.4], [0.25, 0.42], [0.23, 0.42], [0, 0.38]], mat(`bigpot-${color}`, () => std(color, style === "terra" ? 0.85 : 0.3)), 32));
   }
   const soil = new THREE.Mesh(new THREE.CircleGeometry(0.22, 20), mat("soil", () => std("#3b2b20", 1)));
@@ -1483,11 +1504,12 @@ function monstera(style = "base") {
 
 // A round cloth over a café table (its top is at 0.76).
 function tablecloth(style = "base") {
-  const m = mat(`cloth-${style}`, () => style === "base"
-    ? std("#ffffff", 0.9, 0, { map: clothTex("#fff6ee", "#d9455a", 10), side: THREE.DoubleSide })
+  const check = { base: ["#fff6ee", "#d9455a"], blue: ["#f4f7fb", "#5a7fa8"] }[style];
+  const m = mat(`cloth-${style}`, () => check
+    ? std("#ffffff", 0.9, 0, { map: clothTex(check[0], check[1], 10), side: THREE.DoubleSide })
     : style === "lace"
       ? std("#fbf7ee", 0.85, 0, { side: THREE.DoubleSide })
-      : std("#a8c3a8", 0.95, 0, { side: THREE.DoubleSide }));
+      : std(style === "lemon" ? "#f2dc8a" : "#a8c3a8", 0.95, 0, { side: THREE.DoubleSide }));
   const top = new THREE.Mesh(new THREE.CircleGeometry(0.405, 40), m);
   top.rotation.x = -Math.PI / 2; top.position.y = 0.764;
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.405, 0.43, 0.2, 40, 1, true), m);
@@ -1518,7 +1540,8 @@ function tableLamp(style = "base", drop = 1.2) {
     shade = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16), mat("glassball", () => std("#e8f4f0", 0.05, 0, { transparent: true, opacity: 0.35 })));
     shade.position.y = -0.12;
   } else {
-    shade = lathe([[0.02, 0], [0.09, -0.02], [0.15, -0.09], [0.16, -0.15], [0.155, -0.15], [0.02, -0.03]], mat("domeshade", () => std("#f6f3ee", 0.4, 0, { side: THREE.DoubleSide })), 32);
+    const [tint, rough, metal] = { brass: ["#b89252", 0.3, 0.9], pink: ["#f0c0c8", 0.45, 0] }[style] || ["#f6f3ee", 0.4, 0];
+    shade = lathe([[0.02, 0], [0.09, -0.02], [0.15, -0.09], [0.16, -0.15], [0.155, -0.15], [0.02, -0.03]], mat(`domeshade-${tint}`, () => std(tint, rough, metal, { side: THREE.DoubleSide })), 32);
   }
   const holder = group(shade);
   holder.position.y = -drop;
@@ -1543,11 +1566,13 @@ function cakeStand(style = "base") {
       }
     }
   } else {
-    const [sponge, cream, top] = style === "choco" ? ["#6b4030", "#4a2a1e", "#3a2016"] : ["#f3dcb0", "#fff6ee", "#f2a7b0"];
+    const [sponge, cream, top, bit] = {
+      choco: ["#6b4030", "#4a2a1e", "#3a2016", "#f2d17a"], matcha: ["#c9d9a0", "#fff6ee", "#8fae6a", "#f6f3ee"], lemon: ["#f6e6b0", "#fff6ee", "#f6dc6a", "#f2c14e"],
+    }[style] || ["#f3dcb0", "#fff6ee", "#f2a7b0", "#d9364a"];
     g.add(at(cyl(0.12, 0.12, 0.1, mat(`sponge-${sponge}`, () => std(sponge, 0.7)), 32), 0, 0.175, 0));
     g.add(at(cyl(0.122, 0.122, 0.012, mat(`cream-${cream}`, () => std(cream, 0.6)), 32), 0, 0.17, 0));
     g.add(at(cyl(0.123, 0.123, 0.02, mat(`icing-${top}`, () => std(top, 0.45)), 32), 0, 0.232, 0));
-    const berry = mat(style === "choco" ? "chocobit" : "berry", () => std(style === "choco" ? "#f2d17a" : "#d9364a", 0.4));
+    const berry = mat(`cakebit-${bit}`, () => std(bit, 0.4));
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), berry), Math.cos(a) * 0.08, 0.255, Math.sin(a) * 0.08)); }
   }
   const dome = lathe([[0.165, 0], [0.165, 0.18], [0.14, 0.28], [0.08, 0.33], [0, 0.345]], mat("cakedome", () => std("#eef6f4", 0.04, 0, { transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })), 32);
@@ -1583,7 +1608,9 @@ function umbrellaStand(style = "base") {
   const g = new THREE.Group();
   g.add(contact(0.18));
   g.add(at(cyl(0.12, 0.11, 0.38, mat("umbrellabucket", () => std("#3a3a3e", 0.4, 0.6)), 24), 0, 0.19, 0));
-  const colors = style === "yellow" ? ["#f2c14e", "#f6d26a", "#e9a83a"] : style === "clear" ? ["#dfe7ea", "#e8eef0", "#d6e2e6"] : ["#d9455a", "#2f3b55", "#d9455a"];
+  const colors = {
+    yellow: ["#f2c14e", "#f6d26a", "#e9a83a"], clear: ["#dfe7ea", "#e8eef0", "#d6e2e6"], pink: ["#f0b8c4", "#f6d6dc", "#e59aa6"], navy: ["#3d4f73", "#f4efe6", "#2f3b55"],
+  }[style] || ["#d9455a", "#2f3b55", "#d9455a"];
   const clear = style === "clear";
   colors.forEach((c, i) => {
     const u = new THREE.Group();
@@ -1604,8 +1631,14 @@ function umbrellaStand(style = "base") {
 // A fireplace with a mantel, logs and a flickering fire (built facing +z).
 function fireplace(style = "base") {
   const g = new THREE.Group();
+  const tile = { white: ["#f4efe6", "#d9cfc0"], green: ["#6f9a84", "#e6dccb"] }[style];
   const bodyM = style === "marble" ? mat("fpmarble", () => std("#ffffff", 0.2, 0, { map: marble().map }))
     : style === "iron" ? mat("fpiron", () => std("#2e2e33", 0.45, 0.6))
+    : tile ? mat(`fptile-${style}`, () => std("#ffffff", 0.3, 0, { map: paint(256, 256, (c, w, h) => {
+      c.fillStyle = tile[1]; c.fillRect(0, 0, w, h);
+      for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) { c.fillStyle = tile[0]; c.globalAlpha = 0.9 + ((row * 5 + col * 3) % 4) * 0.035; c.fillRect(col * 32 + 2, row * 32 + 2, 28, 28); }
+      c.globalAlpha = 1;
+    }) }))
     : mat("fpbrick", () => std("#ffffff", 0.85, 0, { map: paint(256, 256, (c, w, h) => {
       c.fillStyle = "#d9cbb8"; c.fillRect(0, 0, w, h);
       for (let row = 0; row < 12; row++) for (let col = -1; col < 6; col++) {
@@ -1640,7 +1673,9 @@ function fireplace(style = "base") {
 
 // Two soft bean bags round a low pouf (built facing +z).
 function beanbags(style = "base") {
-  const [c1, c2, floor] = style === "mint" ? ["#9cc7b4", "#5e8f7a", "#f2ede4"] : style === "lavender" ? ["#b39ddb", "#f0b8c4", "#f6efe6"] : ["#d9a441", "#c0704a", "#efe4cf"];
+  const [c1, c2, floor] = {
+    mint: ["#9cc7b4", "#5e8f7a", "#f2ede4"], lavender: ["#b39ddb", "#f0b8c4", "#f6efe6"], pink: ["#f0b8c4", "#e59aa6", "#f6efe6"], gray: ["#9aa0a6", "#c9cdd2", "#efe9df"],
+  }[style] || ["#d9a441", "#c0704a", "#efe4cf"];
   const g = new THREE.Group();
   g.add(contact(0.75, 0.5, 0.22));
   const rug = new THREE.Mesh(new THREE.CircleGeometry(0.72, 40), mat(`bbrug-${floor}`, () => std(floor, 0.95)));
@@ -1661,9 +1696,22 @@ function beanbags(style = "base") {
 // Three small frames hung together: coffee drawings, botanical prints or animal portraits (built facing +z).
 function gallery(theme = "base") {
   const draw = (kind, i) => paint(160, 200, (c, w, h) => {
-    const bg = { base: ["#f3e6d0", "#efe0c4", "#f6ead8"], plant: ["#eef3ea", "#f4f0e4", "#e8f0e6"], animal: ["#fbefd8", "#e8f0f6", "#fbe3e6"] }[kind][i];
+    const bg = { base: ["#f3e6d0", "#efe0c4", "#f6ead8"], plant: ["#eef3ea", "#f4f0e4", "#e8f0e6"], animal: ["#fbefd8", "#e8f0f6", "#fbe3e6"],
+      sea: ["#e6f1f6", "#f4efe4", "#dcecf4"], fruit: ["#fbf1e4", "#f6efe6", "#fdf3e0"] }[kind][i];
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
-    if (kind === "plant") {
+    if (kind === "sea") {
+      c.fillStyle = "#5e97bf"; c.fillRect(0, h * 0.6, w, h * 0.4);
+      c.fillStyle = "#8cbbd8"; for (let k = 0; k < 4; k++) c.fillRect(14 + k * 36, h * (0.68 + (k % 2) * 0.08), 22, 4);
+      if (i === 0) { c.fillStyle = "#f2c14e"; c.beginPath(); c.arc(w * 0.5, h * 0.36, 26, 0, Math.PI * 2); c.fill(); }
+      else if (i === 1) { c.fillStyle = "#fdfaf3"; c.beginPath(); c.moveTo(w * 0.5, h * 0.58); c.lineTo(w * 0.5, h * 0.2); c.lineTo(w * 0.72, h * 0.58); c.fill(); c.fillStyle = "#b8453a"; c.fillRect(w * 0.34, h * 0.58, w * 0.42, 9); }
+      else { c.fillStyle = "#e9dcc8"; c.beginPath(); c.ellipse(w * 0.5, h * 0.62, 60, 14, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = "#5f9a5a"; c.fillRect(w * 0.5 - 3, h * 0.3, 6, 56); for (const s of [-1, 1]) { c.beginPath(); c.ellipse(w * 0.5 + s * 22, h * 0.3, 26, 8, s * 0.4, 0, Math.PI * 2); c.fill(); } }
+    } else if (kind === "fruit") {
+      const fruit = [["#e0607a", "#5f9a5a"], ["#f2c14e", "#5f9a5a"], ["#f08a5c", "#4f7a45"]][i];
+      c.fillStyle = fruit[0]; c.beginPath(); c.arc(w / 2, h * 0.56, 40, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "rgba(255,255,255,0.35)"; c.beginPath(); c.arc(w / 2 - 14, h * 0.5, 10, 0, Math.PI * 2); c.fill();
+      c.fillStyle = fruit[1]; c.beginPath(); c.ellipse(w / 2 + 14, h * 0.33, 16, 7, -0.5, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#6b4a33"; c.fillRect(w / 2 - 2, h * 0.3, 4, 18);
+    } else if (kind === "plant") {
       c.strokeStyle = "#4f7a45"; c.lineWidth = 4;
       c.beginPath(); c.moveTo(w / 2, h * 0.9); c.lineTo(w / 2, h * 0.2); c.stroke();
       c.fillStyle = ["#5f9a5a", "#7fa58c", "#4f7a45"][i];
@@ -1698,13 +1746,14 @@ function gallery(theme = "base") {
 
 // A round cushion with a cat curled up on it.
 function catBed(style = "base") {
-  const m = mat(`catbed-${style}`, () => style === "check" ? std("#ffffff", 0.95, 0, { map: clothTex("#f4efe6", "#7f93a6", 8) }) : std(style === "pink" ? "#f0c0c8" : "#efe4cf", 0.95));
+  const m = mat(`catbed-${style}`, () => style === "check" ? std("#ffffff", 0.95, 0, { map: clothTex("#f4efe6", "#7f93a6", 8) })
+    : std({ pink: "#f0c0c8", mint: "#a8d4c4", gray: "#b9bec4" }[style] || "#efe4cf", 0.95));
   const g = new THREE.Group();
   g.add(contact(0.36));
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.09, 12, 32), m);
   rim.rotation.x = Math.PI / 2; rim.position.y = 0.09; rim.castShadow = true;
   g.add(rim, at(cyl(0.27, 0.28, 0.06, m, 32), 0, 0.03, 0));
-  const kitty = animal({ kind: style === "pink" ? "graycat" : "cat", sit: true, seed: style === "check" ? 61 : 58 });
+  const kitty = animal({ kind: style === "pink" || style === "mint" ? "graycat" : "cat", sit: true, seed: style === "check" || style === "gray" ? 61 : 58 });
   kitty.scale.setScalar(0.38);
   kitty.position.set(0, 0.06, 0);
   kitty.rotation.y = 0.6;
@@ -1725,11 +1774,11 @@ function easel(style = "base") {
       });
       return;
     }
-    const white = style === "white";
-    c.fillStyle = white ? "#f6f3ee" : "#2f3b33"; c.fillRect(0, 0, w, h);
-    c.fillStyle = white ? "#3f7fa8" : "#f6f3ee";
+    const white = style === "white" || style === "pink";
+    c.fillStyle = { white: "#f6f3ee", pink: "#f8e1e6", navy: "#2f3b55" }[style] || "#2f3b33"; c.fillRect(0, 0, w, h);
+    c.fillStyle = style === "pink" ? "#c9566e" : white ? "#3f7fa8" : "#f6f3ee";
     c.font = "700 34px sans-serif"; c.textAlign = "center"; c.fillText("MENU", w / 2, 56);
-    const inks = white ? ["#d9455a", "#2f7a4e", "#3b2a1e"] : ["#f2d17a", "#f6c6cf", "#c9e4d6"];
+    const inks = style === "pink" ? ["#c9566e", "#8a5a3c", "#5e8f7a"] : white ? ["#d9455a", "#2f7a4e", "#3b2a1e"] : ["#f2d17a", "#f6c6cf", "#c9e4d6"];
     for (let i = 0; i < 4; i++) {
       c.fillStyle = inks[i % 3];
       c.fillRect(34, 96 + i * 50, 120, 9);
@@ -1740,7 +1789,7 @@ function easel(style = "base") {
   const wood = mat("easelwood", () => std("#8a5a3c", 0.6));
   const g = new THREE.Group();
   g.add(contact(0.32, 0.22, 0.22));
-  const board = group(at(rbox(0.62, 0.8, 0.03, 0.01, wood), 0, 0, 0), at(new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.7), std("#ffffff", style === "white" ? 0.3 : 0.9, 0, { map: art })), 0, 0, 0.017));
+  const board = group(at(rbox(0.62, 0.8, 0.03, 0.01, wood), 0, 0, 0), at(new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.7), std("#ffffff", white0(style) ? 0.3 : 0.9, 0, { map: art })), 0, 0, 0.017));
   board.position.set(0, 0.62, 0.12);
   board.rotation.x = -0.2;
   g.add(board);
@@ -1751,39 +1800,48 @@ function easel(style = "base") {
   return g;
 }
 
+const white0 = (style) => style === "white" || style === "pink";
+
 // Interior styles (data.js DECOR[].styles): what each style changes in its piece's builder. A missing entry is the
 // builder's own default (the first style), and pieces with their own named looks get the style id itself.
 const STYLES = Object.fromEntries(DECOR.filter((item) => item.styles).map((item) => [item.id, item.styles.map(([id]) => id)]));
 const LOOK = {
-  "sill-plants": { terra: ["#c0704a", "#b5643f", "#d08a5f"], pastel: ["#f0c0c8", "#bfe0d0", "#f6e0a0"] },
-  "string-lights": { color: ["#ff8a8a", "#8ad0ff", "#9be29b", "#ffd36a"], star: ["#e8f0ff", "#fff6e0", "#dfe9ff"] },
-  "floor-lamp": { black: { metal: "#2a2a2e", metalness: 0.5, shade: "#f6f3ee" }, wood: { metal: "#a07850", metalness: 0, shade: "#e3ecd9" } },
-  "hanging-plants": { macrame: { pot: "#e9dcc6", net: true }, terra: { pot: "#c0704a" } },
-  "table-flowers": { sunflower: ["#f2c14e", "#f0b43a", "#f6cf5a", "#e9a83a"], lavender: ["#b39ddb", "#9f86cc", "#c8b6e6", "#f4f1ea"] },
+  "sill-plants": { terra: ["#c0704a", "#b5643f", "#d08a5f"], pastel: ["#f0c0c8", "#bfe0d0", "#f6e0a0"], mint: ["#a8d4c4", "#bfe0d0", "#9cc7b4"], navy: ["#3d4f73", "#5a6d91", "#4a5d84"] },
+  "string-lights": { color: ["#ff8a8a", "#8ad0ff", "#9be29b", "#ffd36a"], star: ["#e8f0ff", "#fff6e0", "#dfe9ff"], pink: ["#ffb3c8", "#ffd0dc", "#ff9fb8"], gold: ["#ffc34d", "#ffb52e", "#ffd98a"] },
+  "floor-lamp": { black: { metal: "#2a2a2e", metalness: 0.5, shade: "#f6f3ee" }, wood: { metal: "#a07850", metalness: 0, shade: "#e3ecd9" },
+    white: { metal: "#efe9df", metalness: 0, shade: "#f6e7d0" }, sage: { metal: "#7f9a86", metalness: 0, shade: "#f4efe6" } },
+  "hanging-plants": { macrame: { pot: "#e9dcc6", net: true }, terra: { pot: "#c0704a" }, white: { pot: "#f6f3ee" }, mint: { pot: "#cfe5d8", net: true } },
+  "table-flowers": { sunflower: ["#f2c14e", "#f0b43a", "#f6cf5a", "#e9a83a"], lavender: ["#b39ddb", "#9f86cc", "#c8b6e6", "#f4f1ea"],
+    tulip: ["#e0607a", "#f08a9a", "#f6c6cf", "#e9a6a0"], white: ["#fbf7ee", "#f4efe6", "#ffffff", "#efe9df"] },
   "mug-shelf": {
     white: { wood: "#efe9df", mugs: ["#f6f3ee", "#dfe7ea", "#f6f3ee", "#e9e2d6", "#f6f3ee", "#dfe7ea"] },
     blue: { wood: "#5a7fa8", mugs: ["#f6f3ee", "#2f4a6a", "#f2c14e", "#f6f3ee", "#9fc2e0", "#e9e2d6"] },
+    pink: { wood: "#f0c0c8", mugs: ["#f6f3ee", "#e0607a", "#f6f3ee", "#fbe3a6", "#c9e4d6", "#f6c6cf"] },
+    black: { wood: "#2e2e33", mugs: ["#f6f3ee", "#c9a25a", "#e9e2d6", "#3a3a3e", "#f6f3ee", "#b8453a"] },
   },
-  "wall-clock": { white: "#f2ede4", gold: "#c9a25a" },
-  curtains: { sage: ["#b5cdb5", "#a3bea3", "#5e7c69"], rose: ["#f0c0c6", "#e5aab2", "#b8453a"] },
-  "record-player": { cream: "#efe4cf", red: "#b8453a" },
-  mirror: { black: { metal: "#2a2a2e", metalness: 0.5 }, pearl: { metal: "#f2ede4", metalness: 0 } },
-  bookshelf: { white: "#efe9df", mint: "#9cc7b4" },
-  sofa: { mustard: ["#e0ae4c", "#cf9c3a"], pink: ["#eaa6b1", "#dc909d"], navy: ["#4a5d84", "#3d4f73"] },
-  "neon-sign": { love: ["Love", "#ff6fae", "#ffb3d6"], open: ["Open", "#5ec4ff", "#b3e4ff"] },
-  piano: { white: "#f2ede4", wood: "#8a5a3c" },
-  aquarium: { wood: "#8a5a3c", mint: "#a8d4c4" },
-  bunting: { pastel: ["#f6c6cf", "#c9e4d6", "#fbe3a6", "#cfe0f6", "#f3d6c0"], cherry: ["#d9455a", "#fff4ee"] },
-  painting: { sea: "sea", flower: "flower" },
+  "wall-clock": { white: "#f2ede4", gold: "#c9a25a", mint: "#9cc7b4", black: "#2e2e33" },
+  curtains: { sage: ["#b5cdb5", "#a3bea3", "#5e7c69"], rose: ["#f0c0c6", "#e5aab2", "#b8453a"], mustard: ["#ecc77a", "#e0b45e", "#9a6a2a"], navy: ["#6b7fa3", "#5a6d91", "#c9a25a"] },
+  "record-player": { cream: "#efe4cf", red: "#b8453a", mint: "#9cc7b4", black: "#2e2e33" },
+  mirror: { black: { metal: "#2a2a2e", metalness: 0.5 }, pearl: { metal: "#f2ede4", metalness: 0 }, rose: { metal: "#e0a08a", metalness: 0.9 }, wood: { metal: "#a07850", metalness: 0 } },
+  bookshelf: { white: "#efe9df", mint: "#9cc7b4", black: "#3a3a3e", pink: "#f0c0c8" },
+  sofa: { mustard: ["#e0ae4c", "#cf9c3a"], pink: ["#eaa6b1", "#dc909d"], navy: ["#4a5d84", "#3d4f73"], terra: ["#c97a5a", "#b86a4a"], cream: ["#efe4cf", "#e3d6bd"] },
+  "neon-sign": { love: ["Love", "#ff6fae", "#ffb3d6"], open: ["Open", "#5ec4ff", "#b3e4ff"], hello: ["Hello", "#6fdc96", "#c4f5d6"], sweet: ["Sweet", "#b98cff", "#e4d3ff"] },
+  piano: { white: "#f2ede4", wood: "#8a5a3c", red: "#6e2a2a", mint: "#9cc7b4" },
+  aquarium: { wood: "#8a5a3c", mint: "#a8d4c4", pink: "#f0c0c8", black: "#2e2e33" },
+  bunting: { pastel: ["#f6c6cf", "#c9e4d6", "#fbe3a6", "#cfe0f6", "#f3d6c0"], cherry: ["#d9455a", "#fff4ee"], mint: ["#a8d4c4", "#f4efe6", "#cfe5d8"], autumn: ["#c0704a", "#e0ae4c", "#8a5a3c", "#a8553d", "#d9a441"] },
+  painting: { sea: "sea", flower: "flower", night: "night", forest: "forest" },
   "xmas-tree": {
     snow: { fir: "#dfe9e6", balls: ["#5ea9d6", "#c9d6e6", "#ffffff", "#9fc2e0"], pot: "#e9e3d8" },
     pink: { fir: "#efb6c2", balls: ["#ffffff", "#f2c14e", "#e0607a", "#c98fb8"], pot: "#f4efe6" },
+    gold: { fir: "#2f5d3f", balls: ["#e2b54a", "#f6efe0", "#c9a25a", "#f2d17a"], pot: "#efe4cf" },
+    blue: { fir: "#2f5d3f", balls: ["#ffffff", "#9fc2e0", "#5ea9d6", "#c9d6e6"], pot: "#2f3b55" },
   },
-  "cat-tower": { pink: { pad: "#f0c0c8", cat: "cat" }, gray: { pad: "#9aa0a6", cat: "cat" } },
-  teddy: { pastel: ["#f0c0c8", "#cfe0f6", "#fbe3a6", "#c9e4d6"], white: ["#f4efe6", "#ece4d6", "#f8f4ec", "#efe6d8"] },
-  chandelier: { black: { metal: "#2a2a2e", metalness: 0.5 }, silver: { metal: "#cfd3d8", metalness: 1 } },
-  trophy: { silver: "#d0d4da", rose: "#e0a08a" },
-  "plant-ladder": { white: "#efe9df", black: "#2e2e33" },
+  "cat-tower": { pink: { pad: "#f0c0c8", cat: "cat" }, gray: { pad: "#9aa0a6", cat: "cat" }, mint: { pad: "#a8d4c4", cat: "graycat" }, cream: { pad: "#efe4cf", cat: "cat" } },
+  teddy: { pastel: ["#f0c0c8", "#cfe0f6", "#fbe3a6", "#c9e4d6"], white: ["#f4efe6", "#ece4d6", "#f8f4ec", "#efe6d8"],
+    gray: ["#9aa0a6", "#c9cdd2", "#7a7f86", "#f0c0c8"], honey: ["#d9a441", "#e9c27a", "#b9873a", "#f6dfa0"] },
+  chandelier: { black: { metal: "#2a2a2e", metalness: 0.5 }, silver: { metal: "#cfd3d8", metalness: 1 }, rose: { metal: "#e0a08a", metalness: 0.9 }, white: { metal: "#f2ede4", metalness: 0 } },
+  trophy: { silver: "#d0d4da", rose: "#e0a08a", bronze: "#b8804a", jade: "#6fb08c" },
+  "plant-ladder": { white: "#efe9df", black: "#2e2e33", mint: "#9cc7b4", pink: "#f0c0c8" },
 };
 
 // ---------- staff who move about and work ----------

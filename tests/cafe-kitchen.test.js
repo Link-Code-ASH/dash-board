@@ -121,27 +121,39 @@ test("wall and floor styles: buying one puts it up, owned ones can be switched, 
   assert.deepEqual(validateSave({ ...save, looks: { wall: "wall-night", floor: "floor-hex" } }).looks, {});
 });
 
-test("furniture styles: the first comes with the piece, others are bought, switched, kept valid and add sales", async () => {
-  const { buyDecor, buyStyle, setLook, styleNow, styleCost, decorMultiplier, achievementValue } = await import("../src/cafe/model.js");
+test("furniture styles: three open once the piece is bought, one more per move, old bought ones kept until moving", async () => {
+  const { buyDecor, setLook, styleNow, hasStyle, movesForStyle, decorMultiplier, achievementValue } = await import("../src/cafe/model.js");
   let save = { ...newSave(T0), cash: 1e12 };
-  assert.equal(buyStyle(save, "sofa", "pink", T0).cash, save.cash, "not before the sofa itself");
+  assert.equal(setLook(save, "sofa", "pink"), save, "not before the sofa itself");
   save = buyDecor(save, "sofa", T0);
   assert.equal(styleNow(save, "sofa"), "base");
-  const before = decorMultiplier(save);
-  const cash = save.cash;
-  save = buyStyle(save, "sofa", "pink", T0);
-  assert.ok(Math.abs(cash - save.cash - styleCost("sofa")) < 1e6, "costs half the piece (a level-up gift may come back)");
-  assert.equal(styleNow(save, "sofa"), "pink", "a new style goes out straight away");
-  assert.ok(decorMultiplier(save) > before);
-  assert.equal(achievementValue(save, "styles"), 1);
-  assert.equal(achievementValue(save, "decor"), 1, "styles are not counted as pieces");
-  assert.equal(buyStyle(save, "sofa", "pink", T0).cash, save.cash, "the same style twice");
-  save = setLook(save, "sofa", "base");
-  assert.equal(styleNow(save, "sofa"), "base");
-  assert.equal(setLook(save, "sofa", "navy"), save, "not owned");
+  const mult = decorMultiplier(save), cash = save.cash;
   save = setLook(save, "sofa", "pink");
+  assert.equal(styleNow(save, "sofa"), "pink", "the third style is open and free");
+  assert.equal(save.cash, cash);
+  assert.equal(decorMultiplier(save), mult, "switching styles does not change sales");
+  assert.equal(achievementValue(save, "styles"), 2, "the two open extra styles of the sofa");
+  assert.equal(achievementValue(save, "decor"), 1, "styles are not counted as pieces");
+  assert.equal(setLook(save, "sofa", "navy"), save, "the 4th style needs a move");
+  assert.equal(movesForStyle(save, "sofa", "navy"), 1);
+  assert.equal(movesForStyle(save, "sofa", "cream"), 3);
+  assert.equal(movesForStyle(save, "sofa", "pink"), 0);
+  assert.ok(hasStyle({ ...save, towns: 1 }, "sofa", "navy"), "open after one move");
+  assert.ok(!hasStyle({ ...save, towns: 2 }, "sofa", "cream"));
+  assert.ok(hasStyle({ ...save, towns: 3 }, "sofa", "cream"));
   assert.equal(validateSave(save).looks.sofa, "pink");
   assert.deepEqual(validateSave({ ...save, looks: { sofa: "navy", piano: "white" } }).looks, {}, "hand-edited looks are dropped");
+  assert.equal(validateSave({ ...save, towns: 1, looks: { sofa: "navy" } }).looks.sofa, "navy");
+  // A style bought with money before round 21 stays open (and keeps its bonus) until the next move.
+  const old = { ...save, decor: [...save.decor, "sofa:navy"] };
+  assert.ok(hasStyle(old, "sofa", "navy"));
+  assert.ok(decorMultiplier(old) > decorMultiplier(save));
+  const moved = openNewTown({ ...old, allTime: 1e13, looks: { sofa: "navy" } }, T0);
+  assert.deepEqual(moved.decor, []);
+  assert.deepEqual(moved.looks, {});
+  assert.equal(moved.towns, 1);
+  const again = setLook(buyDecor({ ...moved, cash: 1e12 }, "sofa", T0), "sofa", "navy");
+  assert.equal(styleNow(again, "sofa"), "navy", "after the move the 4th style is open for everyone");
 });
 
 test("managers: hired once at their level, then bake, deliver and sell by themselves, also for the time away", async () => {

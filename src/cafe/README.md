@@ -12,7 +12,7 @@ and when the shop is big enough, reopen in a new town for permanent reputation s
   and regular-customer upgrades. Only unlocked, unbought ones are offered, cheapest first.
 - **인테리어** (`DECOR` in `data.js`): 12 pieces bought once with money (창가 화분 3만 … 황금 원두 트로피 1.2경). Each appears
   in the room (`buildPieces`, `decor:<id>` flags in `setLevel`) and adds +3% (`DECOR_BONUS`) to all sales and taps. Saved
-  as `save.decor` (list of ids); they are kept when moving to a new town. New pieces pop into place.
+  as `save.decor` (list of ids); a move to a new town empties it (and `save.looks`), see round 21. New pieces pop into place.
 - **단골 손님**: while the page is visible, every ~100–220 s a regular shows up for 14 s. Serving gives a tip or a
   45 s rush (all sales ×5).
 - **새 동네에서 다시 열기** (prestige): stars = ⌊∛(lifetime sales / 1조)⌋; each star adds +2% to everything.
@@ -266,3 +266,14 @@ redone in `cafe.css`, with the same markup and layout:
   wiped first) or 75 s pass. Tables no longer have fixed cups on them.
 - Tables open much sooner: downstairs all 7 by 20 seats (0, 0, 3, 6, 10, 15, 20), upstairs 4 at once and the rest by
   60 seats.
+
+## Interior starts over in each town (round 21)
+- `openNewTown` empties `save.decor` and `save.looks`: every shop is decorated again from scratch.
+- In exchange furniture styles are no longer bought: every piece has 5 (sofa 6) styles, the first `STYLE_START` (3) are
+  open as soon as the piece is bought and each move opens one more (`styleOpen(towns)`, `movesForStyle`, `hasStyle`).
+  Locked swatches show the moves still needed (store icon +N). Switching is free (`setLook`) and adds no sales.
+- Styles bought with money before this round stay in `save.decor` as `"piece:style"` (still open, still `STYLE_BONUS`
+  each) until the next move clears them. Achievement `styles` counts open extra styles on owned pieces.
+- New styles are colours in `LOOK` (scene.js) or extra cases in the builders that take the style id (monstera,
+  tablecloth, tableLamp, cakeStand, umbrellaStand, fireplace tiles, beanbags, gallery, catBed, easel, painting).
+

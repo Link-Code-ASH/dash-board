@@ -17,7 +17,7 @@ import {
 import {
   COMBO_GAP_MS, REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, catchBean, checkAchievements,
   EVENT_REWARD_MIN, claimEvent, claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
-  owned, price, rates, regularDelay, nextMilestone, milestonesCrossed, buyDecor, buyStyle, hasStyle, styleNow, styleCost, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
+  owned, price, rates, regularDelay, nextMilestone, milestonesCrossed, buyDecor, hasStyle, movesForStyle, styleNow, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
   upgradesOnOffer, won, pokeGuest, runManagers, managerWork, hireManager, trainManager, toggleManager, sendTrip, returnTrip, buyGear, teams, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, orderReady, startOrder,
 } from "./model.js";
 import { BakeryDialog, LevelChip, LevelUp } from "./Kitchen.jsx";
@@ -293,8 +293,9 @@ const DECOR_LOOK = {
   gallery: [Image, "#7fa58c"], "cat-bed": [Cat, "#c98b86"], easel: [Presentation, "#3f5d4a"],
 };
 
-// One piece of furniture: buy it, then pick its style from the swatches (owned ones switch at once, others show a price).
-function PieceCard({ live, item, onBuy, onStyle, onLook }) {
+// One piece of furniture: buy it, then pick its style from the swatches (open ones switch at once, the others show
+// how many moves to a new town they still need).
+function PieceCard({ live, item, onBuy, onLook }) {
   const [icon, color] = DECOR_LOOK[item.id] || [Sofa, "#8a5a3c"];
   const own = placed(live, item.id);
   const now = own ? styleNow(live, item.id) : item.styles[0][0];
@@ -314,11 +315,9 @@ function PieceCard({ live, item, onBuy, onStyle, onLook }) {
       </button>
     );
   }
-  const cost = styleCost(item.id);
   const locked = !hasStyle(live, item.id, chosen);
-  const can = locked && live.cash >= cost;
   return (
-    <div className={`cf-upgrade is-piece${can ? " is-ready" : ""}`}>
+    <div className="cf-upgrade is-piece">
       <span className="cf-upgrade-top"><Badge icon={icon} color={color} /><span className="cf-tag is-green"><Palette size={13} strokeWidth={2.6} />{mine}/{item.styles.length}</span></span>
       <b>{item.name}</b>
       <span className="cf-swatches" role="radiogroup" aria-label={`${item.name} 스타일`}>
@@ -334,7 +333,7 @@ function PieceCard({ live, item, onBuy, onStyle, onLook }) {
         })}
       </span>
       {locked
-        ? <button className={`cf-buy${can ? " is-can" : ""}`} disabled={!can} onClick={(event) => onStyle(item.id, chosen, event)}><small>{chosenName}</small>{won(cost)}</button>
+        ? <span className="cf-buy is-locked"><small>{chosenName}</small><Store size={13} strokeWidth={2.4} />+{movesForStyle(live, item.id, chosen)}</span>
         : <span className="cf-buy is-done"><small>{chosenName}</small><Check size={16} strokeWidth={3} /></span>}
     </div>
   );
@@ -342,7 +341,7 @@ function PieceCard({ live, item, onBuy, onStyle, onLook }) {
 
 // Interior: furniture (the next few to buy, then what you own), and wall and floor styles you can buy and switch.
 const DECOR_PARTS = [["piece", "가구", Sofa], ["wall", "벽지", PaintRoller], ["floor", "바닥", Grid3x3]];
-function DecorList({ live, onBuy, onStyle, onLook }) {
+function DecorList({ live, onBuy, onLook }) {
   const [part, setPart] = useState("piece");
   const sorted = [...DECOR].sort((a, b) => a.cost - b.cost);
   const looks = live.looks || {};
@@ -352,7 +351,7 @@ function DecorList({ live, onBuy, onStyle, onLook }) {
     const pieces = sorted.filter((item) => !item.kind);
     const mine = pieces.filter((item) => placed(live, item.id));
     const next = pieces.filter((item) => !placed(live, item.id)).slice(0, 4);
-    body = [...next, ...mine].map((item) => <PieceCard key={item.id} live={live} item={item} onBuy={onBuy} onStyle={onStyle} onLook={onLook} />);
+    body = [...next, ...mine].map((item) => <PieceCard key={item.id} live={live} item={item} onBuy={onBuy} onLook={onLook} />);
   } else {
     const styles = sorted.filter((item) => item.kind === part);
     const on = looks[part] || null;
@@ -421,6 +420,10 @@ function TownCard({ live, onMove }) {
       <div className="cf-town-chips">
         <span className="cf-tag"><Star size={12} />1 = +{Math.round(STAR_BONUS * 100)}%</span>
         {live.stars > 0 && <span className="cf-tag"><TrendingUp size={12} />+{Math.round(live.stars * STAR_BONUS * 100)}%</span>}
+      </div>
+      <div className="cf-town-chips">
+        <span className="cf-tag"><Sofa size={12} />인테리어 새로</span>
+        <span className="cf-tag is-green"><Palette size={12} />색·무늬 +1</span>
       </div>
       {!asking ? (
         <button className="cf-btn is-strong" disabled={gain < 1} onClick={() => setAsking(true)}><Store size={16} />새 동네로 이사</button>
@@ -728,7 +731,6 @@ function CafeGame() {
   };
   const look = (kind, id) => { play((current) => setLook(current, kind, id)); sfx("pop"); };
   const decorate = (id, event) => { play((current, t) => buyDecor(current, id, t)); celebrateAt(event); sfx("twinkle"); };
-  const restyle = (id, style, event) => { play((current, t) => buyStyle(current, id, style, t)); celebrateAt(event); sfx("twinkle"); };
   const upgrade = (id, event) => { play((current, t) => buyUpgrade(current, id, t)); celebrateAt(event); sfx("pluck"); };
   const serve = () => {
     let result;
@@ -918,7 +920,7 @@ function CafeGame() {
             <div className="cf-panel-body">
               {tab === "staff" && <StaffList save={live} live={live} step={step} onBuy={buy} />}
               {tab === "upgrades" && <UpgradeList live={live} onBuy={upgrade} />}
-              {tab === "decor" && <DecorList live={live} onBuy={decorate} onStyle={restyle} onLook={look} />}
+              {tab === "decor" && <DecorList live={live} onBuy={decorate} onLook={look} />}
               {tab === "town" && <TownCard live={live} onMove={move} />}
             </div>
           )}

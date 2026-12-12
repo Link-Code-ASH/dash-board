@@ -182,7 +182,8 @@ test("interior pieces are bought once, add to all sales and move with you to a n
   assert.equal(buyDecor(save, DECOR[0].id, t).cash, save.cash, "the same piece twice");
   assert.equal(buyDecor({ ...save, cash: 0 }, DECOR[1].id, t).decor.length, 1, "not enough money");
   const moved = openNewTown({ ...save, allTime: STAR_UNIT * 8 }, t);
-  assert.deepEqual(moved.decor, [DECOR[0].id]);
+  assert.deepEqual(moved.decor, [], "a new town starts the interior over");
+  assert.deepEqual(moved.looks, {});
   assert.deepEqual(validateSave({ ...newSave(t), decor: undefined }).decor, []);
   assert.deepEqual(validateSave({ ...newSave(t), decor: ["x", 3, "x"] }).decor, ["x"], "unknown ids are kept, junk dropped");
   assert.ok(new Set(DECOR.map((d) => d.id)).size === DECOR.length);

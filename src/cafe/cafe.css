@@ -807,7 +807,8 @@ html body #root .hub-app .cf-room {
   & .cf-upgrade .cf-buy { flex-direction: row; gap: 6px; & small { font-size: 11px; opacity: 0.9; } }
   & .cf-upgrade button.cf-buy { cursor: pointer; &:hover:not(:disabled) { filter: brightness(0.97); } &:active:not(:disabled) { filter: brightness(0.93); } }
   & .cf-upgrade .cf-buy.is-done small { opacity: 1; }
-  & .cf-swatches { display: flex; align-items: center; gap: 7px; height: 24px; padding: 0 2px; }
+  & .cf-swatches { display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 2px; }
+  & .cf-upgrade .cf-buy.is-locked { color: #a9998a; & svg { flex: none; } }
   & .cf-sw {
     position: relative;
     display: grid;
