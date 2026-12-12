@@ -294,7 +294,8 @@ test("version 1 backup normalization preserves legacy values and unknown fields 
 
 test("cross-deck filters use distinct entry identities, OR within groups and AND between groups", () => {
   const a = metadataFixture();
-  a.words.push({ ...fixture().words[0], stage: 2, partsOfSpeech: ["명사"], jlpt: "N4", topics: ["동물", "일상"] });
+  a.words[0].level = 5;
+  a.words.push({ ...fixture().words[0], stage: 2, partsOfSpeech: ["명사"], level: 4, topics: ["동물", "일상"] });
   const b = { ...fixture(), id: "deck-2", name: "미분류 단어", words: [{ ...fixture().words[0], stage: 4 }] };
   const entries = collectWordEntries([a, b]);
   assert.equal(new Set(entries.map((entry) => entry.key)).size, 3);
@@ -302,9 +303,9 @@ test("cross-deck filters use distinct entry identities, OR within groups and AND
   assert.equal(entries[2].key, wordEntryKey("deck-2", b.words[0].id));
   assert.equal(entries[0].deckName, "식사"); assert.deepEqual(entries[0].source, source);
   assert.equal(filterWordEntries(entries).length, 3);
-  assert.deepEqual(filterWordEntries(entries, { partsOfSpeech: ["명사", "동사"], jlpt: ["N5", "N4"], topics: ["음식", "동물"] }).map((entry) => entry.key), entries.slice(0, 2).map((entry) => entry.key));
-  assert.equal(filterWordEntries(entries, { jlpt: ["N4"], topics: ["음식"] }).length, 0);
-  assert.deepEqual(filterWordEntries(entries, { partsOfSpeech: [UNCATEGORIZED], jlpt: [UNCATEGORIZED], topics: [UNCATEGORIZED] }), [entries[2]]);
+  assert.deepEqual(filterWordEntries(entries, { partsOfSpeech: ["명사", "동사"], levels: [5, 4], topics: ["음식", "동물"] }).map((entry) => entry.key), entries.slice(0, 2).map((entry) => entry.key));
+  assert.equal(filterWordEntries(entries, { levels: [4], topics: ["음식"] }).length, 0);
+  assert.deepEqual(filterWordEntries(entries, { partsOfSpeech: [UNCATEGORIZED], levels: [UNCATEGORIZED], topics: [UNCATEGORIZED] }), [entries[2]]);
   assert.deepEqual(filterWordEntries(entries, { deckIds: ["deck-2"], stages: [4], query: "猫" }), [entries[2]]);
   assert.deepEqual(filterWordEntries(entries, { query: "먹을 식" }), [entries[0]]);
   assert.deepEqual(filterWordEntries(entries, { query: "あさごはん" }), [entries[0]]);

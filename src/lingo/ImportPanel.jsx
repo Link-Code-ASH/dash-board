@@ -87,7 +87,7 @@ export default function ImportPanel({ onClose, onImported }) {
       {selectedDeck?.source?.type === "google" && <button disabled={!googleReady || busy || saving}
         onClick={() => run(async (signal) => ({ type: "google", ...await openGoogleSheet(selectedDeck.source, signal) }))}>연결한 시트 다시 읽기</button>}
     </div>
-    <p className="lingo-muted">품사·특성은 세미콜론(;)으로, 여러 한자의 한국식 훈음은 셀 안 줄바꿈으로 구분해요. JLPT는 N5~N1 중 하나(N1보다 어려우면 N0)를 입력해 주세요.</p>
+    <p className="lingo-muted">품사·특성은 세미콜론(;)으로, 여러 한자의 한국식 훈음은 셀 안 줄바꿈으로 구분해요. JLPT 칸은 비워 둬도 돼요.</p>
     {!googleConfigured && <p className="lingo-muted">구글 시트 연결 설정이 필요합니다. 지금은 엑셀·CSV 파일로 가져올 수 있어요.</p>}
     {googleError && <p role="alert">{googleError} <button onClick={prepare}>연결 다시 시도</button></p>}
     <div className="lingo-import-fields">

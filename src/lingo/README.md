@@ -36,7 +36,11 @@ uploaded first). The store no longer re-uploads unchanged decks.
 The first 5,000 rows are 애쉬's pool exported from a backup; about 23,700 more were
 added the same day (see `dict/SOURCES.md`). Claude
 adds new words directly to this file (no Excel step). `N0` is HUB's unofficial
-level for words beyond N1. New 특성 tags must be added to `topicGroups.js`.
+level for words beyond N1, but since 2026-12-12 the UI hides JLPT entirely (애쉬 won't take the
+JLPT): lists, cards and filters show a frequency level `Lv.1`–`Lv.10` instead. The
+dictionary's `level` column splits all built-in words into equal tenths by film/TV
+subtitle frequency (Lv.1 = most frequent). Levels are attached when words are shown
+(`builtin.js`) and never stored in the pool row or progress. New 특성 tags must be added to `topicGroups.js`.
 
 ## Import format
 

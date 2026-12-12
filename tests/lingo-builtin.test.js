@@ -82,6 +82,20 @@ test("reimporting a built-in word with new content copies it into the pool row",
   assert.equal(composeDecks(stored, builtin)[0].words.length, 4);
 });
 
+test("frequency levels show on built-in and stored words but are never stored", async () => {
+  const leveled = expandDictionary({ fields: ["japanese", "reading", "meaning", "level"], rows: [["猫", "ねこ", "고양이", 3], ["犬", "いぬ", "개", 7]] });
+  const stored = importWords(emptyDeck(POOL_NAME, POOL_ID), inspectRows([["일본어", "한국어 뜻", "읽는 법"], ["猫", "냥이", "ねこ"]]), null);
+  const shown = composeDecks([stored], leveled)[0].words;
+  assert.deepEqual(shown.map((word) => word.level), [3, 7]);
+  const { store } = memoryStore();
+  await store.load();
+  await store.changeMany([{ id: POOL_ID, transform: () => stored }]);
+  await store.changeMany(routeChanges([{ id: POOL_ID, transform: (current) => setStages(current, current.words.map((word) => word.id), 2) }], leveled));
+  const decks = store.getSnapshot().decks;
+  assert.equal("level" in decks.find((deck) => deck.id === POOL_ID).words[0], false);
+  assert.deepEqual(Object.values(decks.find((deck) => deck.id === PROGRESS_ID).progress), [{ s: 2, f: false }]);
+});
+
 test("broken progress rows are rejected", () => {
   assert.throws(() => validateDeck({ ...emptyProgress(), progress: { a: { s: 9, f: false } } }));
   assert.throws(() => validateDeck({ ...emptyProgress(), progress: [] }));

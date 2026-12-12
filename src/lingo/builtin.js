@@ -28,6 +28,10 @@ export function expandDictionary(data) {
     data.fields.forEach((key, index) => { if (CONTENT.includes(key)) word[key] = String(row[index] ?? ""); });
     word.partsOfSpeech = word.partsOfSpeech ? word.partsOfSpeech.split(";") : [];
     word.topics = word.topics ? word.topics.split(";") : [];
+    // Frequency level 1–10 (equal tenths of the dictionary by subtitle frequency).
+    // It is not word content: it is attached when shown and never stored.
+    const level = Number(row[data.fields.indexOf("level")]);
+    if (Number.isInteger(level) && level >= 1 && level <= 10) word.level = level;
     if (!word.japanese || !word.meaning) continue;
     word.id = builtinId(word);
     if (byId.has(word.id)) continue;
@@ -36,6 +40,7 @@ export function expandDictionary(data) {
   return { words, byId };
 }
 
+const withoutLevel = ({ level, ...word }) => word;
 const sameContent = (a, b) => CONTENT.every((key) => JSON.stringify(a[key] ?? "") === JSON.stringify(b[key] ?? ""));
 
 function combine(stored, progressDeck, builtin) {
@@ -46,7 +51,11 @@ function combine(stored, progressDeck, builtin) {
     const mark = progress[word.id];
     return { ...word, stage: mark?.s ?? 1, favorite: mark?.f ?? false };
   });
-  return { ...pool, words: pool.words.concat(extra) };
+  const leveled = pool.words.map((word) => {
+    const level = builtin.byId.get(word.id)?.level;
+    return level ? { ...word, level } : word;
+  });
+  return { ...pool, words: leveled.concat(extra) };
 }
 
 // Decks as the UI sees them: progress rows hidden, built-in words inside `pool`.
@@ -63,11 +72,11 @@ export function splitPool(next, stored, progressDeck, builtin) {
   const progress = { ...(progressDeck?.progress || {}) }, words = [];
   for (const word of next.words) {
     const original = builtin.byId.get(word.id);
-    if (storedIds.has(word.id) || !original) { words.push(word); continue; }
+    if (storedIds.has(word.id) || !original) { words.push(withoutLevel(word)); continue; }
     if (sameContent(word, original)) {
       if (word.stage === 1 && !word.favorite) delete progress[word.id];
       else progress[word.id] = { s: word.stage, f: word.favorite };
-    } else { words.push(word); delete progress[word.id]; }
+    } else { words.push(withoutLevel(word)); delete progress[word.id]; }
   }
   return { pool: { ...next, words }, progress: { ...(progressDeck || emptyProgress()), progress } };
 }

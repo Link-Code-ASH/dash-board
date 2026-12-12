@@ -17,12 +17,12 @@ test("fine 특성 tags fold into a few shared groups; stored tags are untouched"
 
 test("filtering by a group finds every word with any tag in it", () => {
   const deck = { id: "pool", name: "전체 단어", words: [
-    { id: "a", japanese: "寿司", meaning: "초밥", stage: 1, partsOfSpeech: ["명사"], jlpt: "N4", topics: ["초밥"] },
-    { id: "b", japanese: "掃除", meaning: "청소", stage: 1, partsOfSpeech: ["する동사"], jlpt: "N4", topics: ["청소"] },
-    { id: "c", japanese: "外食", meaning: "외식", stage: 1, partsOfSpeech: ["명사"], jlpt: "N3", topics: ["외식"] },
+    { id: "a", japanese: "寿司", meaning: "초밥", stage: 1, partsOfSpeech: ["명사"], level: 4, topics: ["초밥"] },
+    { id: "b", japanese: "掃除", meaning: "청소", stage: 1, partsOfSpeech: ["する동사"], level: 4, topics: ["청소"] },
+    { id: "c", japanese: "外食", meaning: "외식", stage: 1, partsOfSpeech: ["명사"], level: 3, topics: ["외식"] },
   ] };
   const found = filterWordEntries(collectWordEntries([deck]), { topics: ["음식·요리"] }).map(({ word }) => word.id);
   assert.deepEqual(found, ["a", "c"]);
-  const n4food = filterWordEntries(collectWordEntries([deck]), { jlpt: ["N4"], topics: ["음식·요리"] }).map(({ word }) => word.id);
+  const n4food = filterWordEntries(collectWordEntries([deck]), { levels: [4], topics: ["음식·요리"] }).map(({ word }) => word.id);
   assert.deepEqual(n4food, ["a"]);
 });

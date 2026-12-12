@@ -12,3 +12,6 @@ Rows after that (added 2026-12-12) were selected and filled like this:
 - Example readings: kuromoji (IPADIC) with the headword's dictionary reading.
 
 The added data is shared under CC BY-SA 4.0, like its JMdict-derived parts.
+
+`level` (1–10): every row ranked by the same subtitle frequency list (unranked words last, by JMdict
+frequency band) and cut into ten equal parts. The app shows it instead of JLPT.

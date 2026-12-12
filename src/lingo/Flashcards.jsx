@@ -19,7 +19,7 @@ export default function Flashcards({ words, onExit, onSaveStages = async () => {
   const committing = useRef(false), finished = useRef(false), mounted = useRef(false);
   draftRef.current = draftStages; saveRef.current = onSaveStages;
   const word = session.queue[0];
-  const categories = word && [...(word.partsOfSpeech || []), word.jlpt, ...wordTopicGroups(word)].filter(Boolean).join(", ");
+  const categories = word && [...(word.partsOfSpeech || []), word.level && `Lv.${word.level}`, ...wordTopicGroups(word)].filter(Boolean).join(", ");
   const answerLabel = word && [categories, word.japanese, word.reading, word.meaning,
     word.hanja, word.example, word.exampleReading, word.translation].filter(Boolean).join(". ");
   const example = useMemo(() => exampleSegments(word?.example || "", word?.exampleReading || ""), [word?.example, word?.exampleReading]);
@@ -146,7 +146,7 @@ function CardToolbar({ word, back, currentStage, saving, onStageChange }) {
 function CategoryBadges({ word }) {
   return <span className="lingo-card-parts" aria-label="단어 카테고리">
     {(word.partsOfSpeech || []).map((part) => <span key={`part:${part}`} aria-label={`품사: ${part}`}>{part}</span>)}
-    {word.jlpt && <span className="lingo-card-jlpt" aria-label={`JLPT: ${word.jlpt}`}>{word.jlpt}</span>}
+    {word.level && <span className="lingo-card-jlpt" aria-label={`빈도 레벨: ${word.level}`}>Lv.{word.level}</span>}
     {wordTopicGroups(word).map((topic) => <span key={`topic:${topic}`} className="lingo-card-topic" aria-label={`특성: ${topic}`}>{topic}</span>)}
   </span>;
 }
