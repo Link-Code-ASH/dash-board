@@ -1,7 +1,8 @@
 export const VERSION = 1;
 export const HEADERS = ["일본어", "한국어 뜻", "읽는 법", "한자 훈음", "예문", "예문 읽는 법", "예문 해석", "품사", "JLPT", "특성"];
 export const FIELDS = ["japanese", "meaning", "reading", "hanja", "example", "exampleReading", "translation", "partsOfSpeech", "jlpt", "topics"];
-export const JLPT_LEVELS = ["N5", "N4", "N3", "N2", "N1"];
+export const JLPT_LEVELS = ["N5", "N4", "N3", "N2", "N1", "N0"];
+// N0 is not an official JLPT level: HUB uses it for words beyond N1 (native-level vocabulary).
 const originalFields = ["japanese", "meaning", "reading", "example", "translation"];
 const addedFields = ["hanja", "exampleReading", "partsOfSpeech", "jlpt", "topics"];
 export const parseTags = (value) => [...new Set(String(value ?? "").split(";").map((tag) => tag.trim()).filter(Boolean))];
@@ -33,12 +34,18 @@ export function validateDeck(value) {
         throw new Error("품사와 특성은 문자열 목록이어야 합니다.");
       word[field] = [...new Set(word[field].map((tag) => tag.trim()).filter(Boolean))];
     }
-    if (word.jlpt && !JLPT_LEVELS.includes(word.jlpt)) throw new Error("JLPT는 N5~N1 중 입력해 주세요.");
+    if (word.jlpt && !JLPT_LEVELS.includes(word.jlpt)) throw new Error("JLPT는 N5~N1 또는 N0 중 입력해 주세요.");
     const key = identity(word);
     if (keys.has(key)) throw new Error("같은 일본어·읽는 법을 가진 단어가 중복되어 있습니다.");
     ids.add(word.id); keys.add(key);
   }
-  if (value.kind !== undefined) {
+  if (value.kind === "progress") {
+    const progress = value.progress;
+    if (deck.words.length || !progress || typeof progress !== "object" || Array.isArray(progress) ||
+        Object.entries(progress).some(([id, mark]) => !id || !mark || typeof mark !== "object" ||
+          !Number.isInteger(mark.s) || mark.s < 1 || mark.s > 5 || typeof mark.f !== "boolean"))
+      throw new Error("학습 기록이 올바르지 않습니다.");
+  } else if (value.kind !== undefined) {
     const items = value.items, seen = new Set();
     if (value.kind !== "book" || deck.words.length || !Array.isArray(items) ||
         (value.deleted !== undefined && typeof value.deleted !== "boolean") ||
@@ -70,7 +77,7 @@ export function inspectRows(rows, deck = null) {
     word.topics = parseTags(word.topics);
     word.jlpt = word.jlpt.toUpperCase();
     if (!word.japanese || !word.meaning) errors.push({ row: index + 1, message: "일본어와 한국어 뜻을 모두 입력해 주세요." });
-    if (word.jlpt && !JLPT_LEVELS.includes(word.jlpt)) errors.push({ row: index + 1, message: "JLPT는 N5, N4, N3, N2, N1 중 입력하거나 비워 주세요." });
+    if (word.jlpt && !JLPT_LEVELS.includes(word.jlpt)) errors.push({ row: index + 1, message: "JLPT는 N5, N4, N3, N2, N1, N0 중 입력하거나 비워 주세요." });
     const key = identity(word);
     if (seen.has(key)) errors.push({ row: index + 1, message: `${seen.get(key)}행과 일본어·읽는 법이 같습니다.` });
     seen.set(key, index + 1);

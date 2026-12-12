@@ -105,7 +105,8 @@ function BookPicker({ books, count, disabled, onPick, onCreate }) {
 }
 
 export default function Japanese() {
-  const { decks, ready, status, recoveryCount, change, changeMany, store } = useLingo();
+  const { decks, ready, status, recoveryCount, change, changeMany, store, loadBuiltin } = useLingo();
+  useEffect(() => { loadBuiltin?.(); }, [loadBuiltin]);
   const [deckId, setDeckId] = useState("");
   const [favoriteScope, setFavoriteScope] = useState(false);
   const [stage, setStage] = useState(0);

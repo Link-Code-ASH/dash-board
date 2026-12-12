@@ -258,7 +258,7 @@ test("extended imports normalize semicolon tags and JLPT, reject invalid levels 
   assert.equal(word.jlpt, "N5"); assert.equal(word.hanja, "食 먹을 식");
   assert.equal(word.exampleReading, "あさごはんをたべます。");
   assert.deepEqual(preview.presentFields, ["japanese", "meaning", "reading", "hanja", "example", "exampleReading", "translation", "partsOfSpeech", "jlpt", "topics"]);
-  const badRow = [...metadataRows[1]]; badRow[8] = "N0";
+  const badRow = [...metadataRows[1]]; badRow[8] = "N6";
   const invalid = inspectRows([HEADERS, metadataRows[1], badRow]);
   assert.match(invalid.errors.find((error) => error.row === 3).message, /JLPT/);
   assert.throws(() => importWords(emptyDeck("잘못된 자료", "bad"), invalid, source), /오류/);
@@ -289,7 +289,7 @@ test("version 1 backup normalization preserves legacy values and unknown fields 
   assert.deepEqual(normalized.words[0].partsOfSpeech, []); assert.deepEqual(normalized.words[0].topics, []);
   assert.deepEqual(normalized.words[0].future, { label: "보존" }); assert.deepEqual(legacy, before);
   assert.throws(() => validateDeck({ ...normalized, words: [{ ...normalized.words[0], topics: [42] }] }), /문자열/);
-  assert.throws(() => validateDeck({ ...normalized, words: [{ ...normalized.words[0], jlpt: "N0" }] }), /JLPT/);
+  assert.throws(() => validateDeck({ ...normalized, words: [{ ...normalized.words[0], jlpt: "N6" }] }), /JLPT/);
 });
 
 test("cross-deck filters use distinct entry identities, OR within groups and AND between groups", () => {

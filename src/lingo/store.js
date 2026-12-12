@@ -57,17 +57,26 @@ export function createLingoStore(owner, { storage, cloud, lock }) {
         throw new Error("단어장 변경 목록이 올바르지 않습니다.");
       if (!changes.length) return [];
       const record = await read();
+      // Transforms may read other decks of the same snapshot (built-in word progress)
+      // and may return null to leave a missing deck uncreated.
+      const get = (id) => { const entry = record.entries.find((item) => item.deck.id === id); return entry ? clone(entry.deck) : null; };
       const decks = changes.map(({ id, transform }) => {
-        const current = record.entries.find((entry) => entry.deck.id === id);
-        const deck = validateDeck(transform(current ? clone(current.deck) : null));
+        const result = transform(get(id), get);
+        if (result === null) return null;
+        const deck = validateDeck(result);
         if (deck.id !== id) throw new Error("단어장 ID가 변경되었습니다.");
         return deck;
       });
-      for (const deck of decks) {
+      let changed = false;
+      for (const deck of decks.filter(Boolean)) {
         const current = record.entries.find((entry) => entry.deck.id === deck.id);
+        // An unchanged deck is not re-uploaded (the pool row is about 2MB).
+        if (current && equal(current.deck, deck)) continue;
+        changed = true;
         if (current) { current.deck = deck; current.dirty = true; }
         else record.entries.push({ deck, base: null, revision: 0, dirty: true });
       }
+      if (!changed) return decks;
       await save(record);
       publish(record, cloud ? "이 기기에 저장됨 · 계정에 전송 대기" : "이 기기에 저장됨");
       return decks;
@@ -109,7 +118,11 @@ export function createLingoStore(owner, { storage, cloud, lock }) {
         await save(record);
         publish(record, "계정에 동기화 중…");
         let retry = false;
-        for (const entry of record.entries.filter((item) => item.dirty)) {
+        // Progress rows go first, so a shrunken pool row never reaches the cloud
+        // before the stages and stars that moved out of it.
+        const dirty = record.entries.filter((item) => item.dirty)
+          .sort((a, b) => Number(b.deck.kind === "progress") - Number(a.deck.kind === "progress"));
+        for (const entry of dirty) {
           check();
           try {
             const revision = await cloud.write(clone(entry.deck), entry.revision);

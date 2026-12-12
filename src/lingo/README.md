@@ -16,6 +16,27 @@ Deleting a book sets `deleted: true` (the table has no DELETE grant) and keeps
 its items. Decks created by earlier imports stay as they were and are listed as
 `예전 가져오기` groups; their words also appear in 전체 단어. See `books.js`.
 
+## Built-in dictionary (since 2026-12-12)
+
+Word content now ships with the app in `src/lingo/dict/words.json` (compact
+`{ fields, rows }`, list fields joined with `;`). It is a lazily imported chunk
+served by GitHub Pages, loaded when the Japanese screen opens, so it costs no
+Supabase storage or egress. Built-in word IDs are `word:${identity}`, the same
+as imported words, so book references and stages carry over.
+
+`builtin.js` keeps the UI on one `pool` deck: stored pool words first, then
+built-in words the stored pool lacks. Changes to that deck are split: stage and
+favorite of unchanged built-in words go to the small `pool-progress` row
+(`kind: "progress"`, `progress[wordId] = { s, f }`, stage-1 unstarred words
+omitted); a built-in word whose content changes (e.g. Excel reimport) is copied
+into the pool row. After the dictionary loads, `compactChanges` moves stored
+pool words identical to their built-in copy out of the pool row (progress is
+uploaded first). The store no longer re-uploads unchanged decks.
+
+The first dictionary is the 5,000-word pool exported from 애쉬's backup. Claude
+adds new words directly to this file (no Excel step). `N0` is HUB's unofficial
+level for words beyond N1. New 특성 tags must be added to `topicGroups.js`.
+
 ## Import format
 
 The first row is the header. Required columns: `일본어`, `한국어 뜻`.
