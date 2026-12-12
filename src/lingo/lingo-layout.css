@@ -1,0 +1,169 @@
+/* Lingo layout (2026-12-12 redesign): wide, large type, cards instead of a narrow list.
+   Scoped to .lgx so the flashcard session keeps its own styles. */
+#root .hub-app .lingo-workspace.lgx { max-width: 1760px; padding: 6px 0 56px; color: #263a35; }
+#root .hub-app .lgx button { font-size: 15px; }
+#root .hub-app .lgx svg { flex-shrink: 0; }
+
+/* Top bar: title, big search, actions */
+#root .hub-app .lgx-top { display: grid; grid-template-columns: auto minmax(260px, 680px) auto; align-items: center; justify-content: space-between; gap: 16px 28px; margin: 4px 0 28px; }
+#root .hub-app .lgx-title h1 { margin: 0; font-size: 32px; line-height: 1.2; letter-spacing: -.8px; }
+#root .hub-app .lgx-title p { margin: 6px 0 0; color: #74827d; font-size: 14px; }
+#root .hub-app .lgx-search { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 10px 0 18px; border: 1px solid #d9e3de; border-radius: 16px; background: #fff; color: #7c8b84; box-shadow: 0 1px 2px rgba(30, 60, 50, .04); }
+#root .hub-app .lgx-search:focus-within { border-color: #7fa592; box-shadow: 0 0 0 3px rgba(56, 109, 91, .12); }
+#root .hub-app .lgx .lgx-search input { flex: 1; min-width: 0; height: 100%; min-height: 0; border: 0 !important; border-radius: 0; background: transparent none !important; box-shadow: none !important; outline: none; appearance: none; font-size: 17px; padding: 0; }
+#root .hub-app .lgx .lgx-search button { min-height: 36px; width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #8a978f; }
+#root .hub-app .lgx-top-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+#root .hub-app .lgx .lgx-top-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 12px; }
+#root .hub-app .lgx .lgx-top-actions button.lgx-icon { width: 48px; padding: 0; }
+#root .hub-app .lgx .lgx-top-actions button.lgx-ghost { border: 1px solid #cfe0d6; background: #f2f8f4; color: #2f6150; font-weight: 600; }
+#root .hub-app .lgx-loading { padding: 60px 0; text-align: center; color: #74827d; font-size: 16px; }
+
+/* Body: side list + main */
+#root .hub-app .lgx-body { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; align-items: start; }
+#root .hub-app .lgx-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 6px; }
+#root .hub-app .lgx .lgx-side > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px; border: 1px solid transparent; border-radius: 14px; background: transparent; color: #3c514a; text-align: left; }
+#root .hub-app .lgx .lgx-side > button:hover { background: #f1f5f3; }
+#root .hub-app .lgx .lgx-side > button[aria-current] { background: #e4efe8; border-color: #cfe1d6; color: #285a48; }
+#root .hub-app .lgx-side > button > span { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 1; min-width: 0; }
+#root .hub-app .lgx-side strong { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+#root .hub-app .lgx-side small { flex: 0 0 auto; color: #7b8a83; font-size: 13px; font-variant-numeric: tabular-nums; }
+#root .hub-app .lgx-side-label { margin: 18px 14px 4px !important; color: #7b8a83; font-size: 13px; font-weight: 600; }
+#root .hub-app .lgx .lgx-side > button.lgx-side-add { color: #5d7a6c; }
+#root .hub-app .lgx-side .lingo-book-form { padding: 4px 6px; }
+
+#root .hub-app .lgx-main { min-width: 0; }
+#root .hub-app .lgx-scope { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; margin-bottom: 16px; }
+#root .hub-app .lgx-scope h2 { display: flex; align-items: baseline; gap: 12px; margin: 0; font-size: 26px; letter-spacing: -.5px; }
+#root .hub-app .lgx-scope h2 span { color: #7b8a83; font-size: 16px; font-weight: 500; letter-spacing: 0; }
+#root .hub-app .lgx-scope-actions { display: flex; gap: 8px; }
+#root .hub-app .lgx .lgx-scope-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 14px; }
+#root .hub-app .lgx-hint { color: #74827d; font-size: 15px; }
+
+/* Study stage tabs */
+#root .hub-app .lgx-stages { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+#root .hub-app .lgx .lgx-stages button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 78px; padding: 8px 4px; border: 1px solid #e2e9e5; border-radius: 14px; background: #fff; color: #74827d; }
+#root .hub-app .lgx-stages button span { font-size: 14px; }
+#root .hub-app .lgx-stages button strong { color: #2f453d; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+#root .hub-app .lgx .lgx-stages button[aria-pressed=true] { background: #386d5b; border-color: #386d5b; color: #e3f0e9; }
+#root .hub-app .lgx-stages button[aria-pressed=true] strong { color: #fff; }
+
+/* Filters */
+#root .hub-app .lgx-filters { margin-bottom: 16px; border: 1px solid #e2e9e5; border-radius: 16px; background: #fbfcfb; }
+#root .hub-app .lgx-filters > summary { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 18px; color: #34504a; font-size: 16px; font-weight: 600; cursor: pointer; list-style: none; }
+#root .hub-app .lgx-filters > summary::-webkit-details-marker { display: none; }
+#root .hub-app .lgx-filters > summary > b { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: #386d5b; color: #fff; font-size: 13px; }
+#root .hub-app .lgx .lgx-filters .lgx-reset { margin-left: auto; min-height: 36px; padding: 0 12px; border: 0; background: transparent; color: #5d7a6c; font-size: 14px; font-weight: 500; }
+#root .hub-app .lgx-filter-rows { display: flex; flex-direction: column; gap: 14px; padding: 4px 18px 18px; }
+#root .hub-app .lgx-filters .lingo-category-group { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: start; gap: 12px; }
+#root .hub-app .lgx-filters .lingo-category-group legend { float: left; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 0; padding-top: 9px; font-size: 15px; }
+#root .hub-app .lgx-filters .lingo-category-group legend > span { font-size: 12px; }
+#root .hub-app .lgx-filters .lingo-category-options { max-height: none; overflow: visible; gap: 8px; }
+#root .hub-app .lgx-filters .lingo-category-options > label { min-height: 40px; padding: 0 14px; border-radius: 20px; font-size: 15px; gap: 8px; }
+#root .hub-app .lgx-filters .lingo-category-options > label:hover { border-color: #b9cfc2; }
+#root .hub-app .lgx-filters .lingo-category-options input[type=checkbox] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+#root .hub-app .lgx-filters .lingo-category-options > label.is-selected { background: #386d5b; border-color: #386d5b; color: #fff; }
+#root .hub-app .lgx-filters .lingo-category-options > label.is-selected small { color: #d4e7dc; }
+#root .hub-app .lgx-filters .lingo-category-options small { font-size: 12px; font-variant-numeric: tabular-nums; }
+#root .hub-app .lgx-filters .is-topic-hint .lingo-topic-hint { margin: 0; padding-top: 9px; font-size: 14px; }
+#root .hub-app p.lgx-filter-help { margin: 2px 0 0; color: #82918a; font-size: 13px; }
+
+/* Result tools and selection */
+#root .hub-app .lgx-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 8px 0 10px; }
+#root .hub-app .lgx-bar-left, #root .hub-app .lgx-bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+#root .hub-app .lgx-bar-tools { gap: 8px; }
+#root .hub-app .lgx-check-all { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: #3c514a; font-size: 15px; cursor: pointer; }
+#root .hub-app .lgx input[type=checkbox] { width: 20px; height: 20px; min-height: 20px; }
+#root .hub-app .lgx .lgx-tool { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 1px solid #e0e8e3; border-radius: 12px; background: #fff; color: #3c514a; }
+#root .hub-app .lgx .lgx-tool[aria-pressed=true] { background: #edf5f0; border-color: #b9d1c3; color: #285a48; }
+#root .hub-app .lgx .lgx-star-all { color: #8f6a26; }
+#root .hub-app .lgx-page-size { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 4px; border: 1px solid #e0e8e3; border-radius: 12px; background: #fff; color: #3c514a; font-size: 15px; }
+#root .hub-app .lgx .lgx-page-size button { width: 36px; min-height: 36px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; }
+#root .hub-app .lgx-page-size span { min-width: 58px; text-align: center; }
+
+#root .hub-app .lgx-selection { position: sticky; top: 10px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; padding: 10px 10px 10px 18px; border: 1px solid #e2e9e5; border-radius: 16px; background: rgba(255, 255, 255, .96); backdrop-filter: blur(6px); }
+#root .hub-app .lgx-selection.has-selection { border-color: #b7cfc1; box-shadow: 0 6px 20px rgba(30, 70, 55, .10); }
+#root .hub-app .lgx-selected-count { margin-right: auto; color: #5f6f68; font-size: 15px; }
+#root .hub-app .lgx-selected-count strong { color: #263a35; font-size: 20px; margin-right: 2px; font-variant-numeric: tabular-nums; }
+#root .hub-app .lgx .lgx-selection select { min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 15px; }
+#root .hub-app .lgx .lgx-selection .lingo-book-picker > button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 1px solid #e0e8e3; border-radius: 12px; background: #fff; font-size: 15px; }
+#root .hub-app .lgx .lgx-start { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px; border: 1px solid #386d5b; border-radius: 12px; background: #386d5b; color: #fff; font-size: 16px; font-weight: 600; }
+#root .hub-app .lgx .lgx-start:hover:not(:disabled) { background: #2b5949; }
+#root .hub-app .lgx .lgx-start:disabled { background: #c9d6cf; border-color: #c9d6cf; color: #f4f8f6; }
+
+/* Word cards */
+#root .hub-app .lgx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+#root .hub-app .lgx-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px 16px; border: 1px solid #e3eae6; border-radius: 16px; background: #fff; transition: border-color .15s ease, background-color .15s ease; }
+#root .hub-app .lgx-card:hover { border-color: #c9dad0; }
+#root .hub-app .lgx-card.is-selected { border-color: #7fa592; background: #f3f9f5; }
+#root .hub-app .lgx-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#root .hub-app .lgx-card-check { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: -8px; cursor: pointer; }
+#root .hub-app .lgx-card-tools { display: flex; align-items: center; gap: 4px; }
+#root .hub-app .lgx .lgx-card-tools .lingo-favorite-toggle { width: 38px; min-width: 38px; height: 38px; min-height: 38px; }
+#root .hub-app .lgx .lgx-stage { min-height: 34px; padding: 0 8px; border-radius: 17px; font-size: 13px; font-weight: 600; text-align: center; border: 1px solid #e0e8e3; background: #f6f8f7; color: #5d6d66; }
+#root .hub-app .lgx .lgx-stage.s2 { background: #eef6fb; border-color: #d5e7f2; color: #3d6c8a; }
+#root .hub-app .lgx .lgx-stage.s3 { background: #eef7f0; border-color: #d1e8d7; color: #3c7650; }
+#root .hub-app .lgx .lgx-stage.s4 { background: #fbf6e9; border-color: #efe2bf; color: #8a6c22; }
+#root .hub-app .lgx .lgx-stage.s5 { background: #386d5b; border-color: #386d5b; color: #fff; }
+#root .hub-app .lgx-card-word { cursor: pointer; }
+#root .hub-app .lgx-jp { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#root .hub-app .lgx-jp strong { font-size: 30px; font-weight: 600; line-height: 1.25; letter-spacing: .5px; overflow-wrap: anywhere; color: #1f322d; }
+#root .hub-app .lgx-reading { display: block; margin-top: 2px; color: #6f7f78; font-size: 15px; overflow-wrap: anywhere; }
+#root .hub-app .lgx-meaning { margin: 10px 0 0 !important; color: #263a35; font-size: 18px; font-weight: 550; line-height: 1.45; overflow-wrap: anywhere; }
+#root .hub-app .lgx-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+#root .hub-app .lgx-tags:empty { display: none; }
+#root .hub-app .lgx-tags > span { padding: 4px 9px; border-radius: 12px; background: #eef3f0; color: #5f7b6b; font-size: 12px; line-height: 1.3; }
+#root .hub-app .lgx-tags > .lgx-level { background: #f4efe0; color: #84702f; font-weight: 600; }
+#root .hub-app .lgx-tags > .lgx-topic { background: #f3f5f4; color: #7d8b84; }
+#root .hub-app .lgx-example { margin: 2px 0 0 !important; padding-top: 10px; border-top: 1px dashed #e3eae6; color: #5f6f68; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+#root .hub-app .lgx-source { display: inline-flex; align-items: center; gap: 5px; color: #7b8a83; font-size: 12px; }
+#root .hub-app .lgx-pages { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 28px; font-size: 16px; color: #5f6f68; }
+#root .hub-app .lgx .lgx-pages button { min-height: 46px; padding: 0 22px; border: 1px solid #e0e8e3; border-radius: 12px; background: #fff; }
+
+/* Laptop */
+@media (max-width: 1280px) {
+  #root .hub-app .lgx-top { grid-template-columns: auto minmax(220px, 1fr) auto; }
+  #root .hub-app .lgx-body { grid-template-columns: 210px minmax(0, 1fr); gap: 24px; }
+}
+/* Tablet and phone: one column, side list becomes a row of pills */
+@media (max-width: 860px) {
+  #root .hub-app .lgx-top { grid-template-columns: minmax(0, 1fr) auto; gap: 14px; margin-bottom: 18px; }
+  #root .hub-app .lgx-title h1 { font-size: 26px; }
+  #root .hub-app .lgx-search { grid-column: 1 / -1; grid-row: 2; height: 52px; }
+  #root .hub-app .lgx-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #root .hub-app .lgx-side { position: static; flex-direction: row; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  #root .hub-app .lgx .lgx-side > button { flex: 0 0 auto; width: auto; min-height: 46px; padding: 0 16px; border: 1px solid #e0e8e3; border-radius: 23px; background: #fff; }
+  #root .hub-app .lgx-side > button > span { flex: 0 0 auto; }
+  #root .hub-app .lgx-side-label { display: none; }
+  #root .hub-app .lgx-side .lingo-book-form { flex: 0 0 260px; }
+  #root .hub-app .lgx-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  #root .hub-app .lgx .lgx-stages button { min-height: 64px; }
+  #root .hub-app .lgx-stages button strong { font-size: 22px; }
+  #root .hub-app .lgx-filters .lingo-category-group { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #root .hub-app .lgx-filters .lingo-category-group legend { flex-direction: row; align-items: baseline; padding-top: 0; }
+}
+@media (max-width: 560px) {
+  #root .hub-app .lgx .lgx-top-actions button.lgx-ghost { width: 48px; padding: 0; font-size: 0; gap: 0; }
+  #root .hub-app .lgx-scope h2 { font-size: 22px; }
+  #root .hub-app .lgx-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #root .hub-app .lgx-jp strong { font-size: 28px; }
+  #root .hub-app .lgx-selection { top: 6px; padding: 8px; gap: 8px; }
+  #root .hub-app .lgx-selected-count { width: 100%; padding-left: 6px; }
+  #root .hub-app .lgx .lgx-selection select, #root .hub-app .lgx .lgx-selection .lingo-book-picker > button { min-height: 44px; padding: 0 10px; font-size: 14px; }
+  #root .hub-app .lgx .lgx-start { flex: 1 0 auto; }
+  #root .hub-app .lgx-bar-tools { width: 100%; }
+}
+
+/* Flashcards: larger type on wider screens (2026-12-12). */
+@media (min-width: 861px) {
+  #root .hub-app .lingo-session { max-width: 880px; }
+  #root .hub-app .lingo-session h2 { font-size: 22px; }
+  #root .hub-app .lingo-session-progress { font-size: 15px; }
+  #root .hub-app .lingo-card-word { font-size: clamp(48px, 5vw, 72px); }
+  #root .hub-app .lingo-answer-word { font-size: 44px; }
+  #root .hub-app .lingo-reading { font-size: 22px; }
+  #root .hub-app .lingo-answer .lingo-meaning { font-size: 32px; }
+  #root .hub-app .lingo-hanja-items { font-size: 18px; }
+  #root .hub-app .lingo-example-text { font-size: 22px; }
+  #root .hub-app .lingo-translation { font-size: 18px; }
+  #root .hub-app .lingo-card-parts > span { font-size: 13px; }
+}

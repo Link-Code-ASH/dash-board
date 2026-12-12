@@ -108,7 +108,7 @@ export default function Flashcards({ words, onExit, onSaveStages = async () => {
         }}>
         {back ? <span className="lingo-answer">
               <span className="lingo-answer-word" lang="ja">{word.japanese}</span>
-              {word.reading && <span className="lingo-reading" lang="ja">{word.reading}</span>}
+              {word.reading && word.reading !== word.japanese && <span className="lingo-reading" lang="ja">{word.reading}</span>}
               <strong className="lingo-meaning">{word.meaning}</strong>
               {word.hanja && <span className="lingo-card-field lingo-hanja"><span className="lingo-card-field-label">한자 훈음</span><span className="lingo-hanja-items">{word.hanja.split(/\r?\n/).map((item) => item.trim()).filter(Boolean).map((item, index) => <span key={index}>{item}</span>)}</span></span>}
               {(word.example || word.exampleReading || word.translation) && <span className="lingo-card-field lingo-example">

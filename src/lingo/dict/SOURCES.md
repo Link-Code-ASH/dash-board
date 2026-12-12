@@ -13,5 +13,6 @@ Rows after that (added 2026-12-12) were selected and filled like this:
 
 The added data is shared under CC BY-SA 4.0, like its JMdict-derived parts.
 
-`level` (1–10): every row ranked by the same subtitle frequency list (unranked words last, by JMdict
-frequency band) and cut into ten equal parts. The app shows it instead of JLPT.
+`level` (1–10): every row ranked by the best of three signals (subtitle frequency rank, the word's JLPT
+level mapped to an approximate rank, JMdict frequency band), unranked words last, by JMdict
+and cut into ten equal parts. The app shows it instead of JLPT.

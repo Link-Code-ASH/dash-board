@@ -179,7 +179,7 @@ Run `node --test tests/hub.test.js` for focused registry/merge tests or
 - `views/Edu.jsx` and `../edu/`: student profiles, memos, consultations, and edit
   history in the Dashboard snapshot; an app-lifetime provider registers counseling
   with Flow. See `../edu/README.md` for academic rollover and persistence behavior.
-- `views/lingo/English.jsx`: integration placeholder.
+- Lingo is Japanese only; the English placeholder was removed 2026-12-12.
 - `views/lingo/Japanese.jsx` and `../lingo/`: Japanese vocabulary imports, manual
   stages, flashcards, account-scoped storage, and an app-lifetime backup provider.
   See `../lingo/README.md` for deployment and Google Sheets configuration.
