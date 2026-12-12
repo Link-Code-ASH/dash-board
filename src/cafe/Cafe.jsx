@@ -167,26 +167,6 @@ function milestone(have) {
   return { share: next.share, label: `${next.at}`, x: next.x };
 }
 
-// The game's rounded display font, loaded once when the cafe opens. Jua draws its letters high in the line (ascent
-// 80%, letters centred 36.5% above the baseline), so text sat above the middle of every pill and button. The font
-// faces are loaded with ascent/descent overrides that put the letters' middle on the middle of the line.
-const FONT_CSS = "https://fonts.googleapis.com/css2?family=Jua&display=swap";
-export const centreJua = (css) => css.replace(/font-family: 'Jua';/g, "font-family: 'Jua'; ascent-override: 88%; descent-override: 12%; line-gap-override: 0%;");
-function useGameFont() {
-  useEffect(() => {
-    if (document.getElementById("cf-font")) return;
-    const style = document.createElement("style");
-    style.id = "cf-font";
-    document.head.appendChild(style);
-    fetch(FONT_CSS).then((r) => (r.ok ? r.text() : Promise.reject())).then((css) => { style.textContent = centreJua(css); }).catch(() => {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = FONT_CSS;
-      document.head.appendChild(link);
-    });
-  }, []);
-}
-
 // The bar toward the line's next jump: how many owned of how many, and what it multiplies by.
 function Jump({ have }) {
   const next = milestone(have);
@@ -468,7 +448,6 @@ const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
 
 const SETTLED = /동기화됨|연결됨|이 기기에 저장|불러왔습니다/;
 function CafeGame() {
-  useGameFont();
   const { save, ready, status, welcome, store } = useCafeStore();
   const now = useNow();
   const sceneRef = useRef(null);
@@ -667,7 +646,7 @@ function CafeGame() {
       const g = game.getBoundingClientRect(), p = panel.getBoundingClientRect();
       const side = p.width < g.width * 0.7;
       const narrow = window.matchMedia("(max-width: 899px)").matches;
-      const fit = narrow ? Math.min(1.25, Math.max(0.92, g.width / 372)) : Math.min(1.6, Math.max(0.9, Math.min(g.width / 1240, g.height / 790)));
+      const fit = narrow ? Math.min(1.12, Math.max(0.92, g.width / 372)) : Math.min(1.3, Math.max(0.85, Math.min(g.width / 1360, g.height / 860)));
       setZoom(Math.round(fit * 50) / 50);
       setInsets(side ? { top: 70, right: g.right - p.left, bottom: 30, left: 0 } : { top: 92, right: 0, bottom: g.bottom - p.top + 30, left: 0 });
     };

@@ -54,10 +54,7 @@ The whole game UI is one layer over the shop (`.cf-ui`) and is game-styled with 
 with CSS `zoom` to the size of the game area (`setZoom` in `Cafe.jsx`: 0.9 on a small laptop up to 1.6 on a big
 monitor; about 1 on phones), so lengths in `cafe.css` are design pixels and positions handed in from JavaScript are
 divided by the zoom. The scene and its speech bubbles stay outside the scaled layer.
-Look (round 11, 애쉬: "명확하고 예쁘게, 화면 크기에 맞게"): warm paper cards with an espresso outline and a soft shadow; the
-shop's deep green and its striped, scalloped awning (`.cf-awning`) top the menu and every dialog; matcha = you can buy
-or take it, gold = a reward, coral = a waiting "!" count. Only pressable things have a solid lip underneath. Rounded
-Google font Jua, set through `--hub-font-body` because HUB forces that variable on every element.
+Look: see "Calm look (round 19)" at the end (the round 11–17 chunky look with outlines, lips and Jua is gone).
 Layout: top-left shop card (level medal whose ring fills with XP, shop name, stars, money, income, bar toward the next
 line to unlock) with the menu tray under it (주방, 주문, 미션, 출석, 업적, 기록, 설정; counts when something waits);
 top-centre town strip (clock, weather, busy hour, next street event) with boosts (rush, fever, combo), the regular
@@ -224,10 +221,7 @@ worker on first use; any missing clip, and the machine/cup/till sounds the libra
   `MANAGER_STEP` to every bake/order/sale, not only the automatic ones: baker = bake time −5%, courier = order pay
   +12%, seller = showcase price +12%. Next level = hire price × `MANAGER_LV_PRICE`^level. Ovens store their own `ms`
   so the progress bar is right after the baker speeds up.
-- Text centring (round 17): Jua draws letters high in the line, so text sat 1.5–3px above the middle of pills and
-  buttons. `useGameFont` fetches the Google Fonts CSS and adds `ascent-override: 88%; descent-override: 12%` (falls
-  back to a plain link). Measured with an ink-diff script over every small shape with text at 1366/1920/390: almost
-  all within ±1px. Font sizes are limited to one scale: 11, 12, 13.5, 15, 17, 18, 20, 24, 26, 30, 38, 46.
+- Text centring (round 17, Jua) no longer applies: round 19 uses Pretendard, which sits centred on its own.
 
 ## Missions, achievements, expedition gear, rider and piano (round 18)
 - 오늘의 미션 (애쉬 2026-12-12 "매일 현재 상황에서 가능한 미션 랜덤"): `MISSION_KINDS` in model.js, each with a stat, goals
@@ -245,3 +239,18 @@ worker on first use; any missing clip, and the machine/cup/till sounds the libra
   (`scene.dispatch()`) sends it off at once.
 - The upright piano stands upstairs beside the stairwell, keys toward the room (it used to face the open front with
   its bench outside the floor).
+
+## Calm look (round 19)
+애쉬 2026-12-12: "버튼 하나하나가 사람 주먹만한 느낌… 세련되고 힐링 느낌을 원한 거지 뭉텅이가 아니야". The whole UI was
+redone in `cafe.css`, with the same markup and layout:
+- Frosted cream cards (`rgba` paper + backdrop blur), a white hairline edge and a soft two-layer shadow. No outlines
+  around text, no solid lips under buttons, no glossy gradients, no awning (`.cf-awning` is hidden).
+- Pretendard (HUB's font) with weights: 650–750 for names and numbers, 500 body; letter-spacing −0.01em. Jua is no
+  longer loaded.
+- Small flat controls: price/claim buttons 38/34px, tabs and segmented choices as a sunken track with a white raised
+  pick, icon tiles 40px (soft tint of the hue, icon in the hue, `Icon` draws ~82% of the size asked), counts 18px.
+- Palette: sage `--sage` = buy, honey `--gold` = reward/claim, soft coral `--red` = counts, deep green `--shop` only for
+  small accents; progress bars are flat and thin.
+- Tab counts are small coral dots after the label; tabs size to their labels.
+- UI zoom is smaller: 0.85–1.3 from a 1360 × 860 design area (phones 0.92–1.12).
+- HUB's phone CSS gives every button `min-height: 44px`; the cafe resets it so its buttons keep their sizes.

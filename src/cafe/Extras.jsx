@@ -30,10 +30,12 @@ const ACHIEVE_LOOK = {
 const count = (n) => Math.floor(n).toLocaleString("ko-KR");
 const short = (stat, n) => (stat === "allTime" ? `${won(n)}원` : count(n));
 
-export function Icon({ icon: Glyph, color, size = 48, done = false, locked = false }) {
+export function Icon({ icon: Glyph, color, size: asked = 48, done = false, locked = false }) {
+  // Tiles are drawn a little smaller than asked (the calmer look of 2026-12-12); tiny inline icons keep their size.
+  const size = asked >= 30 ? Math.round(asked * 0.82) : asked;
   return (
-    <span className={`cf-ico${locked ? " is-locked" : ""}${done ? " is-gold" : ""}`} style={{ "--hue": color, width: size, height: size }}>
-      {locked ? <Lock size={size * 0.4} strokeWidth={2.6} /> : <Glyph size={size * 0.46} strokeWidth={2.4} />}
+    <span className={`cf-ico${locked ? " is-locked" : ""}${done ? " is-gold" : ""}`} style={{ "--hue": color, width: size, height: size, borderRadius: Math.round(size * 0.3) }}>
+      {locked ? <Lock size={size * 0.4} strokeWidth={2.2} /> : <Glyph size={Math.round(size * 0.48)} strokeWidth={2} />}
     </span>
   );
 }
