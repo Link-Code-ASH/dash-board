@@ -1,7 +1,7 @@
 import {
   ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR, DECOR_BONUS, STYLE_BONUS, STYLE_PRICE, FEVER_MS, FEVER_X, GROWTH, LOGIN_REWARD_MIN, LOGIN_REWARD_SEC,
-  MISSION_REWARD_MIN, MISSION_REWARD_SEC, MISSION_TEMPLATES, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES,
-  GUESTS, MANAGERS, MANAGER_LV_PRICE, MANAGER_MAX, MANAGER_STEP, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
+  MISSION_REWARD_MIN, MISSION_REWARD_SEC, MISSIONS_PER_DAY, OFFLINE_CAP_MS, STAFF, STAGES, STAR_BONUS, STAR_UNIT, TAP_BASE, UPGRADES,
+  GUESTS, MANAGERS, MANAGER_LV_PRICE, MANAGER_MAX, MANAGER_STEP, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS, TRIP_GEAR, TRIP_GEAR_COST, TRIP_GEAR_MAX, TRIP_GEAR_PRICE, MILESTONES, LEVEL_BONUS, LEVEL_GIFT_MIN, LEVEL_GIFT_SEC, ORDER_EVERY_MS, ORDER_SLOTS, ORDER_X, OVEN_LEVELS, PIECE_SHARE, RECIPES, XP, xpToNext,
 } from "./data.js";
 
 // Pure game rules: every function takes a save and returns a new one, so they can be tested without a browser.
@@ -25,7 +25,7 @@ export function newSave(now = Date.now()) {
   return {
     version: VERSION, id: SAVE_ID, cash: 0, run: 0, allTime: 0, cups: 0, regulars: 0,
     staff: {}, upgrades: [], decor: [], achieved: [], stats: {}, today: null, login: null, stars: 0, towns: 0, rush: null,
-    xp: 0, ovens: [], stock: {}, orders: [], orderSeq: 0, orderAt: null, looks: {}, managers: {}, managerLv: {}, managedAt: null, trips: [], souvenirs: [],
+    xp: 0, ovens: [], stock: {}, orders: [], orderSeq: 0, orderAt: null, looks: {}, managers: {}, managerLv: {}, gear: 1, managedAt: null, trips: [], souvenirs: [],
     at: now, createdAt: now, runStartedAt: now,
   };
 }
@@ -47,7 +47,8 @@ export function validateSave(value) {
     decor: [...new Set(Array.isArray(value.decor) ? value.decor.filter((id) => typeof id === "string") : [])],
     achieved: [...new Set(Array.isArray(value.achieved) ? value.achieved.filter((id) => typeof id === "string") : [])],
     stats: cleanStats(value.stats),
-    today: value.today && typeof value.today === "object" && typeof value.today.day === "string" ? { ...value.today, base: cleanStats(value.today.base), claimed: Array.isArray(value.today.claimed) ? value.today.claimed.filter((id) => typeof id === "string") : [], combo: finite(value.today.combo) } : null,
+    today: value.today && typeof value.today === "object" && typeof value.today.day === "string" ? { ...value.today, base: cleanStats(value.today.base), claimed: Array.isArray(value.today.claimed) ? value.today.claimed.filter((id) => typeof id === "string") : [], combo: finite(value.today.combo),
+      missions: Array.isArray(value.today.missions) ? value.today.missions.filter((m) => m && typeof m.id === "string" && Number.isFinite(m.goal) && m.goal > 0).map((m) => ({ id: m.id, goal: m.goal })) : undefined } : null,
     login: value.login && typeof value.login.day === "string" ? { day: value.login.day, streak: Number.isInteger(value.login.streak) && value.login.streak > 0 ? value.login.streak : 1 } : null,
     stars: Number.isInteger(value.stars) && value.stars > 0 ? value.stars : 0,
     towns: Number.isInteger(value.towns) && value.towns > 0 ? value.towns : 0,
@@ -67,6 +68,7 @@ export function validateSave(value) {
     managerLv: Object.fromEntries(Object.entries(value.managerLv && typeof value.managerLv === "object" ? value.managerLv : {})
       .filter(([id, lv]) => managerById.has(id) && Number.isInteger(lv) && lv > 1).map(([id, lv]) => [id, Math.min(MANAGER_MAX, lv)])),
     managedAt: Number.isFinite(value.managedAt) ? value.managedAt : null,
+    gear: Number.isInteger(value.gear) && value.gear > 1 ? Math.min(TRIP_GEAR_MAX, value.gear) : 1,
     trips: Array.isArray(value.trips) ? value.trips.slice(0, TEAM_LEVELS.length).map((trip) => (trip && tripById.has(trip.id) && Number.isFinite(trip.end) && Number.isFinite(trip.start)
       ? { id: trip.id, start: trip.start, end: trip.end, prize: finite(trip.prize) } : null)) : [],
     souvenirs: [...new Set(Array.isArray(value.souvenirs) ? value.souvenirs.filter((id) => souvenirIds.has(id)) : [])],
@@ -105,6 +107,8 @@ function cleanStats(value) {
   return out;
 }
 const bump = (save, key, n = 1) => ({ ...(save.stats || {}), [key]: ((save.stats || {})[key] || 0) + n });
+// Several counters at once: bumps(save, { hires: 3, "hire:barista": 3 }).
+const bumps = (save, add) => { const stats = { ...(save.stats || {}) }; for (const [key, n] of Object.entries(add)) stats[key] = (stats[key] || 0) + n; return stats; };
 
 export const owned = (save, id) => save.staff[id] || 0;
 export const has = (save, id) => save.upgrades.includes(id);
@@ -255,7 +259,7 @@ export function buyStaff(save, id, n = 1, now = Date.now()) {
   if (!count) return current;
   const cost = price(line, have, count);
   if (cost > current.cash * (1 + 1e-12)) return current;
-  return addXp({ ...current, cash: Math.max(0, current.cash - cost), staff: { ...current.staff, [id]: have + count }, stats: bump(current, "hires", count) }, XP.hire * count);
+  return addXp({ ...current, cash: Math.max(0, current.cash - cost), staff: { ...current.staff, [id]: have + count }, stats: bumps(current, { hires: count, [`hire:${id}`]: count }) }, XP.hire * count);
 }
 
 export function unlocked(save, upgrade) {
@@ -286,7 +290,7 @@ export function buyDecor(save, id, now = Date.now()) {
   if (placed(current, id) || current.cash < item.cost) return current;
   // A new wall or floor style goes up straight away.
   const looks = item.kind ? { ...(current.looks || {}), [item.kind]: id } : current.looks;
-  return addXp({ ...current, cash: current.cash - item.cost, decor: [...(current.decor || []), id], looks }, XP.decor);
+  return addXp({ ...current, cash: current.cash - item.cost, decor: [...(current.decor || []), id], looks, stats: bump(current, "decorBuys") }, XP.decor);
 }
 // Another style for a piece of furniture you own: bought once, then put out straight away.
 export function buyStyle(save, piece, style, now = Date.now()) {
@@ -294,7 +298,7 @@ export function buyStyle(save, piece, style, now = Date.now()) {
   const current = advance(save, now);
   const cost = styleCost(piece);
   if (!placed(current, piece) || hasStyle(current, piece, style) || current.cash < cost) return current;
-  return addXp({ ...current, cash: current.cash - cost, decor: [...current.decor, `${piece}:${style}`], looks: { ...(current.looks || {}), [piece]: style } }, Math.round(XP.decor / 2));
+  return addXp({ ...current, cash: current.cash - cost, decor: [...current.decor, `${piece}:${style}`], looks: { ...(current.looks || {}), [piece]: style }, stats: bump(current, "decorBuys") }, Math.round(XP.decor / 2));
 }
 // Switch the wall or floor to a style you own (null = the shop's original), or a piece of furniture to one of its styles.
 export function setLook(save, kind, id) {
@@ -302,12 +306,13 @@ export function setLook(save, kind, id) {
     if (!hasStyle(save, kind, id)) return save;
     const looks = { ...(save.looks || {}) };
     if (id === baseStyle(kind)) delete looks[kind]; else looks[kind] = id;
-    return { ...save, looks };
+    return { ...save, looks, stats: bump(save, "looks") };
   }
   if (kind !== "wall" && kind !== "floor") return save;
   if (id !== null && (!placed(save, id) || decorById.get(id)?.kind !== kind)) return save;
   const looks = { ...(save.looks || {}) };
   if (id) looks[kind] = id; else delete looks[kind];
+  save = { ...save, stats: bump(save, "looks") };
   return { ...save, looks };
 }
 
@@ -380,27 +385,72 @@ function hashText(text) {
   for (const ch of text) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
-// Today's three missions: three different kinds, goals that grow over the week.
-export function missionsFor(day) {
-  let h = hashText(day);
-  const pool = [...MISSION_TEMPLATES];
+// ---- daily missions: MISSIONS_PER_DAY picked at random each morning from the kinds the cafe can do right now
+// (a recipe it can bake, a line it owns, teams for expeditions…), with goals sized to the shop. They are stored in
+// `today.missions`, so they stay the same all day.
+const MISSION_KINDS = [
+  { key: "cups", name: "커피 {n}잔 직접 내리기", stat: "cups", goals: () => [30, 60, 100, 150] },
+  { key: "earn", name: "매출 {n}원 올리기", stat: "allTime", money: true, goals: (save) => [10, 20, 40].map((min) => niceNumber(Math.max(1e4, rates(save).perSec * min * 60))) },
+  { key: "hires", name: "직원·설비 {n}개 늘리기", stat: "hires", goals: () => [5, 10, 20, 30] },
+  ...STAFF.map((line) => ({ key: `hire:${line.id}`, group: "hire", name: `${line.name} {n}개 늘리기`, stat: `hire:${line.id}`, goals: () => [2, 3, 5, 10], when: (save) => owned(save, line.id) > 0 })),
+  { key: "buys", name: "업그레이드 {n}개 사기", stat: "buys", goals: () => [1, 2, 3], when: (save) => upgradesOnOffer(save).length >= 3 },
+  { key: "decorBuys", name: "인테리어 {n}개 들이기", stat: "decorBuys", goals: () => [1, 2], when: (save) => DECOR.some((item) => !placed(save, item.id)) || stylesOwned(save) < 67 },
+  { key: "looks", name: "가구·벽지 스타일 {n}번 바꾸기", stat: "looks", goals: () => [2, 3, 5], when: (save) => (save.decor || []).length >= 3 },
+  { key: "beans", name: "황금 원두 {n}개 줍기", stat: "beans", goals: () => [1, 2, 3] },
+  { key: "combo", name: "콤보 {n} 달성하기", stat: "combo", goals: () => [20, 40, 70, 100] },
+  { key: "regulars", name: "단골 손님 {n}명 맞이하기", stat: "regulars", goals: () => [1, 2, 3] },
+  { key: "pokes", name: "손님 {n}명 콕 찌르기", stat: "pokes", goals: () => [3, 5, 10] },
+  { key: "events", name: "거리 이벤트 {n}번 해내기", stat: "events", goals: () => [1, 2] },
+  { key: "bakes", name: "오븐에서 {n}판 꺼내기", stat: "bakes", goals: () => [3, 6, 10], when: (save) => ovenSlots(save) > 0 },
+  ...RECIPES.map((recipe) => ({ key: `bake:${recipe.id}`, group: "bake", name: `${recipe.name} {n}판 굽기`, stat: `bake:${recipe.id}`, goals: () => [1, 2, 3], when: (save) => ovenSlots(save) > 0 && levelOf(save) >= recipe.level })),
+  { key: "sold", name: "진열장 빵 {n}개 팔기", stat: "sold", goals: () => [10, 20, 40], when: (save) => ovenSlots(save) > 0 },
+  { key: "orders", name: "주문 {n}건 배달하기", stat: "orders", goals: () => [2, 4, 6] },
+  { key: "sent", name: "탐험대 {n}번 보내기", stat: "sent", goals: () => [1, 2, 3], when: (save) => teams(save) > 0 },
+  { key: "trips", name: "탐험대 {n}팀 맞이하기", stat: "trips", goals: () => [1, 2], when: (save) => teams(save) > 0 },
+  { key: "gearBuys", name: "탐험 장비 {n}번 강화하기", stat: "gearBuys", goals: () => [1], when: (save) => teams(save) > 0 && gearLv(save) < TRIP_GEAR_MAX },
+  { key: "trains", name: "매니저 {n}번 교육하기", stat: "trains", goals: () => [1, 2], when: (save) => MANAGERS.some((m) => managerLv(save, m.id) > 0 && managerLv(save, m.id) < MANAGER_MAX) },
+];
+const missionKind = new Map(MISSION_KINDS.map((kind) => [kind.key, kind]));
+// 1, 2, 2.5, 5 × a power of ten, for goals that read well.
+function niceNumber(n) {
+  const p = 10 ** Math.floor(Math.log10(n));
+  return [1, 2, 2.5, 5, 10].map((x) => x * p).find((x) => x >= n * 0.999) || 10 * p;
+}
+const statNow = (save, stat) => (stat === "cups" ? save.cups : stat === "regulars" ? save.regulars : stat === "allTime" ? save.allTime : (save.stats || {})[stat] || 0);
+export const missionsOpen = (save) => MISSION_KINDS.filter((kind) => !kind.when || kind.when(save));
+function pickMissions(save, day) {
+  let h = hashText(`missions-${day}`);
+  const next = (n) => { const v = h % n; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return v; };
+  const pool = missionsOpen(save);
   const out = [];
-  for (let i = 0; i < 3; i++) {
-    const t = pool.splice(h % pool.length, 1)[0];
-    h = Math.floor(h / 7) + 13;
-    const n = t.goals[(h >> 3) % t.goals.length];
-    out.push({ id: `${t.id}`, stat: t.stat, goal: n, name: t.name.replace("{n}", n.toLocaleString("ko-KR")) });
+  const groups = new Set();
+  while (out.length < MISSIONS_PER_DAY && pool.length) {
+    const kind = pool.splice(next(pool.length), 1)[0];
+    const group = kind.group || kind.key;
+    if (groups.has(group)) continue; // at most one "bake a recipe" and one "grow a line" a day
+    groups.add(group);
+    const goals = kind.goals(save);
+    out.push({ id: kind.key, goal: goals[next(goals.length)] });
   }
   return out;
 }
-const statNow = (save, stat) => (stat === "cups" ? save.cups : stat === "regulars" ? save.regulars : (save.stats || {})[stat] || 0);
+// Today's missions with their names and what they count.
+export function missionsFor(save) {
+  return (save.today?.missions || []).map(({ id, goal }) => {
+    const kind = missionKind.get(id);
+    if (!kind) return null;
+    return { id, goal, stat: kind.stat, icon: kind.group || kind.key, name: kind.name.replace("{n}", kind.money ? won(goal) : goal.toLocaleString("ko-KR")) };
+  }).filter(Boolean);
+}
 
-// Make sure `today` is today's: a new day starts counting from the current numbers.
+// Make sure `today` is today's: a new day starts counting from the current numbers and draws its missions.
 export function startDay(save, now = Date.now()) {
   const day = dayKey(now);
-  if (save.today?.day === day) return save;
-  const base = { cups: save.cups, regulars: save.regulars, hires: (save.stats || {}).hires || 0, buys: (save.stats || {}).buys || 0, beans: (save.stats || {}).beans || 0, bakes: (save.stats || {}).bakes || 0, orders: (save.stats || {}).orders || 0 };
-  return { ...save, today: { day, base, claimed: [], combo: 0 } };
+  if (save.today?.day === day && save.today.missions) return save;
+  const base = { ...(save.stats || {}), cups: save.cups, regulars: save.regulars, allTime: save.allTime };
+  // Same day from before missions were stored: keep its counters and what was claimed.
+  const kept = save.today?.day === day ? save.today : { day, base, claimed: [], combo: 0 };
+  return { ...save, today: { ...kept, base: { ...base, ...kept.base }, missions: pickMissions(save, day) } };
 }
 export function missionProgress(save, mission) {
   const today = save.today;
@@ -411,12 +461,15 @@ export function missionProgress(save, mission) {
 export const missionReward = (save, sec = MISSION_REWARD_SEC) => Math.max(MISSION_REWARD_MIN, rates(save).perSec * sec);
 export function claimMission(save, id, now = Date.now()) {
   const current = startDay(advance(save, now), now);
-  const mission = missionsFor(current.today.day).find((m) => m.id === id);
+  const list = missionsFor(current);
+  const mission = list.find((m) => m.id === id);
   if (!mission || current.today.claimed.includes(id) || missionProgress(current, mission) < mission.goal) return { save: current, amount: 0 };
   const claimed = [...current.today.claimed, id];
+  const all = list.every((m) => claimed.includes(m.id));
   let amount = missionReward(current);
-  if (claimed.length === 3) amount += missionReward(current, ALL_MISSIONS_BONUS_SEC);
-  return { save: addXp({ ...earn(current, amount), today: { ...current.today, claimed } }, XP.mission * (claimed.length === 3 ? 2 : 1)), amount, all: claimed.length === 3 };
+  if (all) amount += missionReward(current, ALL_MISSIONS_BONUS_SEC);
+  const stats = bump(current, "missions");
+  return { save: addXp({ ...earn(current, amount), today: { ...current.today, claimed }, stats }, XP.mission * (all ? 2 : 1)), amount, all };
 }
 
 // Attendance: true when today's reward has not been taken yet.
@@ -428,7 +481,9 @@ export function claimLogin(save, now = Date.now()) {
   const yesterday = dayKey(now - 86400000);
   const streak = current.login?.day === yesterday ? current.login.streak + 1 : 1;
   const amount = Math.max(LOGIN_REWARD_MIN * Math.min(streak, 7), rates(current).perSec * LOGIN_REWARD_SEC * Math.min(streak, 7));
-  return { save: addXp({ ...earn(current, amount), login: { day, streak } }, XP.login), amount, streak };
+  const stats = bumps(current, { logins: 1 });
+  stats.bestStreak = Math.max(stats.bestStreak || 0, streak);
+  return { save: addXp({ ...earn(current, amount), login: { day, streak }, stats }, XP.login), amount, streak };
 }
 
 // ---- achievements ----
@@ -440,6 +495,11 @@ export function achievementValue(save, stat) {
   if (stat === "styles") return stylesOwned(save);
   if (stat === "souvenirs") return (save.souvenirs || []).length;
   if (stat === "staffRun") return Object.values(save.staff || {}).reduce((a, b) => a + b, 0);
+  if (stat === "gear") return gearLv(save);
+  if (stat === "managers") return MANAGERS.filter((m) => hired(save, m.id)).length;
+  if (stat === "recipes") return RECIPES.filter((recipe) => ((save.stats || {})[`bake:${recipe.id}`] || 0) > 0).length;
+  if (stat === "lines") return STAFF.filter((line) => owned(save, line.id) > 0).length;
+  if (stat === "stars") return save.stars || 0;
   return statNow(save, stat);
 }
 // Record every achievement that is now reached; returns the save (unchanged object if nothing new) and the new ones.
@@ -489,7 +549,9 @@ export function collectOvens(save, now = Date.now(), slot = null) {
     ovens[i] = null;
   });
   if (!batches) return { save: current, got, batches };
-  return { save: addXp({ ...current, ovens, stock, stats: bump(current, "bakes", batches) }, xp), got, batches, xp };
+  const counts = { bakes: batches };
+  for (const [key, n] of Object.entries(got)) counts[`bake:${key}`] = n / recipeById.get(key).yield;
+  return { save: addXp({ ...current, ovens, stock, stats: bumps(current, counts) }, xp), got, batches, xp };
 }
 export function sellStock(save, now = Date.now(), id = null) {
   const current = advance(save, now);
@@ -502,7 +564,7 @@ export function sellStock(save, now = Date.now(), id = null) {
     delete stock[key];
   }
   if (!pieces) return { save: current, amount: 0, pieces };
-  return { save: { ...earn(current, amount), stock }, amount, pieces };
+  return { save: { ...earn(current, amount), stock, stats: bump(current, "sold", pieces) }, amount, pieces };
 }
 export const stockValue = (save) => Object.entries(save.stock || {}).reduce((sum, [key, n]) => sum + sellValue(save, recipeById.get(key)) * n, 0);
 
@@ -592,7 +654,7 @@ export function trainManager(save, id, now = Date.now()) {
   const lv = managerLv(current, id);
   const cost = managerLvCost(current, id);
   if (!lv || lv >= MANAGER_MAX || current.cash < cost) return current;
-  return addXp({ ...current, cash: current.cash - cost, managerLv: { ...(current.managerLv || {}), [id]: lv + 1 } }, XP.upgrade);
+  return addXp({ ...current, cash: current.cash - cost, managerLv: { ...(current.managerLv || {}), [id]: lv + 1 }, stats: bump(current, "trains") }, XP.upgrade);
 }
 export function hireManager(save, id, now = Date.now()) {
   const m = managerById.get(id);
@@ -626,15 +688,16 @@ export function runManagers(save, now = Date.now()) {
       const ovens = [...(current.ovens || [])];
       const stock = { ...(current.stock || {}) };
       let batches = 0;
+      const counts = {};
       ovens.forEach((oven, i) => {
         if (!oven || oven.end > t) return;
         const recipe = recipeById.get(oven.r);
         const ms = bakeMs(current, recipe);
         let end = Math.max(oven.end, from);
-        for (let k = 0; end <= t && k < 2000; k++) { stock[recipe.id] = (stock[recipe.id] || 0) + recipe.yield; batches++; end += ms; }
+        for (let k = 0; end <= t && k < 2000; k++) { stock[recipe.id] = (stock[recipe.id] || 0) + recipe.yield; batches++; counts[`bake:${recipe.id}`] = (counts[`bake:${recipe.id}`] || 0) + 1; end += ms; }
         ovens[i] = { r: recipe.id, end, ms };
       });
-      if (batches) { current = { ...current, ovens, stock, stats: bump(current, "bakes", batches) }; did.batches += batches; }
+      if (batches) { current = { ...current, ovens, stock, stats: bumps(current, { ...counts, bakes: batches }) }; did.batches += batches; }
     }
     current = refillOrders(current, t);
     if (managerOn(current, "courier")) {
@@ -654,7 +717,7 @@ export function runManagers(save, now = Date.now()) {
       // The showcase is for sale only, so the seller sells all of it.
       let amount = 0, pieces = 0;
       for (const [key, n] of Object.entries(current.stock || {})) { amount += sellValue(current, recipeById.get(key)) * n; pieces += n; }
-      if (pieces) { current = { ...earn(current, amount), stock: {} }; did.sold += pieces; did.amount += amount; }
+      if (pieces) { current = { ...earn(current, amount), stock: {}, stats: bump(current, "sold", pieces) }; did.sold += pieces; did.amount += amount; }
     }
     if (t >= now) break;
   }
@@ -664,15 +727,33 @@ export function runManagers(save, now = Date.now()) {
 // ---- expeditions ----
 export const tripOf = (id) => tripById.get(id);
 export const teams = (save) => TEAM_LEVELS.filter((level) => levelOf(save) >= level).length;
-export const tripPrize = (save, trip) => Math.max(2e4, rates(save).perSec * trip.min * 60 * trip.share);
+// Expedition gear, bought with money Lv 1 → TRIP_GEAR_MAX: each level above 1 adds to the prize, shortens the trip and
+// makes a souvenir likelier. The next level costs TRIP_GEAR_COST minutes of sales × TRIP_GEAR_PRICE^level.
+export const gearLv = (save) => Math.min(TRIP_GEAR_MAX, Math.max(1, save.gear || 1));
+export const gearBoost = (save, lv = gearLv(save)) => ({
+  prize: 1 + TRIP_GEAR.prize * (lv - 1), time: 1 - TRIP_GEAR.time * (lv - 1), find: TRIP_GEAR.find * (lv - 1),
+});
+export const gearCost = (save) => Math.max(2e5, rates(save).perSec * TRIP_GEAR_COST * 60) * TRIP_GEAR_PRICE ** gearLv(save);
+export function buyGear(save, now = Date.now()) {
+  const current = advance(save, now);
+  const lv = gearLv(current);
+  const cost = gearCost(current);
+  if (lv >= TRIP_GEAR_MAX || current.cash < cost || teams(current) < 1) return current;
+  return addXp({ ...current, cash: current.cash - cost, gear: lv + 1, stats: bump(current, "gearBuys") }, XP.upgrade);
+}
+export const tripMs = (save, trip) => Math.round(trip.min * 60000 * gearBoost(save).time);
+export const tripPrize = (save, trip) => Math.max(2e4, rates(save).perSec * trip.min * 60 * trip.share) * gearBoost(save).prize;
+export const tripFind = (save, trip) => Math.min(0.95, trip.find + gearBoost(save).find);
+export const tripAway = (save, id) => (save.trips || []).some((away) => away && away.id === id);
 export const souvenirMultiplier = (save) => 1 + SOUVENIR_BONUS * (save.souvenirs || []).filter((id) => souvenirIds.has(id)).length;
 export function sendTrip(save, slot, id, now = Date.now()) {
   const trip = tripById.get(id);
-  if (!trip || levelOf(save) < trip.level || !(slot >= 0 && slot < teams(save)) || (save.trips || [])[slot]) return save;
+  // One team per region at a time.
+  if (!trip || levelOf(save) < trip.level || !(slot >= 0 && slot < teams(save)) || (save.trips || [])[slot] || tripAway(save, id)) return save;
   const current = advance(save, now);
   const trips = Array.from({ length: teams(current) }, (_, i) => (current.trips || [])[i] || null);
-  trips[slot] = { id, start: now, end: now + trip.min * 60000, prize: tripPrize(current, trip) };
-  return { ...current, trips };
+  trips[slot] = { id, start: now, end: now + tripMs(current, trip), prize: tripPrize(current, trip) };
+  return { ...current, trips, stats: bump(current, "sent") };
 }
 // A team that is back: its money and XP, and with luck a souvenir from that region you do not have yet.
 export function returnTrip(save, slot, now = Date.now(), random = Math.random) {
@@ -683,7 +764,7 @@ export function returnTrip(save, slot, now = Date.now(), random = Math.random) {
   const trips = [...current.trips];
   trips[slot] = null;
   const missing = trip.souvenirs.map(([sid]) => `${trip.id}:${sid}`).filter((key) => !(current.souvenirs || []).includes(key));
-  const souvenir = missing.length && random() < trip.find ? missing[Math.floor(random() * missing.length)] : null;
+  const souvenir = missing.length && random() < tripFind(current, trip) ? missing[Math.floor(random() * missing.length)] : null;
   const next = { ...earn(current, away.prize), trips, stats: bump(current, "trips"), souvenirs: souvenir ? [...(current.souvenirs || []), souvenir] : current.souvenirs || [] };
   return { save: addXp(next, trip.xp), amount: away.prize, xp: trip.xp, souvenir, trip };
 }

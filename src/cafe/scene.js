@@ -831,6 +831,78 @@ export class CustomerFlow {
 }
 const easeOut = (k) => 1 - (1 - k) ** 3;
 
+// The delivery bear (배달 서비스): comes in from the street, picks up a box at the showcase, rides off down the street
+// and stays away for a while before the next round. It never stands about by the door.
+const RIDER_SPOT = new THREE.Vector3(BAR_R + 1.3, 0, BAR_Z + 0.95);
+export class DeliveryRider {
+  constructor(root) {
+    const fig = animal({ kind: "bear", outfit: "sweater", cloth: "#3e4a5a", extra: "rider", seed: 41 });
+    fig.visible = false;
+    fig.userData.walker = true;
+    fig.userData.rider = true;
+    root.add(fig);
+    this.fig = fig;
+    this.state = "away";
+    this.wait = 2;
+    this.enabled = false;
+    this.talk = () => false;
+  }
+
+  setEnabled(on) {
+    if (on === this.enabled) return;
+    this.enabled = on;
+    this.state = "away";
+    this.wait = on ? 1 + Math.random() * 3 : 0;
+    this.fig.visible = false;
+  }
+
+  // An order was just delivered: if the rider is at the showcase, off it goes.
+  hurry() { if (this.state === "pick") this.wait = Math.min(this.wait, 0.4); }
+
+  update(t, dt) {
+    if (!this.enabled) return;
+    const fig = this.fig;
+    this.walking = false;
+    if (this.state === "away") {
+      this.wait -= dt;
+      if (this.wait > 0) return;
+      const way = Math.random() < 0.5 ? STREET.north : STREET.south;
+      fig.position.copy(way[0]);
+      fig.rotation.y = Math.atan2(way[1].x - way[0].x, way[1].z - way[0].z);
+      this.grow = 0;
+      fig.scale.setScalar(0.001);
+      fig.visible = true;
+      this.path = [...way.slice(1).map((p) => p.clone()), OUTSIDE_DOOR.clone(), DOOR.clone(), ...route(DOOR, [HALL, RIDER_SPOT])];
+      this.state = "in";
+      this.greeted = false;
+    }
+    if (this.grow < 1 && this.state !== "exit") { this.grow = Math.min(1, this.grow + dt * 3); fig.scale.setScalar(fig.userData.size * easeOut(this.grow)); }
+    if (this.state === "in") {
+      if (!this.greeted && fig.position.x < W / 2 - 0.6) { this.greeted = true; if (Math.random() < 0.5) this.talk(fig, say(LINES.riderBack)); }
+      if (walkStep(this, dt)) { this.state = "pick"; this.face = Math.PI; this.wait = 2.5 + Math.random() * 2; }
+    } else if (this.state === "pick") {
+      this.wait -= dt;
+      if (this.wait <= 0) {
+        if (Math.random() < 0.5) this.talk(fig, say(LINES.riderOut));
+        const way = Math.random() < 0.5 ? STREET.north : STREET.south;
+        this.path = [...route(fig.position, [HALL, DOOR]), OUTSIDE_DOOR.clone(), ...way.slice(1).reverse().map((p) => p.clone()), way[0].clone()];
+        this.state = "out";
+      }
+    } else if (this.state === "out") {
+      if (walkStep(this, dt)) { this.state = "exit"; this.grow = 1; }
+    } else if (this.state === "exit") {
+      this.grow -= dt * 3;
+      fig.scale.setScalar(fig.userData.size * easeOut(Math.max(0, this.grow)));
+      if (this.grow <= 0) { fig.visible = false; this.state = "away"; this.wait = 18 + Math.random() * 22; }
+    }
+    if (this.face !== undefined) {
+      let diff = this.face - fig.rotation.y;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      fig.rotation.y += diff * Math.min(1, dt * 10);
+    }
+  }
+}
+
 
 // ---------- interior pieces (bought in the 인테리어 tab) ----------
 
@@ -2315,6 +2387,8 @@ export class CafeScene {
     this.pieces = this.buildPieces(barZ);
     for (const piece of this.pieces) (piece.object.userData.floor === 2 ? this.up.group : root).add(piece.object);
     this.flow = new CustomerFlow(root, this.seats);
+    this.rider = new DeliveryRider(root);
+    MOVERS.push(this.rider);
     this.city = new City(root, { W, D, T, WALL_H, DOOR_Z, WALK_X, WALK_Z });
     PAVEMENT.people = this.city.walkers;
     PAVEMENT.pushOut = (pos) => this.city.pushOut(pos);
@@ -2336,6 +2410,7 @@ export class CafeScene {
     const sfx = (name) => this.onSound?.(name);
     this.flow.sfx = sfx; this.crew.sfx = sfx; this.city.onBell = () => sfx("bell");
     this.crew.talk = (fig, text, options) => this.bubbles.say(fig, text, this.crew.t, options);
+    this.rider.talk = (fig, text, options) => this.bubbles.say(fig, text, this.flow.t, options);
     this.flow.staff = () => this.crew.speaker();
     this.flow.staffReady = () => Boolean(this.crew.atRegister());
 
@@ -2433,7 +2508,6 @@ export class CafeScene {
         this.seats.push({ table: set, pos, approach, ry: seat.ry + ry, taken: null });
       }
     });
-    block(add(at(animal({ kind: "bear", outfit: "sweater", cloth: "#3e4a5a", extra: "rider", seed: 41 }), W / 2 - 0.55, 0, 1.8, -Math.PI / 2 - 0.4), ["delivery", 1]), 0.38);
     block(add(at(roaster(), 1.45, 0, -D / 2 + 0.55, -0.2), ["roaster", 1]), 0.55);
     block(add(at(breadRack(), BAR_R + 2.75, 0, -D / 2 + 0.24), ["bakery", 1]), 0.62);
     block(add(at(goodsIsland(), 3.0, 0, -1.6, 0.25), ["goods", 1]), 0.7);
@@ -2498,7 +2572,13 @@ export class CafeScene {
     each("bunting", (p, s) => upDecor(at(bunting(3.6, 0.22, p), -1.4, F2 + 2.55, -D / 2 + 0.01), "bunting", "back", s));
     each("mirror", (p, s) => upDecor(at(archMirror(p), -1.4, F2 + 1.05, -D / 2 + 0.01), "mirror", "back", s));
     each("sofa", (p, s) => block(upDecor(at(sofaCorner(p), 4.85, F2, 0.85, -Math.PI / 2), "sofa", null, s), 0.9));
-    each("piano", (p, s) => block(upDecor(at(piano(p), 5.08, F2, -2.05, Math.PI / 2), "piano", null, s), 0.45));
+    // The piano stands beside the stairwell, keys toward the room; the group's origin is the middle of piano + bench,
+    // so one circle keeps walkers off both.
+    each("piano", (p, s) => {
+      const g = group(at(piano(p), 0, 0, -0.39));
+      g.scale.setScalar(0.92);
+      return block(upDecor(at(g, 3.3, F2, -2.25), "piano", null, s), 0.62);
+    });
     each("xmas-tree", (p, s) => block(upDecor(at(xmasTree(p), 4.95, F2, 3.9), "xmas-tree", null, s), 0.5));
     each("teddy", (p = ["#b9875a", "#e8d3b0", "#8a5a3c", "#f0c0c8"], s) => {
       upDecor(group(
@@ -2585,6 +2665,7 @@ export class CafeScene {
     }
     this.levelSet = true;
     for (const bit of this.tableBits) bit.object.visible = counts[bit.look] > 0;
+    this.rider.setEnabled((counts.delivery || 0) >= 1);
     this.flow.decor = Object.keys(counts).filter((id) => id.startsWith("decor:") && !id.includes(":", 6) && counts[id] > 0).map((id) => id.slice(6));
     this.flow.setLevel(Object.fromEntries(Object.entries(counts).filter(([id]) => !id.startsWith("decor:") && !id.startsWith("look:"))));
   }
@@ -2938,6 +3019,9 @@ export class CafeScene {
   }
 
   // Customers near the counter give a small happy hop.
+  // An order went out: the delivery bear sets off if it is in the shop.
+  dispatch() { this.rider.hurry(); }
+
   cheer() {
     const t = this.clock.getElapsedTime();
     this.flow.rush();
@@ -2958,6 +3042,7 @@ export class CafeScene {
     this.easeView(dt);
     this.flow.update(t, dt);
     this.crew.update(t, dt);
+    this.rider.update(t, dt);
     this.sortFloors();
     this.city.update(t, dt, MOVERS);
     this.easeMood(dt, t);

@@ -18,7 +18,7 @@ import {
   COMBO_GAP_MS, REGULAR_STAY_MS, advance, affordable, buyStaff, buyUpgrade, catchBean, checkAchievements,
   EVENT_REWARD_MIN, claimEvent, claimLogin, claimMission, comboMultiplier, dayKey, duration, loginDue, openNewTown,
   owned, price, rates, regularDelay, nextMilestone, milestonesCrossed, buyDecor, buyStyle, hasStyle, styleNow, styleCost, placed, rushActive, serveRegular, stageOf, starsOnOffer, startDay, tap, tapValue,
-  upgradesOnOffer, won, pokeGuest, runManagers, managerWork, hireManager, trainManager, toggleManager, sendTrip, returnTrip, teams, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, orderReady, startOrder,
+  upgradesOnOffer, won, pokeGuest, runManagers, managerWork, hireManager, trainManager, toggleManager, sendTrip, returnTrip, buyGear, teams, setLook, bake, collectOvens, sellStock, deliverOrder, skipOrder, refillOrders, levelInfo, levelGift, unlocksAt, orderReady, startOrder,
 } from "./model.js";
 import { BakeryDialog, LevelChip, LevelUp } from "./Kitchen.jsx";
 import { TripsDialog } from "./Trips.jsx";
@@ -791,11 +791,12 @@ function CafeGame() {
   const deliver = (id, event) => {
     let result;
     play((current, t) => { result = deliverOrder(current, id, t); return result.save; });
-    if (result?.amount > 0) { celebrateAt(event); sfx("flip"); say(`주문 완료 +${won(result.amount)}원 · XP +${result.xp}`, "gold"); sceneRef.current?.cheer(); }
+    if (result?.amount > 0) { celebrateAt(event); sfx("flip"); say(`주문 완료 +${won(result.amount)}원 · XP +${result.xp}`, "gold"); sceneRef.current?.cheer(); sceneRef.current?.dispatch(); }
   };
   const hire = (id, event) => { play((current, t) => hireManager(current, id, t)); celebrateAt(event); sfx("fanfare"); };
   const train = (id, event) => { play((current, t) => trainManager(current, id, t)); celebrateAt(event); sfx("pluck"); };
   const toggle = (id) => { play((current, t) => toggleManager(current, id, t)); sfx("click"); };
+  const gear = (event) => { play((current, t) => buyGear(current, t)); celebrateAt(event); sfx("pluck"); };
   const send = (slot, id, event) => { play((current, t) => sendTrip(current, slot, id, t)); celebrateAt(event); sfx("pluck"); };
   const comeBack = (slot, event) => {
     let result;
@@ -945,7 +946,7 @@ function CafeGame() {
         </aside>
 
         {dialog === "bakery" && <BakeryDialog live={live} now={now} onBake={bakeIt} onCollect={collect} onSell={sell} onDeliver={deliver} onStart={startIt} onSkip={skip} onHire={hire} onToggle={toggle} onTrain={train} onClose={close} />}
-        {dialog === "trips" && <TripsDialog live={live} now={now} onSend={send} onReturn={comeBack} onClose={close} />}
+        {dialog === "trips" && <TripsDialog live={live} now={now} onSend={send} onReturn={comeBack} onGear={gear} onClose={close} />}
         {dialog === "missions" && <MissionsDialog live={live} now={now} onClaim={claim} onClose={close} />}
         {dialog === "login" && <LoginDialog live={live} now={now} due={due} onClaim={attend} onClose={close} />}
         {dialog === "achieve" && <AchievementsDialog live={live} onClose={close} />}

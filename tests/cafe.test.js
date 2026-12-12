@@ -5,7 +5,7 @@ import {
   comboMultiplier, dayKey, loginDue, missionProgress, missionsFor, rates as ratesOf, startDay, newSave, openNewTown, preferred, price, rates, serveRegular,
   starsOnOffer, tap, upgradesOnOffer, validateSave, won,
 } from "../src/cafe/model.js";
-import { DECOR, DECOR_BONUS, OFFLINE_CAP_MS, STAFF, STAR_UNIT, TAP_BASE, UPGRADES } from "../src/cafe/data.js";
+import { DECOR, DECOR_BONUS, MISSIONS_PER_DAY, OFFLINE_CAP_MS, STAFF, STAR_UNIT, TAP_BASE, UPGRADES } from "../src/cafe/data.js";
 import { createCafeStore } from "../src/cafe/store.js";
 
 const T0 = Date.parse("2026-12-04T00:00:00Z");
@@ -188,27 +188,47 @@ test("interior pieces are bought once, add to all sales and move with you to a n
   assert.ok(new Set(DECOR.map((d) => d.id)).size === DECOR.length);
 });
 
-test("daily missions count from the start of the day and pay once", () => {
+test("daily missions: drawn each day from what the cafe can do, counted from the morning, paid once", () => {
   const t = new Date(2026, 11, 5, 10).getTime();
   let save = startDay({ ...newSave(t), cups: 500 }, t);
-  const missions = missionsFor(dayKey(t));
-  assert.equal(missions.length, 3);
-  assert.equal(new Set(missions.map((m) => m.id)).size, 3);
-  const brew = { id: "brew", stat: "cups", goal: 5 };
+  const missions = missionsFor(save);
+  assert.equal(missions.length, MISSIONS_PER_DAY);
+  assert.equal(new Set(missions.map((m) => m.id)).size, MISSIONS_PER_DAY);
+  // A brand-new cafe has no ovens or teams: no mission asks for them.
+  for (const m of missions) assert.ok(!/^bake|^sold|^sent|^trips|^gear|^trains/.test(m.id), m.id);
+  // Stored for the day: the same list later on, even after the cafe changes.
+  assert.deepEqual(missionsFor(startDay({ ...save, xp: 1e9 }, t + 3600e3)), missions);
+  // Different days draw different sets (over a month, many kinds show up).
+  const kinds = new Set();
+  let grown = { ...newSave(t), xp: 1e7, staff: { parttimer: 5, espresso: 3 } };
+  for (let d = 0; d < 30; d++) { grown = startDay(grown, t + d * 86400000); for (const m of missionsFor(grown)) kinds.add(m.id); }
+  assert.ok(kinds.size >= 15, `only ${kinds.size} kinds in a month`);
+  const brew = { id: "cups", stat: "cups", goal: 5 };
   save = tap(save, t, 5);
   assert.equal(missionProgress(save, brew), 5);
   const m = missions[0];
   const notYet = claimMission(save, m.id, t);
   if (missionProgress(save, m) < m.goal) assert.equal(notYet.amount, 0);
   // Fake the progress and claim.
-  const ready = { ...save, cups: save.cups + 10000, regulars: 100, stats: { hires: 1e4, buys: 100, beans: 100, combo: 999 }, today: { ...save.today, combo: 999 } };
+  const big = Object.fromEntries(missions.map((x) => [x.stat, 1e30]));
+  const ready = { ...save, cups: 1e30, regulars: 1e30, allTime: 1e30, stats: { ...big }, today: { ...save.today, combo: 999 } };
   const first = claimMission(ready, m.id, t);
   assert.ok(first.amount >= 2e4);
+  assert.equal(first.save.stats.missions, 1);
   assert.equal(claimMission(first.save, m.id, t).amount, 0, "only once");
+  // Claiming every one pays the all-clear bonus on the last.
+  let all = first;
+  for (const x of missions.slice(1)) all = claimMission(all.save, x.id, t);
+  assert.equal(all.all, true);
   // The next day starts fresh.
   const next = startDay(first.save, t + 86400000);
   assert.notEqual(next.today.day, first.save.today.day);
   assert.deepEqual(next.today.claimed, []);
+  // An old save from the same day without stored missions keeps its counters and gets today's list.
+  const old = validateSave({ ...save, today: { day: save.today.day, base: { cups: 1 }, claimed: ["brew"], combo: 3 } });
+  const filled = startDay(old, t);
+  assert.equal(filled.today.base.cups, 1);
+  assert.equal(missionsFor(filled).length, MISSIONS_PER_DAY);
 });
 
 test("attendance pays once a day and counts a streak", () => {

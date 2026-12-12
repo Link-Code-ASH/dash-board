@@ -155,8 +155,7 @@ One base figure made in Blender, with small variations on top (애쉬's request,
   gives money (60%), a ×3 rush for 30 s (25%) or a 15 s fever (hand-made coffee ×10, screen-only state).
 - Tap combo: clicks less than 0.9 s apart build a combo (×1 → ×3 at 100), shown as a purple chip.
 - Left dock (`Dock` in `Extras.jsx`; at ≤899px a column on the right without labels): 미션, 출석, 업적, 기록, 설정 dialogs.
-  - 미션: three per day picked by date (`missionsFor`), counted from the first action of the day (`startDay` runs
-    inside every action, never on load), reward = 10 min of sales, all three = 20 min more.
+  - 미션: see round 18 below.
   - 출석: opens once a day after the save is checked against the account; up to ×7 for a streak.
   - 업적: `ACHIEVEMENTS`, each +1% to all sales; checked after every action and every 5 s.
   - 설정: speech bubbles on/off and quality (`setBubbles`, `setQuality`) kept in localStorage `hub-cafe-prefs`.
@@ -229,3 +228,20 @@ worker on first use; any missing clip, and the machine/cup/till sounds the libra
   buttons. `useGameFont` fetches the Google Fonts CSS and adds `ascent-override: 88%; descent-override: 12%` (falls
   back to a plain link). Measured with an ink-diff script over every small shape with text at 1366/1920/390: almost
   all within ±1px. Font sizes are limited to one scale: 11, 12, 13.5, 15, 17, 18, 20, 24, 26, 30, 38, 46.
+
+## Missions, achievements, expedition gear, rider and piano (round 18)
+- 오늘의 미션 (애쉬 2026-12-12 "매일 현재 상황에서 가능한 미션 랜덤"): `MISSION_KINDS` in model.js, each with a stat, goals
+  sized to the shop and an optional `when(save)` (only things the shop can do now: a recipe it can bake, a line it
+  owns, teams for expeditions…). `pickMissions` draws `MISSIONS_PER_DAY` by a day-seeded random, at most one per
+  `group`. `startDay` stores them in `today.missions` with a base snapshot of every stat, so progress = stat now − base.
+  Reward = 10 min of sales each, all of them = 20 min more.
+- Achievements: 118, many new stats (sold, sent, missions, logins, bestStreak, hires, buys, decorBuys, looks, trains,
+  managers, gear, recipes, lines, stars). New tiers only go at the end of a list so old ids (`stat-N`) stay.
+- Expeditions: a region with a team already away can't be picked again (`tripAway`). 탐험 장비 (`save.gear`, Lv 1–
+  `TRIP_GEAR_MAX`) adds per level `TRIP_GEAR` prize +20%, time −4%, souvenir chance +4%; price grows by
+  `TRIP_GEAR_PRICE`.
+- The delivery bear (`DeliveryRider` in scene.js, shown with 배달 서비스) is no longer a figure standing by the door:
+  it comes in from the street, waits a few seconds at the showcase, rides off and is away 18–40 s. A delivered order
+  (`scene.dispatch()`) sends it off at once.
+- The upright piano stands upstairs beside the stairwell, keys toward the room (it used to face the open front with
+  its bench outside the floor).

@@ -2,6 +2,7 @@ import React from "react";
 import {
   ArrowBigUpDash, BarChart3, Bean, CalendarCheck, Check, ChefHat, ClipboardList, PartyPopper, Coffee, Gift, Heart, Lock, Medal, MessageCircle, MonitorSmartphone,
   ScrollText, Settings, Sofa, Volume2, Music, Building2, Sparkles, Star, Store, TrendingUp, Users, X, Zap, Cloud, CloudOff, Hand, Timer, Palette, Compass, Luggage,
+  Coins, Plane, Flame, UserPlus, Armchair, Shirt, GraduationCap, BriefcaseBusiness, Backpack, Croissant,
 } from "lucide-react";
 import { ACHIEVE_BONUS, ACHIEVEMENTS, ALL_MISSIONS_BONUS_SEC, DECOR } from "./data.js";
 import {
@@ -12,14 +13,19 @@ import {
 // and the golden bean. Same chunky outlined look as the rest of the cafe; no explanatory sentences.
 
 const MISSION_LOOK = {
-  brew: [Coffee, "#8a5a3c"], hire: [Users, "#5f8a6e"], upgrade: [ArrowBigUpDash, "#d0613f"],
-  regular: [Sparkles, "#c9a25a"], bean: [Bean, "#c68f22"], combo: [Zap, "#8a6fb0"],
-  bake: [ChefHat, "#c4703a"], order: [ClipboardList, "#3f7fa8"],
+  cups: [Coffee, "#8a5a3c"], earn: [TrendingUp, "#3b7f3a"], hires: [Users, "#5f8a6e"], hire: [UserPlus, "#5f8a6e"],
+  buys: [ArrowBigUpDash, "#d0613f"], decorBuys: [Sofa, "#a07850"], looks: [Palette, "#c98fb8"], beans: [Bean, "#c68f22"],
+  combo: [Zap, "#8a6fb0"], regulars: [Sparkles, "#c9a25a"], pokes: [Hand, "#d77a8f"], events: [PartyPopper, "#e0a13a"],
+  bakes: [ChefHat, "#c4703a"], bake: [Croissant, "#d09a3a"], sold: [Coins, "#c68f22"], orders: [ClipboardList, "#3f7fa8"],
+  sent: [Plane, "#3f8fb8"], trips: [Luggage, "#c4703a"], gearBuys: [Backpack, "#7a8a4a"], trains: [GraduationCap, "#6b5aa0"],
 };
 const ACHIEVE_LOOK = {
   cups: [Coffee, "#8a5a3c"], allTime: [TrendingUp, "#3b7f3a"], regulars: [Heart, "#d77a8f"], towns: [Store, "#5a7a9a"],
   decor: [Sofa, "#a07850"], styles: [Palette, "#c98fb8"], trips: [Compass, "#3f8fb8"], souvenirs: [Luggage, "#c4703a"], beans: [Bean, "#c68f22"], combo: [Zap, "#8a6fb0"], staffRun: [Users, "#5f8a6e"],
-  level: [Star, "#3f93c8"], pokes: [Heart, "#d77a8f"], bakes: [ChefHat, "#c4703a"], orders: [ClipboardList, "#3f7fa8"], events: [PartyPopper, "#e0a13a"],
+  level: [Star, "#3f93c8"], pokes: [Hand, "#d77a8f"], bakes: [ChefHat, "#c4703a"], orders: [ClipboardList, "#3f7fa8"], events: [PartyPopper, "#e0a13a"],
+  sold: [Coins, "#c68f22"], sent: [Plane, "#3f8fb8"], missions: [ScrollText, "#d0613f"], logins: [CalendarCheck, "#3f7fa8"], bestStreak: [Flame, "#e07a3a"],
+  hires: [UserPlus, "#5f8a6e"], buys: [ArrowBigUpDash, "#d0613f"], decorBuys: [Armchair, "#a07850"], looks: [Shirt, "#c98fb8"], trains: [GraduationCap, "#6b5aa0"],
+  managers: [BriefcaseBusiness, "#6b5040"], gear: [Backpack, "#7a8a4a"], recipes: [Croissant, "#d09a3a"], lines: [Building2, "#5a7a9a"], stars: [Sparkles, "#e0b04a"],
 };
 const count = (n) => Math.floor(n).toLocaleString("ko-KR");
 const short = (stat, n) => (stat === "allTime" ? `${won(n)}원` : count(n));
@@ -60,23 +66,23 @@ export function Dialog({ title, icon: Glyph, onClose, children, wide = false }) 
 // ---- missions ----
 export function missionState(live, now) {
   const today = startDay(live, now);
-  const list = missionsFor(today.today.day).map((mission) => {
+  const list = missionsFor(today).map((mission) => {
     const progress = missionProgress(today, mission);
     const claimed = today.today.claimed.includes(mission.id);
     return { ...mission, progress, claimed, ready: !claimed && progress >= mission.goal };
   });
-  return { list, ready: list.filter((m) => m.ready).length, claimed: list.filter((m) => m.claimed).length };
+  return { list, ready: list.filter((m) => m.ready).length, claimed: list.filter((m) => m.claimed).length, total: list.length };
 }
 
 export function MissionsDialog({ live, now, onClaim, onClose }) {
-  const { list, claimed } = missionState(live, now);
+  const { list, claimed, total } = missionState(live, now);
   const reward = missionReward(live);
   const bonus = missionReward(live, ALL_MISSIONS_BONUS_SEC);
   return (
     <Dialog title="오늘의 미션" icon={ScrollText} onClose={onClose}>
       <ul className="cf-missions">
         {list.map((mission) => {
-          const [glyph, color] = MISSION_LOOK[mission.id] || [Star, "#c9a25a"];
+          const [glyph, color] = MISSION_LOOK[mission.icon] || [Star, "#c9a25a"];
           return (
             <li key={mission.id} className={`cf-mission${mission.claimed ? " is-done" : ""}`}>
               <Icon icon={glyph} color={color} />
@@ -92,9 +98,9 @@ export function MissionsDialog({ live, now, onClaim, onClose }) {
           );
         })}
       </ul>
-      <div className={`cf-mission-bonus${claimed === 3 ? " is-done" : ""}`}>
+      <div className={`cf-mission-bonus${total && claimed === total ? " is-done" : ""}`}>
         <span className="cf-bonus-steps">
-          {[0, 1, 2].map((i) => <i key={i} className={i < claimed ? "is-on" : ""}>{i < claimed ? <Check size={14} strokeWidth={3.4} /> : null}</i>)}
+          {Array.from({ length: total }, (_, i) => i).map((i) => <i key={i} className={i < claimed ? "is-on" : ""}>{i < claimed ? <Check size={14} strokeWidth={3.4} /> : null}</i>)}
         </span>
         <b>올클리어</b>
         <span className="cf-tag"><Gift size={14} />+{won(bonus)}</span>

@@ -3,8 +3,8 @@ import {
   Backpack, Bike, Bird, ChefHat, Coins, Compass, Drum, Feather, Gem, Hourglass, Lock, Luggage, Mountain, Package, Plane, Shell, Shirt,
   Star, Sunrise, Tent, TreePalm, Flower2, Cherry, Coffee, Guitar, Volleyball, TrendingUp, Flame, ArrowBigUp, ChevronsRight,
 } from "lucide-react";
-import { MANAGERS, MANAGER_MAX, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS } from "./data.js";
-import { hired, levelOf, managerBoost, managerCost, managerLv, managerLvCost, managerOn, teams, tripOf, tripPrize, won } from "./model.js";
+import { MANAGERS, MANAGER_MAX, SOUVENIR_BONUS, TEAM_LEVELS, TRIPS, TRIP_GEAR_MAX } from "./data.js";
+import { gearBoost, gearCost, gearLv, hired, levelOf, managerBoost, managerCost, managerLv, managerLvCost, managerOn, teams, tripAway, tripMs, tripOf, tripPrize, won } from "./model.js";
 import { Dialog, Icon } from "./Extras.jsx";
 
 // Expeditions (teams sent to coffee regions) and the bakery managers. Numbers and icons, no sentences.
@@ -29,14 +29,37 @@ const clock = (ms) => {
 };
 const tripTime = (min) => (min < 60 ? `${min}분` : min % 60 ? `${Math.floor(min / 60)}시간 ${min % 60}분` : `${min / 60}시간`);
 
-export function TripsDialog({ live, now, onSend, onReturn, onClose }) {
+export function TripsDialog({ live, now, onSend, onReturn, onGear, onClose }) {
   const level = levelOf(live);
   const open = teams(live);
   const trips = live.trips || [];
   const free = Array.from({ length: open }, (_, i) => i).find((i) => !trips[i]);
   const found = new Set(live.souvenirs || []);
+  const lv = gearLv(live);
+  const boost = gearBoost(live);
+  const next = gearBoost(live, lv + 1);
+  const gearPrice = gearCost(live);
+  const pct = (x) => `${Math.round(x * 100)}%`;
   return (
     <Dialog title="탐험" icon={Compass} onClose={onClose} wide>
+      {open > 0 && (
+        <div className="cf-gear">
+          <Icon icon={Backpack} color="#7a8a4a" size={40} />
+          <span className="cf-gear-main">
+            <span className="cf-gear-top"><b>탐험 장비</b><span className="cf-lv">Lv {lv}</span></span>
+            <span className="cf-gear-boosts">
+              <span className="cf-boost"><Coins size={14} strokeWidth={2.6} />+{pct(boost.prize - 1)}{lv < TRIP_GEAR_MAX && <><ChevronsRight size={13} strokeWidth={2.8} /><em>+{pct(next.prize - 1)}</em></>}</span>
+              <span className="cf-boost"><Hourglass size={14} strokeWidth={2.6} />-{pct(1 - boost.time)}{lv < TRIP_GEAR_MAX && <><ChevronsRight size={13} strokeWidth={2.8} /><em>-{pct(1 - next.time)}</em></>}</span>
+              <span className="cf-boost"><Gem size={14} strokeWidth={2.6} />+{pct(boost.find)}{lv < TRIP_GEAR_MAX && <><ChevronsRight size={13} strokeWidth={2.8} /><em>+{pct(next.find)}</em></>}</span>
+            </span>
+          </span>
+          {lv < TRIP_GEAR_MAX
+            ? <button className={`cf-hire is-train${live.cash >= gearPrice ? " is-ready" : ""}`} disabled={live.cash < gearPrice} onClick={(event) => onGear(event)} aria-label={`탐험 장비 Lv ${lv + 1}`}>
+                <ArrowBigUp size={15} strokeWidth={2.6} />{won(gearPrice)}
+              </button>
+            : <span className="cf-tag is-green">MAX</span>}
+        </div>
+      )}
       <div className="cf-teams">
         {TEAM_LEVELS.map((need, slot) => {
           const [hue, name] = TEAM_LOOK[slot];
@@ -69,15 +92,17 @@ export function TripsDialog({ live, now, onSend, onReturn, onClose }) {
         {TRIPS.map((trip) => {
           const [glyph, color] = TRIP_LOOK[trip.id];
           const locked = level < trip.level;
-          const can = !locked && free !== undefined;
+          const busy = tripAway(live, trip.id); // one team per region at a time
+          const can = !locked && !busy && free !== undefined;
           return (
-            <button key={trip.id} className={`cf-trip${can ? " is-ready" : ""}${locked ? " is-locked" : ""}`} disabled={!can} onClick={(event) => onSend(free, trip.id, event)}>
+            <button key={trip.id} className={`cf-trip${can ? " is-ready" : ""}${locked ? " is-locked" : ""}${busy ? " is-busy" : ""}`} disabled={!can} onClick={(event) => onSend(free, trip.id, event)}>
               <Icon icon={glyph} color={color} size={44} locked={locked} />
               <span className="cf-trip-main">
                 <b>{trip.name}</b>
                 <span className="cf-trip-meta">
-                  <span><Hourglass size={13} strokeWidth={2.6} />{tripTime(trip.min)}</span>
+                  <span><Hourglass size={13} strokeWidth={2.6} />{tripTime(Math.round(tripMs(live, trip) / 60000))}</span>
                   <span><Star size={13} strokeWidth={2.6} />{trip.xp}</span>
+                  {!locked && <span className="cf-trip-prize"><Coins size={13} strokeWidth={2.6} />{won(tripPrize(live, trip))}</span>}
                 </span>
                 <span className="cf-souvenirs">
                   {trip.souvenirs.map(([sid, name]) => {
@@ -88,7 +113,9 @@ export function TripsDialog({ live, now, onSend, onReturn, onClose }) {
                   })}
                 </span>
               </span>
-              {locked ? <span className="cf-tag">Lv {trip.level}</span> : <span className="cf-buy">{won(tripPrize(live, trip))}</span>}
+              {locked ? <span className="cf-tag">Lv {trip.level}</span>
+                : busy ? <span className="cf-buy is-busy"><Plane size={16} strokeWidth={2.6} /></span>
+                : <span className="cf-buy"><Plane size={16} strokeWidth={2.6} />출발</span>}
             </button>
           );
         })}

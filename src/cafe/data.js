@@ -154,19 +154,10 @@ export const STAGES = [
 // ---- daily missions, attendance, achievements, golden beans ----
 
 // Three missions a day are picked from these (by date). `stat` is counted from the start of the day.
-export const MISSION_TEMPLATES = [
-  { id: "brew", name: "커피 {n}잔 직접 내리기", stat: "cups", goals: [60, 120, 250] },
-  { id: "hire", name: "직원·설비 {n}개 늘리기", stat: "hires", goals: [10, 25, 50] },
-  { id: "upgrade", name: "업그레이드 {n}개 사기", stat: "buys", goals: [1, 2, 3] },
-  { id: "regular", name: "단골 손님 {n}명 맞이하기", stat: "regulars", goals: [1, 2, 3] },
-  { id: "bean", name: "황금 원두 {n}개 줍기", stat: "beans", goals: [1, 2, 4] },
-  { id: "combo", name: "콤보 {n} 달성하기", stat: "combo", goals: [20, 40, 70] },
-  { id: "bake", name: "오븐에서 {n}판 꺼내기", stat: "bakes", goals: [3, 6, 10] },
-  { id: "order", name: "주문 {n}건 배달하기", stat: "orders", goals: [2, 4, 6] },
-];
+export const MISSIONS_PER_DAY = 4; // the kinds and goals are in model.js (they depend on what the cafe can do)
 export const MISSION_REWARD_SEC = 600; // each mission pays 10 minutes of sales (at least MISSION_REWARD_MIN)
 export const MISSION_REWARD_MIN = 2e4;
-export const ALL_MISSIONS_BONUS_SEC = 1200; // finishing all three pays 20 minutes more
+export const ALL_MISSIONS_BONUS_SEC = 1200; // finishing all of today's pays 20 minutes more
 
 // Attendance: once a day, more for a streak (up to 7 days).
 export const LOGIN_REWARD_SEC = 300;
@@ -176,22 +167,38 @@ export const LOGIN_REWARD_MIN = 1e4;
 export const ACHIEVE_BONUS = 0.01;
 const achieve = (stat, label, goals, names) => goals.map((goal, i) => ({ id: `${stat}-${i + 1}`, stat, goal, name: names[i], label }));
 export const ACHIEVEMENTS = [
-  ...achieve("cups", "직접 내린 커피", [100, 1000, 10000, 100000], ["첫 단골 만들기", "손목 스냅", "바리스타의 손", "전설의 핸드드립"]),
-  ...achieve("allTime", "누적 매출", [1e6, 1e9, 1e12, 1e15, 1e18], ["백만장자 사장님", "10억 카페", "1조 클럽", "천조 그룹", "커피 제국"]),
-  ...achieve("regulars", "단골 손님", [5, 25, 100], ["단골 생김", "동네 사랑방", "모두의 아지트"]),
-  ...achieve("towns", "이사 횟수", [1, 5, 10], ["첫 이사", "떠돌이 사장님", "전국 투어"]),
+  // Tiers are only ever added at the end of a list: the id is the stat and the tier's position.
+  ...achieve("cups", "직접 내린 커피", [100, 1000, 10000, 100000, 1e6], ["첫 단골 만들기", "손목 스냅", "바리스타의 손", "전설의 핸드드립", "커피의 신"]),
+  ...achieve("allTime", "누적 매출", [1e6, 1e9, 1e12, 1e15, 1e18, 1e21, 1e24], ["백만장자 사장님", "10억 카페", "1조 클럽", "천조 그룹", "커피 제국", "커피 은하", "우주 제일 카페"]),
+  ...achieve("regulars", "단골 손님", [5, 25, 100, 300, 1000], ["단골 생김", "동네 사랑방", "모두의 아지트", "단골 왕국", "천 명의 단골"]),
+  ...achieve("towns", "이사 횟수", [1, 5, 10, 25], ["첫 이사", "떠돌이 사장님", "전국 투어", "이사 전문가"]),
   ...achieve("decor", "인테리어", [3, 8, 16, 28, 44], ["꾸미기 시작", "감성 카페", "인테리어 장인", "꾸미기 달인", "인테리어 완성"]),
   ...achieve("styles", "가구 스타일", [1, 10, 30, 67], ["새 옷 입히기", "스타일리스트", "취향 부자", "모든 스타일"]),
-  ...achieve("beans", "황금 원두", [1, 10, 50], ["반짝이는 원두", "원두 사냥꾼", "황금 손"]),
-  ...achieve("combo", "최고 콤보", [30, 60, 100], ["리듬 타기", "손이 안 보여", "콤보 마스터"]),
-  ...achieve("events", "거리 이벤트", [1, 10, 50], ["동네 소문", "이벤트 단골", "거리의 명물"]),
-  ...achieve("level", "카페 레벨", [5, 10, 20, 30], ["새싹 사장님", "어엿한 카페", "동네 명소", "전설의 카페"]),
-  ...achieve("bakes", "구운 빵", [10, 100, 500], ["첫 오븐", "빵 굽는 향기", "제빵 명장"]),
-  ...achieve("orders", "배달한 주문", [5, 50, 300], ["주문 받았어요", "단골 주문", "주문 폭주"]),
-  ...achieve("pokes", "손님과 인사", [10, 100, 500], ["반가워요", "인기 사장님", "동네 연예인"]),
-  ...achieve("trips", "탐험", [1, 20, 100], ["첫 여행", "산지 탐방가", "커피 탐험가"]),
+  ...achieve("beans", "황금 원두", [1, 10, 50, 200], ["반짝이는 원두", "원두 사냥꾼", "황금 손", "원두 부자"]),
+  ...achieve("combo", "최고 콤보", [30, 60, 100, 150, 200], ["리듬 타기", "손이 안 보여", "콤보 마스터", "번개 손", "신의 손가락"]),
+  ...achieve("events", "거리 이벤트", [1, 10, 50, 100], ["동네 소문", "이벤트 단골", "거리의 명물", "축제의 주인공"]),
+  ...achieve("level", "카페 레벨", [5, 10, 20, 30, 40, 50], ["새싹 사장님", "어엿한 카페", "동네 명소", "전설의 카페", "살아있는 전설", "카페의 신"]),
+  ...achieve("bakes", "구운 빵", [10, 100, 500, 2000, 5000], ["첫 오븐", "빵 굽는 향기", "제빵 명장", "빵의 성지", "오븐이 쉬지 않아"]),
+  ...achieve("orders", "배달한 주문", [5, 50, 300, 1000], ["주문 받았어요", "단골 주문", "주문 폭주", "배달 제국"]),
+  ...achieve("pokes", "손님과 인사", [10, 100, 500, 1000], ["반가워요", "인기 사장님", "동네 연예인", "모두의 친구"]),
+  ...achieve("trips", "탐험", [1, 20, 100, 300], ["첫 여행", "산지 탐방가", "커피 탐험가", "세계 일주"]),
   ...achieve("souvenirs", "기념품", [1, 9, 18], ["첫 기념품", "기념품 선반", "세계 수집가"]),
-  ...achieve("staffRun", "한 가게 직원·설비", [50, 200, 500], ["작은 팀", "북적이는 가게", "대형 매장"]),
+  ...achieve("staffRun", "한 가게 직원·설비", [50, 200, 500, 1000, 2000], ["작은 팀", "북적이는 가게", "대형 매장", "천 명의 식구", "거대 기업"]),
+  ...achieve("sold", "진열장 판매", [50, 500, 5000, 50000], ["첫 판매", "빵집 단골", "빵 완판", "전국 빵지순례"]),
+  ...achieve("sent", "탐험 출발", [5, 50, 250], ["첫 출발", "배낭 여행가", "탐험대장"]),
+  ...achieve("missions", "완료한 미션", [1, 10, 50, 200], ["첫 미션", "성실한 사장님", "미션 달인", "미션 마스터"]),
+  ...achieve("logins", "출석", [3, 30, 100, 365], ["사흘째", "한 달 출석", "백일 출석", "일 년 개근"]),
+  ...achieve("bestStreak", "최장 연속 출석", [7, 14, 30], ["일주일 개근", "2주 개근", "한 달 개근"]),
+  ...achieve("hires", "늘린 직원·설비", [100, 1000, 10000], ["고용 시작", "인사 담당", "대기업 인사팀"]),
+  ...achieve("buys", "산 업그레이드", [10, 50, 150], ["업그레이드 맛보기", "업그레이드 중독", "풀업 카페"]),
+  ...achieve("decorBuys", "들인 인테리어", [10, 50, 100], ["쇼핑 시작", "가구 쇼핑왕", "인테리어 큰손"]),
+  ...achieve("looks", "스타일 바꾸기", [10, 100], ["기분 전환", "매일 새 단장"]),
+  ...achieve("trains", "매니저 교육", [1, 10, 27], ["첫 교육", "교육 열정", "만렙 매니저들"]),
+  ...achieve("managers", "매니저 고용", [1, 3], ["첫 매니저", "자동화 완성"]),
+  ...achieve("gear", "탐험 장비", [3, 6, 10], ["튼튼한 배낭", "전문 장비", "최고급 장비"]),
+  ...achieve("recipes", "구워 본 빵 종류", [3, 8], ["빵 탐구", "모든 레시피"]),
+  ...achieve("lines", "운영 중인 라인", [6, 12], ["다양한 가게", "모든 라인 운영"]),
+  ...achieve("stars", "명성 별", [10, 50, 200], ["반짝 명성", "빛나는 명성", "별들의 카페"]),
 ];
 
 // Golden coffee beans float by now and then; catching one gives a prize.
@@ -258,6 +265,11 @@ export const MANAGER_STEP = { baker: -0.05, courier: 0.12, seller: 0.12 };
 // (also in a new town) and each adds SOUVENIR_BONUS to all sales; a trip finds one it has not found yet with `find`.
 export const SOUVENIR_BONUS = 0.02;
 export const TEAM_LEVELS = [3, 9, 17]; // teams open with the level
+// Expedition gear (bought with money): per level above 1, prize +20%, trip time −4%, souvenir chance +4 points.
+export const TRIP_GEAR = { prize: 0.2, time: 0.04, find: 0.04 };
+export const TRIP_GEAR_MAX = 10;
+export const TRIP_GEAR_COST = 30; // minutes of sales for Lv 2
+export const TRIP_GEAR_PRICE = 1.8;
 export const TRIPS = [
   { id: "santos", name: "브라질 산투스", min: 15, level: 3, share: 0.35, xp: 20, find: 0.35, souvenirs: [["parrot", "앵무새 인형"], ["sack", "원두 자루"], ["ball", "축구공"]] },
   { id: "huila", name: "콜롬비아 우일라", min: 60, level: 5, share: 0.4, xp: 50, find: 0.45, souvenirs: [["orchid", "난초 화분"], ["poncho", "판초"], ["mountain", "안데스 엽서"]] },
