@@ -254,3 +254,15 @@ redone in `cafe.css`, with the same markup and layout:
 - Tab counts are small coral dots after the label; tabs size to their labels.
 - UI zoom is smaller: 0.85–1.3 from a 1360 × 860 design area (phones 0.92–1.12).
 - HUB's phone CSS gives every button `min-height: 44px`; the cafe resets it so its buttons keep their sizes.
+
+## Drinks on the bar, cups on tables, more tables (round 20)
+애쉬 2026-12-12: "점원들이 음료를 진짜 내놓고 손님들은 진짜 음료를 가져갔으면", "테이블이 너무 적어".
+- The barista carries the finished drink to the hand-off spot and sets it on the bar (`CustomerFlow.placeCup`, four
+  `BAR_SLOTS` at the counter's front edge). Its guest waits a step back from the bar, then walks up to that cup
+  (`PICK_Z`), reaches over (`serve` pose) and takes it; the cup leaves the bar and appears in their hand. If the bar
+  is full the barista holds the drink a moment. Only after 40 s with no drink is one handed over anyway.
+- Seated guests put their cup on the table in front of them (`seatThing`, per seat); the floor staff's treat is a
+  plate of cake set on the table. Both stay after the guest leaves until the table is wiped (tables with leftovers are
+  wiped first) or 75 s pass. Tables no longer have fixed cups on them.
+- Tables open much sooner: downstairs all 7 by 20 seats (0, 0, 3, 6, 10, 15, 20), upstairs 4 at once and the rest by
+  60 seats.

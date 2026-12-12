@@ -595,9 +595,34 @@ const STREET = {
 const WALK_SPEED = 1.05; // metres per second
 
 function setSitting(fig, sit) { fig.userData.rig.sit = sit; }
+// A slice of cake on a small plate: what the floor staff bring to a table.
+function treatPlate() {
+  const plate = lathe([[0, 0], [0.065, 0], [0.07, 0.007], [0, 0.005]], mat("ceramic-#f4f1ea", () => std("#f4f1ea", 0.25)));
+  const sponge = mat("sponge", () => std("#e6c38f", 0.8));
+  const cream = mat("cream-#f2d7c7", () => std("#f2d7c7", 0.55));
+  const slice = group(at(rbox(0.05, 0.03, 0.07, 0.006, sponge), 0, 0.022, 0), at(rbox(0.052, 0.012, 0.072, 0.005, cream), 0, 0.043, 0),
+    at(shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), mat("berry", () => std("#b3262f", 0.35)))), 0, 0.055, 0.012));
+  slice.rotation.y = 0.5;
+  return group(plate, slice);
+}
+// Where a drink waits on the bar for its guest: the front edge of the counter by the hand-off spot.
+const BAR_SLOTS = [-0.1, 0.22, -0.42, 0.54].map((dx) => ({ x: STATION.handoff.x + dx, order: null, mesh: null }));
+const PICK_Z = BAR_Z + 0.64; // where a guest stands to take a drink off the bar
+// Things on a table for one seat: the guest's cup and maybe a treat; they stay after the guest leaves until wiped.
+function seatThing(seat, key, make, k) {
+  if (!seat[key]) {
+    const object = make();
+    object.position.set(seat.local.x * k, 0.76, seat.local.z * k);
+    object.rotation.y = Math.random() * 6;
+    object.visible = false;
+    seat.table.add(object);
+    seat[key] = object;
+  }
+  return seat[key];
+}
 function heldCup() {
-  const c = cup("#f4f1ea", 0.9);
-  c.position.set(0, -0.24, 0.05);
+  const c = cup("#f4f1ea", 1.25);
+  c.position.set(0, -0.26, 0.05);
   c.visible = false;
   return c;
 }
@@ -617,6 +642,15 @@ export class CustomerFlow {
     });
     MOVERS.length = 0;
     MOVERS.push(...this.pool);
+    // Drinks set down on the bar by the staff, each waiting for its own guest to pick it up.
+    this.slots = BAR_SLOTS.map((slot) => {
+      const mesh = cup("#f4f1ea", 1.45); // a little larger than life so it reads at this zoom, like the figures
+      mesh.position.set(slot.x, BAR_H, BAR_Z + 0.22);
+      mesh.rotation.y = Math.random() * 6;
+      mesh.visible = false;
+      root.add(mesh);
+      return { ...slot, mesh, order: null };
+    });
     this.orders = []; // drinks asked for at the register: { guest, taken: staff member, ready }
     this.queue = [];
     this.nextSpawn = 1.5;
@@ -651,6 +685,28 @@ export class CustomerFlow {
     for (const id of this.decor || []) if (LINES.decor[id]) pools.push(LINES.decor[id]);
     const usable = pools.filter((list) => list.length);
     return say(pick(usable));
+  }
+
+  // The staff set a finished drink on the bar (the free spot nearest the hand-off). False when the bar is full.
+  placeCup(order) {
+    const slot = this.slots.find((sl) => !sl.order);
+    if (!slot) return false;
+    slot.order = order;
+    slot.mesh.visible = true;
+    slot.mesh.rotation.y = Math.random() * 6;
+    order.slot = slot;
+    order.ready = true;
+    return true;
+  }
+  freeSlot(slot) { if (!slot) return; slot.order = null; slot.mesh.visible = false; }
+
+  // Cups and plates left on a table go when it is wiped (or after a while if nobody wipes).
+  clearTable(table) {
+    for (const seat of this.seats) if (seat.table === table && seat.taken === null) { if (seat.cup) seat.cup.visible = false; if (seat.treat) seat.treat.visible = false; seat.leftAt = null; }
+  }
+  serveTreat(guest) {
+    if (guest?.state !== "sit" || !guest.seat) return;
+    seatThing(guest.seat, "treat", () => { const g = treatPlate(); g.scale.setScalar(1.35); return g; }, 0.62).visible = true;
   }
 
   // A click brews a cup: the first customer in line is served at once.
@@ -697,6 +753,8 @@ export class CustomerFlow {
   update(t, dt) {
     this.t = t;
     this.nextSpawn -= dt;
+    for (const slot of this.slots) if (slot.order && (slot.order.done || !["queue", "shuffle", "pickup"].includes(slot.order.guest.state))) this.freeSlot(slot);
+    for (const seat of this.seats) if (seat.leftAt != null && t - seat.leftAt > 75) this.clearTable(seat.table);
     const guests = this.world?.guests || 1;
     if (this.nextSpawn <= 0) { this.spawn(); this.nextSpawn = (this.level.spawn / guests) * (0.6 + Math.random() * 0.8); }
     for (const c of this.pool) {
@@ -738,19 +796,31 @@ export class CustomerFlow {
             // Each waiting guest gets a spot of their own along the bar.
             const used = this.pool.filter((o) => o !== c && o.state === "pickup").map((o) => o.spot);
             c.spot = [0, 1, 2, 3].find((n) => !used.includes(n)) ?? 0;
-            c.path = route(fig.position, [new THREE.Vector3(PICKUP.x - c.spot * 0.6, 0, PICKUP.z)]);
-            c.wait = 20; // if nobody brings the drink by then, it is handed over anyway
+            c.path = route(fig.position, [new THREE.Vector3(PICKUP.x - c.spot * 0.6, 0, BAR_Z + 1.1)]);
+            c.wait = 40; // if nobody brings the drink by then, it is handed over anyway
+            c.fetching = false;
           }
         }
       } else if (c.state === "pickup") {
-        if (this.step(c, dt)) {
+        const arrived = this.step(c, dt);
+        const slot = c.order?.slot;
+        if (slot && !c.fetching) {
+          // Their drink is on the bar: step up to it.
+          c.fetching = true;
+          c.path = route(fig.position, [new THREE.Vector3(slot.x, 0, PICK_Z)]);
+          c.wait = 0.5;
+        } else if (arrived) {
           c.face = Math.PI;
           c.wait -= dt;
-          if (c.order?.ready && c.wait > 0.5) c.wait = 0.5; // the drink is on the bar: take it
+          if (c.fetching) fig.userData.rig.work = c.wait > 0.1 ? "serve" : null; // reach over and take it
           if (c.wait <= 0) {
+            fig.userData.rig.work = null;
+            this.freeSlot(slot);
             fig.userData.cup.visible = true;
             if (!c.order?.ready && Math.random() < 0.3) this.talk(fig, say(LINES.thanks), { kind: "love" });
+            if (c.order) c.order.done = true;
             c.order = null;
+            c.fetching = false;
             const seat = Math.random() < this.level.sitChance ? this.freeSeat() : null;
             if (seat) {
               seat.taken = c; c.seat = seat;
@@ -771,6 +841,10 @@ export class CustomerFlow {
           c.face = c.seat.ry;
           setSitting(fig, true);
           fig.userData.cup.visible = false;
+          // The drink goes down on the table in front of them (a fresh one; anything left there is cleared).
+          if (c.seat.treat) c.seat.treat.visible = false;
+          seatThing(c.seat, "cup", () => cup(Math.random() < 0.5 ? "#f6f3ee" : "#e9e2d6", 1.35), 0.42).visible = true;
+          c.seat.leftAt = null;
           c.wait = (14 + Math.random() * 16) * (this.world?.stay || 1);
           c.chat = 2 + Math.random() * 5;
         }
@@ -794,6 +868,7 @@ export class CustomerFlow {
           if (Math.random() < 0.25) this.talk(fig, say(LINES.bye), { kind: "love" });
           setSitting(fig, false);
           c.seat.taken = null;
+          c.seat.leftAt = this.t; // the empty cup stays until the table is wiped
           c.state = "leave";
           c.path = c.seat.up
             ? [c.seat.approach.clone(), ...route(c.seat.approach, [UP_PATH[3]], NAV.upstairs()), ...UP_PATH.slice(0, 3).reverse().map((p) => p.clone()), ...this.exitPath(UP_PATH[0])]
@@ -1819,11 +1894,14 @@ export class StaffCrew {
       this.goFloor(m, spot, "job");
       return true;
     }
+    const messy = (table) => this.flow.seats.some((seat) => seat.table === table && seat.leftAt != null);
     const tables = [...new Set(this.flow.seats.filter((seat) => !seat.up).map((seat) => seat.table))].filter((table) => table.visible
       && !this.flow.seats.some((seat) => seat.table === table && seat.taken)
-      && !this.active().some((o) => o.job?.table === table) && !(this.t - (table.userData.wipedAt ?? -99) < 60));
+      && !this.active().some((o) => o.job?.table === table) && (messy(table) || !(this.t - (table.userData.wipedAt ?? -99) < 60)));
     if (tables.length) {
-      const table = tables[Math.floor(Math.random() * tables.length)];
+      // Tables with empty cups left on them come first.
+      const dirty = tables.filter(messy);
+      const table = (dirty.length ? dirty : tables)[Math.floor(Math.random() * (dirty.length || tables.length))];
       const place = this.besideTable(table, this.flow.seats.find((seat) => seat.table === table));
       if (!place) return false;
       const { spot, face } = place;
@@ -1928,8 +2006,9 @@ export class StaffCrew {
       } else if (m.state === "hand") {
         m.working = "serve";
         m.wait -= dt;
-        if (m.order && !m.order.ready && m.wait < 0.55) {
-          m.order.ready = true;
+        if (m.order && !m.order.ready && m.wait < 0.55 && !this.flow.placeCup(m.order)) m.wait = 0.6; // bar full: hold it a moment
+        else if (m.order && m.order.ready && !m.order.said) {
+          m.order.said = true;
           m.cup.visible = false;
           this.sfx?.("cup");
           const guest = m.order.guest;
@@ -1942,9 +2021,11 @@ export class StaffCrew {
         if (m.job.kind === "deliver" && !m.job.said && m.wait < 1.2) {
           m.job.said = true;
           m.cup.visible = false;
+          this.flow.serveTreat(m.job.guest);
           if (this.talk(fig, say(LINES.deliver), { kind: "treat" }) && m.job.guest.state === "sit") this.talk(m.job.guest.fig, say(LINES.delivered), { delay: 1.3, force: true, kind: "love" });
         }
         // Done: stay put a moment (still facing the table) before looking for the next thing to do.
+        if (m.job.kind === "wipe" && m.wait < 1 && !m.job.cleared) { m.job.cleared = true; this.flow.clearTable(m.job.table); }
         if (m.wait <= 0) { m.job = null; m.state = "rest"; m.wait = 3 + Math.random() * 4; }
       } else {
         m.wait -= dt;
@@ -2494,18 +2575,18 @@ export class CafeScene {
     add(at(rug, -4.1, 0.006, 1.85), ["seats", 5]);
     const tables = [
       // [x, z, turn, seats needed]; turns put each pair of chairs where there is room to walk up to them.
-      [-1.2, 2.9, Math.PI / 4, 0], [-4.1, 0.6, Math.PI / 4, 5], [-4.1, 3.1, Math.PI / 4, 15],
-      [1.4, 3.1, Math.PI / 4, 30], [-1.7, 0.7, -Math.PI / 4, 50], [3.9, 2.7, -Math.PI / 4, 75],
-      [2.2, 1.3, Math.PI / 4, 100],
+      [-1.2, 2.9, Math.PI / 4, 0], [-4.1, 0.6, Math.PI / 4, 0], [-4.1, 3.1, Math.PI / 4, 3],
+      [1.4, 3.1, Math.PI / 4, 6], [-1.7, 0.7, -Math.PI / 4, 10], [3.9, 2.7, -Math.PI / 4, 15],
+      [2.2, 1.3, Math.PI / 4, 20],
     ];
     this.seats = [];
     tables.forEach(([x, z, ry, n], i) => {
-      const set = block(add(at(tableSet(3 + i * 2, 2 - (i % 2)), x, 0, z, ry), ["seats", n]), 0.86);
+      const set = block(add(at(tableSet(3 + i * 2, 0), x, 0, z, ry), ["seats", n]), 0.86);
       for (const seat of set.userData.seats) {
         const local = new THREE.Vector3(seat.x, 0, seat.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
         const pos = local.clone().add(set.position);
         const approach = local.clone().setLength(local.length() + 0.5).add(set.position);
-        this.seats.push({ table: set, pos, approach, ry: seat.ry + ry, taken: null });
+        this.seats.push({ table: set, pos, approach, ry: seat.ry + ry, taken: null, local: { x: seat.x, z: seat.z } });
       }
     });
     block(add(at(roaster(), 1.45, 0, -D / 2 + 0.55, -0.2), ["roaster", 1]), 0.55);
@@ -2520,16 +2601,16 @@ export class CafeScene {
     const up = (object, need = null, wall = null) => { object.userData.floor = 2; const o = add(object, need); if (wall) o.userData.wall = wall; return o; };
     const upTables = [
       [-4.0, -3.0, Math.PI / 4, 0], [-1.4, -3.0, -Math.PI / 4, 0], [1.3, -3.0, Math.PI / 4, 0], [-1.4, -0.3, Math.PI / 4, 0],
-      [-4.0, -0.3, -Math.PI / 4, 20], [1.4, -0.4, -Math.PI / 4, 40], [-4.0, 2.6, Math.PI / 4, 60], [-1.4, 2.6, -Math.PI / 4, 80],
-      [1.4, 2.6, Math.PI / 4, 120], [3.9, 2.5, -Math.PI / 4, 150],
+      [-4.0, -0.3, -Math.PI / 4, 25], [1.4, -0.4, -Math.PI / 4, 30], [-4.0, 2.6, Math.PI / 4, 35], [-1.4, 2.6, -Math.PI / 4, 40],
+      [1.4, 2.6, Math.PI / 4, 50], [3.9, 2.5, -Math.PI / 4, 60],
     ];
     upTables.forEach(([x, z, ry, n], i) => {
-      const set = block(up(at(tableSet(40 + i * 3, 1 + (i % 2)), x, F2, z, ry), ["seats", n]), 0.86);
+      const set = block(up(at(tableSet(40 + i * 3, 0), x, F2, z, ry), ["seats", n]), 0.86);
       for (const seat of set.userData.seats) {
         const local = new THREE.Vector3(seat.x, 0, seat.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
         const pos = local.clone().add(set.position);
         const approach = local.clone().setLength(local.length() + 0.5).add(set.position);
-        this.seats.push({ table: set, pos, approach, ry: seat.ry + ry, taken: null, up: true });
+        this.seats.push({ table: set, pos, approach, ry: seat.ry + ry, taken: null, up: true, local: { x: seat.x, z: seat.z } });
       }
     });
     const upRug = group(rbox(3.0, 0.012, 2.2, 0.005, std("#b8a68c", 0.95)), at(rbox(2.8, 0.014, 2.0, 0.005, std("#a3433a", 0.9)), 0, 0.002, 0));
