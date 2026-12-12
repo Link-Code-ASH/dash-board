@@ -150,7 +150,7 @@ export async function googleBooks(fetcher, title, signal) {
 export async function naverImages(naver, title, type) {
   const data = await naver({ query: title, type });
   return (data?.items || []).slice(0, 12).map((item) => ({
-    url: item.url, thumb: item.thumb || item.url, title: item.title || "", source: "네이버",
+    url: item.url, thumb: item.thumb || item.url, title: item.title || "", source: item.source || "네이버",
   }));
 }
 

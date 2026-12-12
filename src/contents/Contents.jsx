@@ -2,8 +2,8 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHubRuntime } from "../hub/context.jsx";
 import {
-  ArrowRight, BookOpen, BookText, CalendarDays, Check, ChevronDown, Clapperboard, ExternalLink, Gamepad2, Hourglass, ImagePlus,
-  ListTodo, MessageCircle, Minus, Pencil, Plus, RefreshCw, Search, Send, Shapes, Sparkles, Star, Trash2, Tv, X,
+  ArrowRight, BookOpen, BookText, CalendarDays, Check, ChevronDown, Clapperboard, ClipboardPaste, ExternalLink, Gamepad2, Hourglass, ImagePlus,
+  ListTodo, MessageCircle, Minus, Pencil, Plus, RefreshCw, Search, Send, Shapes, Sparkles, Star, Trash2, Tv, Undo2, X,
 } from "lucide-react";
 import { useContents } from "./ContentsProvider.jsx";
 import {
@@ -271,6 +271,97 @@ function useImageIntake(onImage) {
   return { dragging, handlers, ...state };
 }
 
+// Looks for cover candidates for a title; a new search drops the answer of the one before it.
+function useCoverFinder() {
+  const { userId } = useContents();
+  const [found, setFound] = useState({ status: "idle", list: [], term: "" });
+  const ref = useRef(null);
+  useEffect(() => () => ref.current?.abort(), []);
+  const find = (title, type) => {
+    ref.current?.abort();
+    const controller = new AbortController();
+    ref.current = controller;
+    const term = `${type}:${title.trim()}`;
+    setFound((current) => ({ ...current, status: "loading", term }));
+    searchCovers(title, type, { signal: controller.signal, naver: userId ? naverSearch : null })
+      .then((list) => { if (!controller.signal.aborted) setFound({ status: "done", list, term }); })
+      .catch(() => { if (!controller.signal.aborted) setFound({ status: "done", list: [], term }); });
+  };
+  return { found, find };
+}
+
+// Image data for a picked candidate: from its host when allowed, else through our server function (signed in).
+async function candidateImage(candidate, signedIn) {
+  return await downloadCover(candidate.url)
+    || (signedIn && (await proxyImage(candidate.url) || (candidate.thumb && candidate.thumb !== candidate.url && await proxyImage(candidate.thumb))))
+    || null;
+}
+
+// The picture on the clipboard (Chrome asks once for permission), or null when there is none.
+async function clipboardImage() {
+  if (!navigator.clipboard?.read) throw new Error("no clipboard");
+  for (const entry of await navigator.clipboard.read()) {
+    const type = entry.types.find((name) => /^image\/(png|jpeg|webp|gif)$/.test(name));
+    if (type) return entry.getType(type);
+  }
+  return null;
+}
+
+// After the Google button opens image search in another tab, coming back to HUB takes the picture the
+// person copied there ("이미지 복사") without a Ctrl+V. arm() is called by the Google button.
+function useClipboardReturn(onImage, onBlocked) {
+  const armed = useRef(false);
+  const latest = useRef({ onImage, onBlocked });
+  latest.current = { onImage, onBlocked };
+  useEffect(() => {
+    const back = async () => {
+      if (!armed.current || document.visibilityState === "hidden") return;
+      armed.current = false;
+      try {
+        const blob = await clipboardImage();
+        if (blob) await latest.current.onImage(blob);
+      } catch { latest.current.onBlocked?.(); }
+    };
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
+    return () => { window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", back); };
+  }, []);
+  return () => { armed.current = true; };
+}
+
+const googleImages = (title, type) => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${title.trim()} ${GOOGLE_HINTS[type] || "포스터"}`)}`;
+
+// The cover picker inside a record: found candidates, Google search, paste and file, all applied at once.
+function CoverChoices({ found, onFind, onPick, google, onGoogle, onPaste, onFile }) {
+  return (
+    <div className="ct-choices">
+      <div className="ct-choices-tools">
+        <a href={google} target="_blank" rel="noreferrer" onClick={onGoogle}><ExternalLink size={13} />구글에서 찾기</a>
+        <button type="button" onClick={onPaste}><ClipboardPaste size={13} />붙여넣기</button>
+        <button type="button" onClick={onFile}><ImagePlus size={13} />파일</button>
+        <button type="button" className="ct-choices-again" onClick={onFind} disabled={found.status === "loading"} aria-label="후보 다시 찾기" title="후보 다시 찾기"><RefreshCw size={13} /></button>
+      </div>
+      {found.status === "loading" ? (
+        <p className="ct-suggest-note" role="status">표지를 찾는 중…</p>
+      ) : found.list.length ? (
+        <div className="ct-suggest-grid">
+          {found.list.slice(0, 9).map((candidate) => (
+            <button key={candidate.url} type="button" className="ct-suggest-item" onClick={() => onPick(candidate)}
+              title={`${candidate.title} · ${candidate.source}`} aria-label={`${candidate.title} 표지 쓰기`}>
+              <img src={candidate.thumb || candidate.url} alt="" loading="lazy" referrerPolicy="no-referrer"
+                onError={(event) => { event.currentTarget.parentElement.hidden = true; }} />
+              <span>{candidate.source}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="ct-suggest-note">{found.status === "done" ? "알맞은 후보가 없어요." : ""}</p>
+      )}
+      <p className="ct-choices-tip">구글에서 이미지를 우클릭해 <b>이미지 복사</b>를 누르고 이 창으로 돌아오면 바로 표지가 돼요.</p>
+    </div>
+  );
+}
+
 function Modal({ label, onClose, className = "", intake = null, children }) {
   const { displayMode } = useHubRuntime();
   useEffect(() => {
@@ -356,8 +447,50 @@ function Dialogue({ item, onChange }) {
 }
 
 function Record({ item, number, onClose, onEdit, onRemove, onMove, onPatch, onDialogue, onCover }) {
+  const { userId } = useContents();
   const url = useCover(item);
-  const intake = useImageIntake(onCover);
+  const hasCover = Boolean(item.cover || item.coverUrl);
+  const finder = useCoverFinder();
+  const [picking, setPicking] = useState(false);
+  const [note, setNote] = useState({ text: "", error: false });
+  const [undo, setUndo] = useState(null);
+  const fileRef = useRef(null);
+  useEffect(() => { setPicking(false); setUndo(null); setNote({ text: "", error: false }); }, [item.id]);
+  const remember = () => setUndo({ cover: item.cover || null, coverUrl: item.coverUrl || "" });
+  const done = (text) => { setNote({ text, error: false }); setPicking(false); };
+  const applyImage = async (blob, text = "표지를 바꿨어요") => {
+    setNote({ text: "표지를 넣는 중…", error: false });
+    try { remember(); await onCover(blob); done(text); }
+    catch (problem) { setNote({ text: problem.message, error: true }); }
+  };
+  const intake = useImageIntake((blob) => applyImage(blob));
+  const armGoogle = useClipboardReturn((blob) => applyImage(blob, "복사한 이미지로 표지를 바꿨어요"),
+    () => setNote({ text: "복사한 이미지를 Ctrl+V로 붙여넣어 주세요.", error: false }));
+  const term = `${item.type}:${item.title.trim()}`;
+  const find = () => { if (item.title.trim().length >= 2) finder.find(item.title, item.type); };
+  // Titles without a cover look for candidates as soon as the record opens, so the picker is ready.
+  useEffect(() => { if (!hasCover) find(); }, [item.id]);
+  const togglePicker = () => {
+    setPicking((open) => !open);
+    if (finder.found.term !== term) find();
+  };
+  const pick = async (candidate) => {
+    setNote({ text: "표지를 가져오는 중…", error: false });
+    const blob = await candidateImage(candidate, Boolean(userId));
+    if (blob) { await applyImage(blob); return; }
+    remember();
+    onPatch({ cover: null, coverUrl: candidate.thumb || candidate.url });
+    done("표지를 바꿨어요");
+  };
+  const paste = async () => {
+    try {
+      const blob = await clipboardImage();
+      if (blob) await applyImage(blob);
+      else setNote({ text: "복사한 이미지가 없어요. 이미지를 우클릭(휴대폰은 길게 눌러) 복사한 뒤 눌러 주세요.", error: true });
+    } catch { setNote({ text: "여기서는 붙여넣기 버튼이 막혀 있어요. Ctrl+V로 붙여넣어 주세요.", error: true }); }
+  };
+  const revert = () => { if (!undo) return; onPatch(undo); setUndo(null); setNote({ text: "이전 표지로 되돌렸어요", error: false }); };
+  const status = intake.busy ? "표지를 가져오는 중…" : intake.error || note.text;
   const upcoming = isUpcoming(item);
   const todo = isTodo(item);
   const waiting = upcoming || todo;
@@ -369,10 +502,22 @@ function Record({ item, number, onClose, onEdit, onRemove, onMove, onPatch, onDi
   return (
     <Modal label={`${item.title} 기록`} onClose={onClose} className={upcoming ? "ct-record ct-record-upcoming" : "ct-record"} intake={intake}>
       <aside className="ct-record-side">
-        <Cover item={item} url={url} className="ct-cover-large" />
-        <p className={intake.error ? "ct-drop-hint ct-error" : "ct-drop-hint"} role="status">
-          {intake.busy ? "표지를 가져오는 중…" : intake.error || "이미지를 끌어다 놓거나 붙여넣어 표지 바꾸기"}
-        </p>
+        <button type="button" className={hasCover ? "ct-cover-btn" : "ct-cover-btn is-empty"} onClick={togglePicker} aria-expanded={picking} aria-label={hasCover ? "표지 바꾸기" : "표지 찾기"}>
+          <Cover item={item} url={url} className="ct-cover-large" />
+          <span className="ct-cover-cta"><ImagePlus size={14} />{hasCover ? "표지 바꾸기" : "표지 찾기"}</span>
+        </button>
+        {(status || undo) && (
+          <p className={intake.error || note.error ? "ct-drop-hint ct-error" : "ct-drop-hint"} role="status">
+            {status}
+            {undo && !intake.busy && <button type="button" className="ct-undo" onClick={revert}><Undo2 size={12} />되돌리기</button>}
+          </p>
+        )}
+        {picking && (
+          <CoverChoices found={finder.found} onFind={find} onPick={(candidate) => void pick(candidate)}
+            google={googleImages(item.title, item.type)} onGoogle={armGoogle} onPaste={() => void paste()} onFile={() => fileRef.current?.click()} />
+        )}
+        <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
+          onChange={(event) => { const file = event.target.files[0]; event.target.value = ""; if (file) void applyImage(file); }} />
         <div className="ct-record-meta">
           <span className="ct-no">{upcoming ? "출시 예정" : todo ? "볼 것" : recordNo(number)}</span>
           <h2>{item.title}</h2>
@@ -464,20 +609,10 @@ function Editor({ initial, number, onClose, onSave }) {
   const savedUrl = useCover(initial);
   const set = (patch) => setDraft((current) => ({ ...current, ...patch }));
   const shownUrl = draft.cover === initial.cover && !preview ? (draft.cover ? savedUrl : draft.coverUrl) : preview || draft.coverUrl;
-  const [found, setFound] = useState({ status: "idle", list: [], term: "" });
+  const { found, find } = useCoverFinder();
   const [picked, setPicked] = useState("");
-  const searchRef = useRef(null);
   const hasCover = Boolean(draft.cover || draft.coverUrl);
-
-  const findCovers = (title = draft.title, type = draft.type) => {
-    searchRef.current?.abort();
-    const controller = new AbortController();
-    searchRef.current = controller;
-    setFound((current) => ({ ...current, status: "loading" }));
-    searchCovers(title, type, { signal: controller.signal, naver: userId ? naverSearch : null })
-      .then((list) => { if (!controller.signal.aborted) setFound({ status: "done", list, term: `${type}:${title.trim()}` }); })
-      .catch(() => { if (!controller.signal.aborted) setFound({ status: "done", list: [], term: `${type}:${title.trim()}` }); });
-  };
+  const findCovers = (title = draft.title, type = draft.type) => find(title, type);
   // Looks for covers on its own while a title has none, shortly after typing stops.
   useEffect(() => {
     const title = draft.title.trim();
@@ -485,7 +620,6 @@ function Editor({ initial, number, onClose, onSave }) {
     const timer = setTimeout(() => findCovers(draft.title, draft.type), 650);
     return () => clearTimeout(timer);
   }, [draft.title, draft.type, hasCover]);
-  useEffect(() => () => searchRef.current?.abort(), []);
 
   const takeImage = async (file) => {
     if (!file) return;
@@ -502,14 +636,14 @@ function Editor({ initial, number, onClose, onSave }) {
   const pickCover = async (candidate) => {
     setPicked(candidate.url);
     setError("");
-    const blob = await downloadCover(candidate.url)
-      || (userId && (await proxyImage(candidate.url) || (candidate.thumb && candidate.thumb !== candidate.url && await proxyImage(candidate.thumb))));
+    const blob = await candidateImage(candidate, Boolean(userId));
     if (blob) { await takeImage(blob); return; }
     setPreview("");
     set({ cover: null, coverUrl: candidate.thumb || candidate.url });
   };
-  const googleUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${draft.title.trim()} ${GOOGLE_HINTS[draft.type] || "포스터"}`)}`;
+  const googleUrl = googleImages(draft.title, draft.type);
   const intake = useImageIntake(async (blob) => { setPicked(""); await takeImage(blob); });
+  const armGoogle = useClipboardReturn(async (blob) => { setPicked(""); await takeImage(blob); });
   const submit = async (event) => {
     event.preventDefault();
     if (!draft.title.trim()) { setError("제목을 입력해 주세요."); return; }
@@ -529,7 +663,7 @@ function Editor({ initial, number, onClose, onSave }) {
             )}
           </button>
           <p className={intake.error ? "ct-drop-hint ct-error" : "ct-drop-hint"} role="status">
-            {intake.busy ? "표지를 가져오는 중…" : intake.error || "구글 이미지를 그대로 끌어다 놓거나 복사해서 붙여넣기(Ctrl+V)"}
+            {intake.busy ? "표지를 가져오는 중…" : intake.error || "구글에서 이미지를 복사해 오거나 끌어다 놓으면 바로 표지가 돼요"}
           </p>
           <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
             onChange={(event) => { void takeImage(event.target.files[0]); event.target.value = ""; }} />
@@ -545,7 +679,7 @@ function Editor({ initial, number, onClose, onSave }) {
               <span><Sparkles size={14} />표지 후보</span>
               <div className="ct-suggest-tools">
                 {draft.title.trim().length >= 2 && (
-                  <a href={googleUrl} target="_blank" rel="noreferrer" title="구글 이미지에서 찾은 뒤 복사해서 여기에 붙여넣기(Ctrl+V)"><ExternalLink size={13} />구글</a>
+                  <a href={googleUrl} target="_blank" rel="noreferrer" onClick={armGoogle} title="구글에서 이미지를 복사하고 돌아오면 바로 표지가 돼요"><ExternalLink size={13} />구글</a>
                 )}
                 <button type="button" onClick={() => findCovers()} disabled={draft.title.trim().length < 2 || found.status === "loading"}>
                   <RefreshCw size={13} />{found.status === "idle" ? "찾기" : "다시 찾기"}

@@ -283,6 +283,97 @@ html body :is(#root .hub-app .ct-room, #root > .ct-layer) {
     &[hidden] { display: none; }
   }
   & .ct-drop-hint { color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; word-break: keep-all; }
+  /* Record cover: the cover itself opens the picker. */
+  & .ct-cover-btn {
+    position: relative;
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    box-shadow: none;
+    cursor: pointer;
+    & .ct-cover-cta {
+      position: absolute;
+      left: 50%;
+      bottom: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(20, 26, 36, 0.72);
+      color: #fff;
+      font-size: 12px !important;
+      font-weight: 600 !important;
+      line-height: 1;
+      white-space: nowrap;
+      translate: -50% 0;
+      opacity: 0;
+      transition: opacity 0.15s;
+      pointer-events: none;
+    }
+    &:hover .ct-cover-cta, &:focus-visible .ct-cover-cta, &.is-empty .ct-cover-cta, &[aria-expanded="true"] .ct-cover-cta { opacity: 1; }
+  }
+  & .ct-undo {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--ink);
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    line-height: 1.5;
+    vertical-align: baseline;
+    cursor: pointer;
+    &:hover { text-decoration: underline; }
+  }
+  & .ct-choices {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    & .ct-suggest-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    & .ct-suggest-note { padding: 10px 0; }
+  }
+  & .ct-choices-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+    align-items: center;
+    gap: 6px;
+    & > a { grid-column: 1 / -1; }
+    & button, & a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 9px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 12px !important;
+      font-weight: 600 !important;
+      line-height: 1;
+      text-decoration: none;
+      box-shadow: none;
+      cursor: pointer;
+      &:hover { background: #f3f5f8; }
+      &:disabled { opacity: 0.5; cursor: default; }
+    }
+    & .ct-choices-again { width: 28px; padding: 0; color: var(--muted); }
+  }
+  & .ct-choices-tip { color: var(--muted); font-size: 11.5px; line-height: 1.5; text-align: center; word-break: keep-all; & b { color: var(--ink); font-weight: 700 !important; } }
   & .ct-drop-hint.ct-error { color: #e5484d; line-height: 1.5; word-break: keep-all; }
   /* Shown over the whole dialog while an image is dragged over it. */
   & .ct-drop-veil {
@@ -1022,6 +1113,12 @@ html body #root > .ct-layer.ct-layer-mobile {
   & .ct-record-side, & .ct-editor-side { padding: 44px 18px 20px; border-right: 0; border-bottom: 1px solid var(--line); }
   & .ct-record-side { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 12px 16px; }
   & .ct-record-side .ct-cover-large { width: 104px; border-radius: 10px; }
+  & .ct-record-side .ct-cover-btn { grid-column: 1; grid-row: 1; border-radius: 10px; }
+  & .ct-record-side .ct-record-meta { grid-column: 2; grid-row: 1; }
+  & .ct-record-side > .ct-drop-hint, & .ct-record-side > .ct-choices { grid-column: 1 / -1; }
+  & .ct-record-side .ct-cover-cta { bottom: 6px; height: 24px; padding: 0 8px; font-size: 11px !important; opacity: 1; }
+  & .ct-choices .ct-suggest-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  & .ct-choices-tools { grid-template-columns: auto auto auto 1fr; & > a { grid-column: auto; } & .ct-choices-again { justify-self: end; } }
   & .ct-record-meta { align-items: flex-start; text-align: left; & h2 { font-size: 19px !important; } }
   & .ct-record-score { justify-content: flex-start; }
   & .ct-record-side .ct-actions { grid-column: 1 / -1; }

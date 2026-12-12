@@ -1,5 +1,6 @@
-// Cover search for Contents through the Naver image search API, which knows Korean titles well.
-// The keys stay here as secrets (NAVER_CLIENT_ID, NAVER_CLIENT_SECRET); only signed-in HUB users can call it.
+// Cover search for Contents: Steam for games (no key) and the Naver image search API, which knows Korean
+// titles well. Naver keys stay here as secrets (NAVER_CLIENT_ID, NAVER_CLIENT_SECRET) and are optional;
+// only signed-in HUB users can call it.
 // { query, type } returns candidates; { image } fetches one picked image so the app can keep its own copy.
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -16,25 +17,45 @@ const MAX_IMAGE = 8 * 1024 * 1024;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-async function search(query: string, type: string) {
+type Item = { url: string; thumb: string; title: string; width: number; height: number; source: string };
+
+async function naver(query: string, type: string): Promise<Item[]> {
   const id = Deno.env.get("NAVER_CLIENT_ID");
   const secret = Deno.env.get("NAVER_CLIENT_SECRET");
-  if (!id || !secret) return json({ error: "not_configured" }, 503);
+  if (!id || !secret) return [];
   const term = `${query} ${HINTS[type] || HINTS.etc}`;
   const url = `https://openapi.naver.com/v1/search/image?query=${encodeURIComponent(term)}&display=30&sort=sim&filter=large`;
   const response = await fetch(url, { headers: { "X-Naver-Client-Id": id, "X-Naver-Client-Secret": secret } });
-  if (!response.ok) return json({ error: `naver_${response.status}` }, 502);
+  if (!response.ok) return [];
   const data = await response.json();
-  const items = (data.items || []).map((item: Record<string, string>) => ({
+  const items: Item[] = (data.items || []).map((item: Record<string, string>) => ({
     url: item.link,
     thumb: item.thumbnail,
     title: String(item.title || "").replace(/<[^>]+>/g, ""),
     width: Number(item.sizewidth) || 0,
     height: Number(item.sizeheight) || 0,
-  })).filter((item: { url: string }) => /^https?:\/\//.test(item.url));
+    source: "네이버",
+  })).filter((item: Item) => /^https?:\/\//.test(item.url));
   // Portrait images (posters, book covers) first, keeping Naver's order within each group.
-  const portrait = (item: { width: number; height: number }) => item.width && item.height >= item.width * 1.15;
-  return json({ items: [...items.filter(portrait), ...items.filter((item: { width: number; height: number }) => !portrait(item))] });
+  const portrait = (item: Item) => item.width && item.height >= item.width * 1.15;
+  return [...items.filter(portrait), ...items.filter((item) => !portrait(item))];
+}
+
+// Steam's store search needs no key and knows Korean game names; each game has a 600x900 portrait cover.
+async function steam(query: string): Promise<Item[]> {
+  const url = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(query)}&l=korean&cc=KR`;
+  const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 HUB cover search" } });
+  if (!response.ok) return [];
+  const data = await response.json();
+  return (data.items || []).slice(0, 6).filter((item: { id?: number }) => Number.isInteger(item.id)).map((item: { id: number; name?: string }) => {
+    const cover = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${item.id}/library_600x900.jpg`;
+    return { url: cover, thumb: cover, title: String(item.name || ""), width: 600, height: 900, source: "Steam" };
+  });
+}
+
+async function search(query: string, type: string) {
+  const lists = await Promise.allSettled([type === "game" ? steam(query) : Promise.resolve([]), naver(query, type)]);
+  return json({ items: lists.flatMap((result) => result.status === "fulfilled" ? result.value : []) });
 }
 
 async function image(link: string) {

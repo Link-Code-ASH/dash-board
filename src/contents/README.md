@@ -48,3 +48,7 @@ fetched directly, or through the `cover-search` function when the host blocks th
 ## Three parts (2026-12-12)
 
 The page is three lists: 출시 예정 (`status: "upcoming"`), 볼 것 · 해볼 것 (`status: "todo"`, new) and 리뷰 (`done`). Each list has a one-line quick add (type popover, title, Enter; 출시 예정 also takes a date, which shows in Flow through `flow.js`). Rows move forward with buttons; moving to 리뷰 sets today's date and opens the record, where stars, date and the one-line review are edited inline. Desktop shows the three lists side by side (two on top, 리뷰 full width below 1400px); phones use tabs. `todo` items never enter the archive numbering or stats. The stats block was removed.
+
+## Cover picker in the record (2026-12-12)
+
+Clicking the cover in an open record opens a picker under it: found candidates (searched as soon as a record without a cover opens), 구글에서 찾기, 붙여넣기 (reads the clipboard, works on phones) and 파일. A pick is applied at once, with 되돌리기. After 구글에서 찾기, coming back to the HUB tab reads the clipboard, so "이미지 복사" in Google is enough (no Ctrl+V); the editor's Google link does the same. The `cover-search` function now also returns Steam's portrait covers for games without any key; Naver stays optional.
