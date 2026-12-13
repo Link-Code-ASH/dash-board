@@ -20,11 +20,8 @@ export function imageFromTransfer(transfer) {
 // True while something being dragged could be an image (files, or a picture from another page).
 export const mayHoldImage = (transfer) => [...(transfer?.types || [])].some((type) => ["Files", "text/uri-list", "text/html"].includes(type));
 
-// Center-crop box that turns any picture into the 3:4 cover shape (small differences are left alone).
-export function coverCrop(width, height, ratio = 3 / 4) {
-  const current = width / height;
-  if (Math.abs(current - ratio) / ratio < 0.04) return { x: 0, y: 0, width, height };
-  return current > ratio
-    ? { x: Math.round((width - height * ratio) / 2), y: 0, width: Math.round(height * ratio), height }
-    : { x: 0, y: Math.round((height - width / ratio) / 2), width, height: Math.round(width / ratio) };
+// Size a picture is saved at: the whole picture, never cut, shrunk to fit within maxWidth x maxHeight.
+export function coverSize(width, height, maxWidth = 1280, maxHeight = 900) {
+  const scale = Math.min(1, maxWidth / width, maxHeight / height);
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }

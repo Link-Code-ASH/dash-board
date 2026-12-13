@@ -1,6 +1,6 @@
 import { accountClient, publishableKey, supabaseUrl } from "../accountSync.js";
 import { getCover, putCover } from "./storage.js";
-import { coverCrop } from "./intake.js";
+import { coverSize } from "./intake.js";
 import { downloadCover } from "./coverSearch.js";
 
 const BUCKET = "contents-covers";
@@ -66,19 +66,18 @@ export async function coverUrl(userId, id) {
   return url;
 }
 
-// Cuts any picked, pasted or dropped image to the 3:4 cover shape (from the centre) and shrinks it to a
-// light WebP, so covers fit their frame and stay small in Storage.
-export async function prepareCover(file, maxHeight = 900) {
+// Shrinks any picked, pasted or dropped image to a light WebP, keeping the whole picture (wide stills
+// stay wide), so covers stay small in Storage. The cover frame decides how it is shown.
+export async function prepareCover(file) {
   if (!/^image\/(png|jpeg|webp|gif|avif|bmp)$/.test(file.type)) throw new Error("PNG, JPG, WEBP, GIF 이미지만 사용할 수 있습니다.");
   const bitmap = await createImageBitmap(file);
-  const crop = coverCrop(bitmap.width, bitmap.height);
-  const scale = Math.min(1, maxHeight / crop.height, 675 / crop.width);
+  const size = coverSize(bitmap.width, bitmap.height);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(crop.width * scale);
-  canvas.height = Math.round(crop.height * scale);
-  canvas.getContext("2d").drawImage(bitmap, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+  canvas.width = size.width;
+  canvas.height = size.height;
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, size.width, size.height);
   bitmap.close?.();
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.86));
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
   if (!blob) throw new Error("이미지를 변환하지 못했습니다.");
   return blob;
 }

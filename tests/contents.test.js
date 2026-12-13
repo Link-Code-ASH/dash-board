@@ -222,8 +222,8 @@ test("Q&A reviews keep valid entries, number the archive and ask each built-in q
   assert.ok(questionPlan(item("x", { rating: 1.5 })).some((q) => q.includes("아쉬웠던")));
 });
 
-test("dropped or pasted pictures are read from files or from the page's image, and cropped to the cover shape", async () => {
-  const { imageFromTransfer, mayHoldImage, coverCrop } = await import("../src/contents/intake.js");
+test("dropped or pasted pictures are read from files or from the page's image, and kept whole when saved", async () => {
+  const { imageFromTransfer, mayHoldImage, coverSize } = await import("../src/contents/intake.js");
   const transfer = (data, files = []) => ({ files, types: Object.keys(data), getData: (type) => data[type] || "" });
   const file = { type: "image/png" };
   assert.deepEqual(imageFromTransfer(transfer({ "text/html": "<img src='https://x/a.jpg'>" }, [{ type: "text/plain" }, file])), { file });
@@ -236,9 +236,9 @@ test("dropped or pasted pictures are read from files or from the page's image, a
   assert.equal(imageFromTransfer(transfer({ "text/plain": "그냥 글자" })), null);
   assert.equal(imageFromTransfer(transfer({ "text/uri-list": "https://site/page" })), null, "a plain page link is not a picture");
   assert.ok(mayHoldImage({ types: ["Files"] }) && !mayHoldImage({ types: ["text/plain"] }));
-  assert.deepEqual(coverCrop(1200, 800), { x: 300, y: 0, width: 600, height: 800 }, "wide stills keep their middle");
-  assert.deepEqual(coverCrop(600, 1200), { x: 0, y: 200, width: 600, height: 800 });
-  assert.deepEqual(coverCrop(300, 400), { x: 0, y: 0, width: 300, height: 400 });
+  assert.deepEqual(coverSize(2560, 1080), { width: 1280, height: 540 }, "wide stills stay wide, only smaller");
+  assert.deepEqual(coverSize(600, 1200), { width: 450, height: 900 });
+  assert.deepEqual(coverSize(300, 400), { width: 300, height: 400 }, "small pictures are not enlarged");
 });
 
 test("titles split into upcoming, to-watch and reviewed parts; the to-watch list stays out of the archive", () => {

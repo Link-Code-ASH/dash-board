@@ -252,13 +252,13 @@ html body :is(#root .hub-app .ct-room, #root > .ct-layer) {
   & .ct-suggest-note { padding: 14px 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; text-align: center; }
   & .ct-suggest-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
   & .ct-suggest-item {
     position: relative;
     display: block;
-    aspect-ratio: 3 / 4;
+    aspect-ratio: 16 / 9;
     padding: 0;
     border: 1px solid var(--line);
     border-radius: 8px;
@@ -266,7 +266,7 @@ html body :is(#root .hub-app .ct-room, #root > .ct-layer) {
     background: #eef1f5;
     box-shadow: none;
     transition: translate 0.15s, box-shadow 0.15s;
-    & img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    & img { display: block; width: 100%; height: 100%; object-fit: contain; }
     & span {
       position: absolute;
       inset: auto 0 0;
@@ -287,6 +287,7 @@ html body :is(#root .hub-app .ct-room, #root > .ct-layer) {
   & .ct-cover-btn {
     position: relative;
     display: block;
+    width: 100%;
     padding: 0;
     border: 0;
     border-radius: 12px;
@@ -342,7 +343,7 @@ html body :is(#root .hub-app .ct-room, #root > .ct-layer) {
     border: 1px solid var(--line);
     border-radius: 12px;
     background: #fff;
-    & .ct-suggest-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    & .ct-suggest-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     & .ct-suggest-note { padding: 10px 0; }
   }
   & .ct-choices-tools {
@@ -770,8 +771,9 @@ html body :is(#root .hub-app .ct-room, #root > .ct-layer) {
   }
   & .ct-card {
     display: grid;
-    grid-template-columns: 84px minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 12px;
     align-items: stretch;
     width: 100%;
     padding: 14px;
@@ -789,12 +791,14 @@ html body :is(#root .hub-app .ct-room, #root > .ct-layer) {
     display: grid;
     place-items: center;
     width: 100%;
-    aspect-ratio: 3 / 4;
+    aspect-ratio: 16 / 9;
     border-radius: 8px;
     overflow: hidden;
     background: var(--soft);
     border: 1px solid #e8ebef;
-    & img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    & img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+    &.is-tall img { object-fit: contain; }
+    & img.ct-cover-fill { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(16px) saturate(1.1); opacity: 0.7; }
   }
   & .ct-cover-blank, & .ct-cover-empty {
     display: flex;
@@ -809,7 +813,7 @@ html body :is(#root .hub-app .ct-room, #root > .ct-layer) {
     text-align: center;
     & span { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; color: var(--muted); font-size: 11px; font-weight: 600 !important; line-height: 1.35; word-break: keep-all; }
   }
-  & .ct-cover-large { width: 220px; border-radius: 12px; box-shadow: 0 18px 36px -24px rgba(20, 30, 50, 0.55); }
+  & .ct-cover-large { width: 100%; border-radius: 12px; box-shadow: 0 18px 36px -24px rgba(20, 30, 50, 0.55); }
   & .ct-cover-large .ct-cover-blank span { font-size: 14px; }
   & .ct-card-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   & .ct-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1020,6 +1024,7 @@ html body :is(#root .hub-app .ct-room, #root > .ct-layer) {
   & .ct-drop {
     display: flex;
     justify-content: center;
+    width: 100%;
     padding: 0;
     border: 0;
     background: transparent;
@@ -1028,7 +1033,7 @@ html body :is(#root .hub-app .ct-room, #root > .ct-layer) {
     &:hover .ct-cover, &:focus-visible .ct-cover { box-shadow: 0 0 0 2px var(--ink); }
   }
   & .ct-cover-empty { border: 1px dashed #c9d0da; background: #fff; }
-  & .ct-suggest-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  & .ct-suggest-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   & .ct-form {
     display: flex;
     flex-direction: column;
@@ -1097,7 +1102,7 @@ html body #root .hub-app.hub-mobile .ct-room {
   & .ct-row-done span { display: inline; }
   & .ct-row .ct-row-done { border-color: var(--line); background: #fff; color: #1f8a4c; }
   & .ct-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  & .ct-card { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; padding: 12px; }
+  & .ct-card { grid-template-columns: 120px minmax(0, 1fr); align-items: start; gap: 14px; padding: 12px; }
 }
 
 html body #root > .ct-layer.ct-layer-mobile {
@@ -1111,18 +1116,18 @@ html body #root > .ct-layer.ct-layer-mobile {
     padding-bottom: env(safe-area-inset-bottom);
   }
   & .ct-record-side, & .ct-editor-side { padding: 44px 18px 20px; border-right: 0; border-bottom: 1px solid var(--line); }
-  & .ct-record-side { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 12px 16px; }
-  & .ct-record-side .ct-cover-large { width: 104px; border-radius: 10px; }
+  & .ct-record-side { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 12px 16px; }
+  & .ct-record-side .ct-cover-large { width: 100%; border-radius: 10px; }
   & .ct-record-side .ct-cover-btn { grid-column: 1; grid-row: 1; border-radius: 10px; }
   & .ct-record-side .ct-record-meta { grid-column: 2; grid-row: 1; }
   & .ct-record-side > .ct-drop-hint, & .ct-record-side > .ct-choices { grid-column: 1 / -1; }
   & .ct-record-side .ct-cover-cta { bottom: 6px; height: 24px; padding: 0 8px; font-size: 11px !important; opacity: 1; }
-  & .ct-choices .ct-suggest-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  & .ct-choices .ct-suggest-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   & .ct-choices-tools { grid-template-columns: auto auto auto 1fr; & > a { grid-column: auto; } & .ct-choices-again { justify-self: end; } }
   & .ct-record-meta { align-items: flex-start; text-align: left; & h2 { font-size: 19px !important; } }
   & .ct-record-score { justify-content: flex-start; }
   & .ct-record-side .ct-actions { grid-column: 1 / -1; }
-  & .ct-editor-side .ct-cover-large { width: 150px; }
+  & .ct-editor-side .ct-cover-large { width: min(100%, 300px); }
   & .ct-record-main, & .ct-form { padding: 20px 18px 28px; }
   & .ct-oneline { padding-right: 0; }
   & .ct-qa { max-height: none; }

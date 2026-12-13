@@ -67,11 +67,21 @@ function Stars({ rating, size = 14 }) {
   );
 }
 
+// Covers sit in a wide frame. A wide picture fills it; a tall or square one (an older poster) is shown
+// whole over a blurred copy of itself, so nothing important is cut off.
 function Cover({ item, url, className = "" }) {
   const Icon = typeIcons[item.type] || Shapes;
+  const [tall, setTall] = useState(false);
+  useEffect(() => { setTall(false); }, [url]);
   return (
-    <span className={`ct-cover ${className}`}>
-      {url ? <img src={url} alt="" draggable="false" /> : (
+    <span className={`ct-cover ${tall ? "is-tall" : ""} ${className}`}>
+      {url ? (
+        <>
+          {tall && <img className="ct-cover-fill" src={url} alt="" aria-hidden="true" draggable="false" />}
+          <img src={url} alt="" draggable="false"
+            onLoad={(event) => setTall(event.currentTarget.naturalHeight > event.currentTarget.naturalWidth * 0.75)} />
+        </>
+      ) : (
         <span className="ct-cover-blank"><Icon size={22} strokeWidth={1.5} /><span>{item.title || "표지"}</span></span>
       )}
     </span>

@@ -52,3 +52,7 @@ The page is three lists: 출시 예정 (`status: "upcoming"`), 볼 것 · 해볼
 ## Cover picker in the record (2026-12-12)
 
 Clicking the cover in an open record opens a picker under it: found candidates (searched as soon as a record without a cover opens), 구글에서 찾기, 붙여넣기 (reads the clipboard, works on phones) and 파일. A pick is applied at once, with 되돌리기. After 구글에서 찾기, coming back to the HUB tab reads the clipboard, so "이미지 복사" in Google is enough (no Ctrl+V); the editor's Google link does the same. The `cover-search` function now also returns Steam's portrait covers for games without any key; Naver stays optional.
+
+## Wide covers (2026-12-13)
+
+Covers are wide (16:9) everywhere. Saved images keep their whole picture (only shrunk to fit 1280x900, WebP 0.82), so wide stills are not cut. Tall or square pictures, including older 3:4 covers, show whole over a blurred copy of themselves. Cards show the cover on top on desktop and a wide thumbnail on the left on phones.
