@@ -2,21 +2,20 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHubRuntime } from "../hub/context.jsx";
 import {
-  ArrowRight, BookOpen, BookText, CalendarDays, Check, ChevronDown, Clapperboard, ClipboardPaste, ExternalLink, Gamepad2, Hourglass, ImagePlus,
+  BookOpen, BookText, CalendarDays, Check, ChevronDown, Clapperboard, ClipboardPaste, ExternalLink, Gamepad2, Hourglass, ImagePlus,
   ListTodo, MessageCircle, Minus, Pencil, Plus, RefreshCw, Search, Send, Shapes, Sparkles, Star, Trash2, Tv, Undo2, X,
 } from "lucide-react";
 import { useContents } from "./ContentsProvider.jsx";
 import {
-  PARTS, TYPES, archiveNumbers, backlogItems, collectionStats, dDayLabel, daysUntil, emptyItem, isTodo, isUpcoming, localDateKey,
+  TYPES, archiveNumbers, backlogItems, collectionStats, dDayLabel, daysUntil, emptyItem, isTodo, isUpcoming, localDateKey,
   typeLabel, uid, upcomingItems, visibleItems,
 } from "./model.js";
 import { awaitingAnswer, nextQuestion } from "./interview.js";
 import { coverUrl, imageFromUrl, naverSearch, prepareCover, proxyImage, saveCover } from "./cloud.js";
 import { imageFromTransfer, mayHoldImage } from "./intake.js";
 import { downloadCover, searchCovers } from "./coverSearch.js";
-import "./fonts.css";
 import "./contents.css";
-import "./magazine.css";
+import "./ott.css";
 
 const typeIcons = { webtoon: BookOpen, drama: Tv, movie: Clapperboard, anime: Sparkles, novel: BookText, game: Gamepad2, etc: Shapes };
 const SORTS = [{ id: "edited", label: "최근 수정" }, { id: "rating", label: "평점" }, { id: "title", label: "이름" }];
@@ -28,10 +27,14 @@ const answers = (item) => (item.dialogue || []).filter((entry) => entry.role ===
 // What a card shows under the title: the one-line review, else the latest answer from the Q&A.
 const excerpt = (item) => item.review || answers(item).at(-1)?.text || "";
 const WHO = { me: "나", claude: "Claude", guide: "질문" };
-// Magazine section kickers above each part's Korean name.
-const KICKERS = { upcoming: "02 · Coming Soon", todo: "03 · Reading List", done: "01 · The Reviews" };
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const NO_STORY = { cover: null, coverUrl: "" };
+// Cards without a picture get a soft gradient, always the same one for the same title.
+const GRADIENTS = ["#5b6cff,#a46bff", "#ff8a5b,#ffc35b", "#2bb6a3,#5bd1ff", "#ff5b8a,#ff9a5b", "#3f8cff,#53d6c5", "#8a6bff,#ff7eb3"];
+const tint = (id = "") => {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return `linear-gradient(135deg, ${GRADIENTS[hash % GRADIENTS.length]})`;
+};
+const NO_COVER = { cover: null, coverUrl: "" };
 const GOOGLE_HINTS = { movie: "영화 포스터", drama: "드라마 포스터", anime: "애니 포스터", webtoon: "웹툰", novel: "소설 표지", game: "게임 표지", etc: "포스터" };
 
 function useCover(item) {
@@ -94,104 +97,80 @@ function Cover({ item, url, className = "" }) {
   );
 }
 
-function RecordCard({ item, number, onOpen, featured = false }) {
+// A finished title in the review grid: a wide cover with its kind and score on it, then the one-liner.
+function ReviewTile({ item, number, onOpen }) {
   const url = useCover(item);
   const text = excerpt(item);
   const count = answers(item).length;
   return (
-    <button type="button" className={featured ? "ct-card is-featured" : "ct-card"} onClick={() => onOpen(item.id)} aria-label={`${item.title} 기록 열기`}>
-      <Cover item={item} url={url} />
-      <span className="ct-card-body">
-        <span className="ct-card-top">
-          <span className="ct-no">{recordNo(number)}</span>
-          <span className="ct-type">{typeLabel(item.type)}</span>
-        </span>
-        <strong className="ct-card-title">{item.title}</strong>
-        <span className="ct-card-score"><Stars rating={item.rating} size={14} /><b>{item.rating ? item.rating.toFixed(1) : "–"}</b></span>
-        <span className={text ? "ct-card-text" : "ct-card-text is-empty"}>{text || "아직 감상평이 없어요."}</span>
-        <span className="ct-card-foot">
-          <span><MessageCircle size={12} />문답 {count}</span>
-          <span>{editedOn(item)} 수정</span>
-        </span>
+    <button type="button" className="ox-tile" onClick={() => onOpen(item.id)} aria-label={`${item.title} 기록 열기`}>
+      <span className="ox-thumb">
+        <Cover item={item} url={url} />
+        <span className="ox-badge ox-type">{typeLabel(item.type)}</span>
+        {item.rating > 0 && <span className="ox-badge ox-score"><Star size={11} strokeWidth={0} fill="currentColor" />{item.rating.toFixed(1)}</span>}
       </span>
+      <strong>{item.title}</strong>
+      <small className={text ? "" : "is-empty"}>{text || "아직 감상평이 없어요."}</small>
+      <span className="ox-tile-foot">{recordNo(number)}{count ? ` · 문답 ${count}` : ""} · {editedOn(item)}</span>
     </button>
   );
 }
 
-// Bar widths for the cover's barcode, drawn from the issue's digits so it stays the same for the same issue.
-function barcodeBars(seed) {
-  const digits = `9${seed}`.padEnd(13, "7").slice(0, 13);
-  const bars = [1, 1, 1];
-  for (const digit of digits) bars.push(1 + (Number(digit) % 3), 1 + ((Number(digit) * 7) % 2), 1 + ((Number(digit) + 1) % 3), 1);
-  return [...bars, 1, 1, 1];
+function HeroImage({ item, active }) {
+  const url = useCover(item);
+  return url ? <img className={active ? "ox-hero-img is-on" : "ox-hero-img"} src={url} alt="" draggable="false" /> : null;
 }
 
-function Barcode({ seed, label }) {
-  let x = 0;
-  const rects = barcodeBars(seed).map((width, index) => {
-    const rect = index % 2 === 0 ? <rect key={index} x={x} y="0" width={width} height="34" /> : null;
-    x += width;
-    return rect;
-  });
+// The banner on top: the latest finished titles that have a picture take turns, like a streaming home page.
+function OttHero({ slides, onOpen, onAdd }) {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const key = slides.map((item) => item.id).join(",");
+  useEffect(() => { setIndex(0); }, [key]);
+  useEffect(() => {
+    if (slides.length < 2 || paused || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const timer = setInterval(() => setIndex((current) => (current + 1) % slides.length), 9000);
+    return () => clearInterval(timer);
+  }, [key, paused]);
+  const item = slides[index] || slides[0];
+  const url = useCover(item || NO_COVER);
+  const text = item ? excerpt(item) : "";
   return (
-    <span className="ct-mag-barcode" aria-hidden="true">
-      <svg viewBox={`0 0 ${x} 34`} preserveAspectRatio="none">{rects}</svg>
-      <small>{label}</small>
-    </span>
-  );
-}
-
-// The magazine cover: the latest review that has a picture fills it, under the nameplate, with cover lines
-// for what is coming and what is waiting, and a barcode. Clicking a line opens that title.
-function MagazineCover({ story, issue, stats, coming, backlog, onOpen }) {
-  const url = useCover(story || NO_STORY);
-  const now = new Date();
-  const text = story ? excerpt(story) : "";
-  return (
-    <section className={url ? "ct-mag has-photo" : "ct-mag"} aria-label="이번 호 표지">
-      {url && <img className="ct-mag-photo" src={url} alt="" draggable="false" />}
-      <div className="ct-mag-top">
-        <span>My Culture Archive</span>
-        <span className="ct-issue">{MONTHS[now.getMonth()]} {now.getFullYear()} · Issue {issue}</span>
-      </div>
-      <h1 className="ct-mag-name">Contents</h1>
-      <p className="ct-mag-tag">보고, 읽고, 플레이한 모든 것의 기록</p>
-      <ul className="ct-mag-lines">
-        <li className="ct-mag-count"><span>Inside</span><strong><b>{stats.total}</b>편의 리뷰</strong></li>
-        {coming.slice(0, 2).map((item) => (
-          <li key={item.id}>
-            <button type="button" onClick={() => onOpen(item.id)}>
-              <span>Coming Soon</span>
-              <strong>{item.title}</strong>
-              <em>{item.releaseDate ? `${dotted(item.releaseDate).slice(5)} · ${dDayLabel(daysUntil(item.releaseDate))}` : "출시일 미정"}</em>
-            </button>
-          </li>
-        ))}
-        {backlog.length > 0 && (
-          <li>
-            <button type="button" onClick={() => onOpen(backlog[0].id)}>
-              <span>Reading List</span>
-              <strong>{backlog[0].title}</strong>
-              <em>{backlog.length > 1 ? `외 ${backlog.length - 1}편이 기다려요` : "다음에 볼 작품"}</em>
-            </button>
-          </li>
-        )}
-      </ul>
-      {story ? (
-        <button type="button" className="ct-mag-story" onClick={() => onOpen(story.id)} aria-label={`${story.title} 기록 열기`}>
-          <span className="ct-mag-kicker">Cover Story · {typeLabel(story.type)}</span>
-          <strong>{story.title}</strong>
-          {text && <q>{text}</q>}
-          <span className="ct-mag-score"><Stars rating={story.rating} size={17} /><b>{story.rating ? story.rating.toFixed(1) : "–"}</b></span>
-        </button>
+    <section className={url ? "ox-hero has-photo" : "ox-hero"} style={{ "--g": tint(item?.id) }} aria-label="최근 다 본 작품"
+      onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}>
+      {slides.map((slide, at) => <HeroImage key={slide.id} item={slide} active={at === index} />)}
+      {item ? (
+        <div className="ox-hero-copy" key={item.id}>
+          <span className="ox-pill">{index === 0 ? "최근 다 본 작품" : "다 본 작품"} · {typeLabel(item.type)}</span>
+          <h1>{item.title}</h1>
+          {text && <p>“{text}”</p>}
+          <div className="ox-hero-meta">
+            <Stars rating={item.rating} size={17} />
+            <b>{item.rating ? item.rating.toFixed(1) : "평가 전"}</b>
+            {item.date && <span>{dotted(item.date)} 완료</span>}
+          </div>
+          <div className="ox-hero-btns">
+            <button type="button" className="ox-primary" onClick={() => onOpen(item.id)}><Pencil size={16} />리뷰 이어 쓰기</button>
+            <button type="button" onClick={onAdd}><Plus size={17} />다 본 작품 추가</button>
+          </div>
+        </div>
       ) : (
-        <div className="ct-mag-story">
-          <span className="ct-mag-kicker">Cover Story</span>
-          <strong>첫 리뷰를 기다리는 중</strong>
-          <q>다 본 작품을 리뷰에 적으면 이 표지에 실려요.</q>
+        <div className="ox-hero-copy">
+          <span className="ox-pill">나만의 OTT</span>
+          <h1>첫 리뷰를 기다리는 중</h1>
+          <p>다 본 작품을 적으면 표지가 여기에 크게 걸려요.</p>
+          <div className="ox-hero-btns">
+            <button type="button" className="ox-primary" onClick={onAdd}><Plus size={17} />다 본 작품 추가</button>
+          </div>
         </div>
       )}
-      <Barcode seed={`${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${issue}`} label={`No.${issue} · ${dotted(localDateKey())}`} />
+      {slides.length > 1 && (
+        <div className="ox-hero-dots" role="tablist" aria-label="배너 넘기기">
+          {slides.map((slide, at) => (
+            <button key={slide.id} type="button" role="tab" aria-selected={at === index} aria-label={slide.title} onClick={() => setIndex(at)} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -235,11 +214,12 @@ const writeType = (part, type) => {
 };
 
 // One line to add a title: pick the kind, type the name, press Enter. Upcoming titles also take a date.
-function QuickAdd({ part, onAdd }) {
+function QuickAdd({ part, onAdd, inputRef: givenRef = null }) {
   const [title, setTitle] = useState("");
   const [type, setType] = useState(() => readType(part));
   const [date, setDate] = useState("");
-  const inputRef = useRef(null);
+  const ownRef = useRef(null);
+  const inputRef = givenRef || ownRef;
   const pick = (next) => { setType(next); writeType(part, next); inputRef.current?.focus(); };
   const submit = (event) => {
     event.preventDefault();
@@ -249,7 +229,7 @@ function QuickAdd({ part, onAdd }) {
     setDate("");
     inputRef.current?.focus();
   };
-  const placeholder = { upcoming: "기다리는 작품", todo: "보고 싶은 작품", done: "다 본 작품" }[part];
+  const placeholder = { upcoming: "기다리는 작품 추가", todo: "보고 싶은 작품 추가", done: "다 본 작품 추가" }[part];
   return (
     <form className={`ct-quick ct-quick-${part}`} onSubmit={submit}>
       <TypePick value={type} onChange={pick} />
@@ -266,58 +246,68 @@ function QuickAdd({ part, onAdd }) {
   );
 }
 
-function UpcomingRow({ item, onOpen, onMove }) {
-  const days = daysUntil(item.releaseDate);
+// A titled row of the page: the name, a count, an optional hint, and tools on the right.
+function Shelf({ id, title, count, hint, tools = null, className = "", children }) {
   return (
-    <div className={`ct-row${days !== null && days <= 0 ? " is-out" : ""}`}>
-      <button type="button" className="ct-row-main" onClick={() => onOpen(item.id)}>
-        <span className="ct-row-date">
-          <b>{item.releaseDate ? dotted(item.releaseDate).slice(5) : "미정"}</b>
-          {item.releaseDate && <span className="ct-dday">{dDayLabel(days)}</span>}
-        </span>
-        <span className="ct-row-body">
-          <strong>{item.title}</strong>
-          <span>{typeLabel(item.type)}{item.releaseDate ? ` · ${item.releaseDate.slice(0, 4)}` : " · 출시일 미정"}</span>
-        </span>
-      </button>
-      <span className="ct-row-actions">
-        <button type="button" onClick={() => onMove(item, "todo")} title="볼 것으로 옮기기" aria-label={`${item.title} 볼 것으로 옮기기`}><ArrowRight size={15} /></button>
-        <button type="button" onClick={() => onMove(item, "done")} title="다 봤어요 (리뷰로)" aria-label={`${item.title} 다 봤어요`}><Check size={15} /></button>
-      </span>
-    </div>
-  );
-}
-
-function TodoRow({ item, index, onOpen, onMove }) {
-  return (
-    <div className="ct-row">
-      <button type="button" className="ct-row-main" onClick={() => onOpen(item.id)}>
-        <span className="ct-row-num">{String(index + 1).padStart(2, "0")}</span>
-        <span className="ct-row-body">
-          <strong>{item.title}</strong>
-          <span>{item.review ? `${typeLabel(item.type)} · ${item.review}` : typeLabel(item.type)}</span>
-        </span>
-      </button>
-      <span className="ct-row-actions">
-        <button type="button" className="ct-row-done" onClick={() => onMove(item, "done")} title="다 봤어요 (리뷰로)" aria-label={`${item.title} 다 봤어요`}><Check size={15} /><span>다 봤어요</span></button>
-      </span>
-    </div>
-  );
-}
-
-function Panel({ part, count, icon: Icon, hint, children, extra = null }) {
-  return (
-    <section className={`ct-panel ct-panel-${part}`} aria-label={PARTS.find((entry) => entry.id === part).label}>
-      <div className="ct-panel-head">
-        <div className="ct-panel-title">
-          <span className="ct-kicker">{KICKERS[part]}</span>
-          <h2><Icon size={16} strokeWidth={2} />{PARTS.find((entry) => entry.id === part).label}<b>{count}</b></h2>
-        </div>
-        {extra}
+    <section className={`ox-row ox-row-${id} ${className}`} aria-label={title}>
+      <div className="ox-row-head">
+        <h2>{title}{count !== undefined && <span>{count}</span>}{hint && <em>{hint}</em>}</h2>
+        {tools}
       </div>
-      {hint && <p className="ct-panel-hint">{hint}</p>}
       {children}
     </section>
+  );
+}
+
+// An upcoming title: the D-day big on a gradient (or its cover), with moves to the wish list or reviews.
+function SoonCard({ item, onOpen, onMove }) {
+  const url = useCover(item);
+  const days = daysUntil(item.releaseDate);
+  return (
+    <div className={`ox-soon${url ? " has-photo" : ""}${days !== null && days <= 0 ? " is-out" : ""}`} style={{ "--g": tint(item.id) }}>
+      {url && <img className="ox-soon-img" src={url} alt="" draggable="false" />}
+      <button type="button" className="ox-soon-main" onClick={() => onOpen(item.id)} aria-label={`${item.title} 열기`}>
+        <span className="ox-dday">{dDayLabel(days)}</span>
+        <strong>{item.title}</strong>
+        <small>{typeLabel(item.type)} · {item.releaseDate ? dotted(item.releaseDate) : "출시일 미정"}</small>
+      </button>
+      <span className="ox-soon-actions">
+        <button type="button" onClick={() => onMove(item, "todo")} title="찜한 작품으로 옮기기" aria-label={`${item.title} 찜한 작품으로 옮기기`}><ListTodo size={15} /></button>
+        <button type="button" onClick={() => onMove(item, "done")} title="다 봤어요 (리뷰로)" aria-label={`${item.title} 다 봤어요`}><Check size={15} /></button>
+      </span>
+      {item.releaseDate && <span className="ox-flow"><CalendarDays size={12} />Flow</span>}
+    </div>
+  );
+}
+
+// A title on the wish list: a small cover (or its first letter on a gradient), and one button to finish it.
+function WantRow({ item, onOpen, onMove }) {
+  const url = useCover(item);
+  return (
+    <div className="ox-want">
+      <button type="button" className="ox-want-main" onClick={() => onOpen(item.id)}>
+        <span className="ox-art" style={{ "--g": tint(item.id) }}>{url ? <img src={url} alt="" draggable="false" /> : item.title.slice(0, 1)}</span>
+        <span className="ox-want-body">
+          <strong>{item.title}</strong>
+          <small>{item.review ? `${typeLabel(item.type)} · ${item.review}` : typeLabel(item.type)}</small>
+        </span>
+      </button>
+      <button type="button" className="ox-want-done" onClick={() => onMove(item, "done")} aria-label={`${item.title} 다 봤어요`}><Check size={14} /><span>다 봤어요</span></button>
+    </div>
+  );
+}
+
+function RankRow({ item, rank, onOpen }) {
+  const url = useCover(item);
+  return (
+    <button type="button" className="ox-rank" onClick={() => onOpen(item.id)} aria-label={`${rank}위 ${item.title} 열기`}>
+      <strong>{rank}</strong>
+      <Cover item={item} url={url} />
+      <span className="ox-rank-body">
+        <b>{item.title}</b>
+        <small>{typeLabel(item.type)} · <Star size={11} strokeWidth={0} fill="currentColor" /> {item.rating.toFixed(1)}</small>
+      </span>
+    </button>
   );
 }
 
@@ -857,7 +847,6 @@ export default function Contents({ route }) {
   const [type, setType] = useState("all");
   const [sort, setSort] = useState("edited");
   const [query, setQuery] = useState("");
-  const [tab, setTab] = useState("done");
   const [openId, setOpenId] = useState(null);
   const [editing, setEditing] = useState(null);
   const stats = useMemo(() => collectionStats(items), [items]);
@@ -865,12 +854,20 @@ export default function Contents({ route }) {
   const coming = useMemo(() => upcomingItems(items, { type, query }), [items, type, query]);
   const backlog = useMemo(() => backlogItems(items, { type, query }), [items, type, query]);
   const numbers = useMemo(() => archiveNumbers(items), [items]);
-  // The cover story: the most recently edited review that has a picture, else the latest review.
-  const story = useMemo(() => {
+  const doneInput = useRef(null);
+  // The banner: up to three recently edited reviews that have a picture, else the latest review.
+  const slides = useMemo(() => {
     const reviews = visibleItems(items, { sort: "edited" });
-    return reviews.find((item) => item.cover || item.coverUrl) || reviews[0] || null;
+    const pictured = reviews.filter((item) => item.cover || item.coverUrl).slice(0, 3);
+    return pictured.length ? pictured : reviews.slice(0, 1);
   }, [items]);
-  const issue = String(stats.total).padStart(3, "0");
+  // Best rated first; equal scores keep the most recently edited first.
+  const best = useMemo(() => shown.filter((item) => item.rating > 0)
+    .sort((a, b) => b.rating - a.rating || String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""))).slice(0, 3), [shown]);
+  const focusAdd = () => {
+    doneInput.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    doneInput.current?.focus({ preventScroll: true });
+  };
   // Flow's release chips open a title here via #/contents/item:<id>.
   useEffect(() => {
     const target = route?.section?.match(/^item:(.+)$/)?.[1];
@@ -910,91 +907,69 @@ export default function Contents({ route }) {
   };
 
   const filtering = type !== "all" || query.trim();
-  const panels = {
-    upcoming: (
-      <Panel key="upcoming" part="upcoming" count={coming.length} icon={Hourglass}>
-        <QuickAdd part="upcoming" onAdd={(value) => add("upcoming", value)} />
-        {coming.length ? (
-          <div className="ct-rows">{coming.map((item) => <UpcomingRow key={item.id} item={item} onOpen={setOpenId} onMove={move} />)}</div>
-        ) : <p className="ct-panel-empty">{filtering ? "조건에 맞는 작품이 없어요." : "출시일을 넣으면 Flow 일정에 자동으로 떠요."}</p>}
-      </Panel>
-    ),
-    todo: (
-      <Panel key="todo" part="todo" count={backlog.length} icon={ListTodo}>
-        <QuickAdd part="todo" onAdd={(value) => add("todo", value)} />
-        {backlog.length ? (
-          <div className="ct-rows">{backlog.map((item, index) => <TodoRow key={item.id} item={item} index={index} onOpen={setOpenId} onMove={move} />)}</div>
-        ) : <p className="ct-panel-empty">{filtering ? "조건에 맞는 작품이 없어요." : "보고 싶은 작품을 제목만 적어 두세요."}</p>}
-      </Panel>
-    ),
-    done: (
-      <Panel key="done" part="done" count={shown.length} icon={Star}
-        extra={(
-          <div className="ct-sort" role="group" aria-label="정렬">
-            {SORTS.map((entry) => (
-              <button key={entry.id} type="button" aria-pressed={sort === entry.id} onClick={() => setSort(entry.id)}>{entry.label}</button>
-            ))}
-          </div>
-        )}>
-        <QuickAdd part="done" onAdd={(value) => add("done", value)} />
-        {shown.length ? (
-          <div className="ct-cards">
-            {shown.map((item, index) => <RecordCard key={item.id} item={item} number={numbers.get(item.id)} onOpen={setOpenId} featured={index === 0 && item.id !== story?.id} />)}
-          </div>
-        ) : <p className="ct-panel-empty">{filtering ? "조건에 맞는 기록이 없어요." : "다 본 작품을 적으면 별점과 한 줄 평을 바로 남길 수 있어요."}</p>}
-      </Panel>
-    ),
-  };
+  const none = (text) => <p className="ox-empty">{filtering ? "조건에 맞는 작품이 없어요." : text}</p>;
 
   return (
-    <div className="ct-room">
-      <header className="ct-head">
-        <MagazineCover story={story} issue={issue} stats={stats} coming={upcomingItems(items)} backlog={backlogItems(items)} onOpen={setOpenId} />
-        <div className="ct-mag-bar">
-          <span className="ct-mag-bar-label">In This Issue</span>
-          <div className="ct-filters" role="tablist" aria-label="종류">
-            <button type="button" role="tab" aria-selected={type === "all"} onClick={() => setType("all")}>전체</button>
-            {TYPES.filter((entry) => stats.counts[entry.id] || type === entry.id).map((entry) => {
-              const Icon = typeIcons[entry.id];
-              return (
-                <button key={entry.id} type="button" role="tab" aria-selected={type === entry.id} onClick={() => setType(type === entry.id ? "all" : entry.id)}>
-                  <Icon size={14} strokeWidth={1.8} />{entry.label}<b>{stats.counts[entry.id]}</b>
-                </button>
-              );
-            })}
-          </div>
-          <label className="ct-search">
-            <Search size={15} />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="검색" aria-label="제목, 메모, 한 줄 평 검색" />
-          </label>
+    <div className="ct-room ct-ott">
+      <OttHero slides={slides} onOpen={setOpenId} onAdd={focusAdd} />
+      <nav className="ox-chips" aria-label="종류와 검색">
+        <div className="ct-filters" role="tablist" aria-label="종류">
+          <button type="button" role="tab" aria-selected={type === "all"} onClick={() => setType("all")}>전체</button>
+          {TYPES.filter((entry) => stats.counts[entry.id] || type === entry.id).map((entry) => {
+            const Icon = typeIcons[entry.id];
+            return (
+              <button key={entry.id} type="button" role="tab" aria-selected={type === entry.id} onClick={() => setType(type === entry.id ? "all" : entry.id)}>
+                <Icon size={14} strokeWidth={1.8} />{entry.label}<b>{stats.counts[entry.id]}</b>
+              </button>
+            );
+          })}
         </div>
-      </header>
+        <label className="ct-search">
+          <Search size={15} />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="검색" aria-label="제목, 메모, 한 줄 평 검색" />
+        </label>
+      </nav>
 
       {!ready ? (
         <p className="ct-status" role="status">{status}</p>
-      ) : mobile ? (
-        <>
-          <div className="ct-tabs" role="tablist" aria-label="Contents 구역">
-            {PARTS.map((part) => (
-              <button key={part.id} type="button" role="tab" aria-selected={tab === part.id} onClick={() => setTab(part.id)}>
-                {part.id === "todo" ? "볼 것" : part.label}<b>{{ upcoming: coming.length, todo: backlog.length, done: shown.length }[part.id]}</b>
-              </button>
-            ))}
-          </div>
-          {panels[tab]}
-        </>
       ) : (
-        <div className="ct-board">
-          <div className="ct-main">{panels.done}</div>
-          <aside className="ct-aside">{panels.upcoming}{panels.todo}</aside>
-        </div>
-      )}
-      {ready && (
-        <footer className="ct-folio">
-          <span>Contents</span>
-          <span className="ct-sync">{status}</span>
-          <span>Issue {issue}</span>
-        </footer>
+        <>
+          <Shelf id="upcoming" title="곧 나와요" count={coming.length} hint={mobile ? "" : "출시일은 Flow 일정에도 떠요"}
+            tools={<QuickAdd part="upcoming" onAdd={(value) => add("upcoming", value)} />}>
+            {coming.length ? (
+              <div className="ox-scroll">{coming.map((item) => <SoonCard key={item.id} item={item} onOpen={setOpenId} onMove={move} />)}</div>
+            ) : none("기다리는 작품과 출시일을 넣으면 D-day 카드가 생기고 Flow 일정에도 떠요.")}
+          </Shelf>
+
+          <div className="ox-split">
+            <Shelf id="todo" title="찜한 작품" count={backlog.length} className="ox-box">
+              {backlog.length ? (
+                <div className="ox-list">{backlog.map((item) => <WantRow key={item.id} item={item} onOpen={setOpenId} onMove={move} />)}</div>
+              ) : none("보고 싶은 작품을 제목만 적어 두세요.")}
+              <QuickAdd part="todo" onAdd={(value) => add("todo", value)} />
+            </Shelf>
+            <Shelf id="best" title="별점 TOP 3" className="ox-box">
+              {best.length ? (
+                <div className="ox-list">{best.map((item, index) => <RankRow key={item.id} item={item} rank={index + 1} onOpen={setOpenId} />)}</div>
+              ) : none("리뷰에 별점을 매기면 여기에 순위가 생겨요.")}
+            </Shelf>
+          </div>
+
+          <Shelf id="done" title="내 리뷰" count={shown.length}
+            hint={(
+              <span className="ct-sort" role="group" aria-label="정렬">
+                {SORTS.map((entry) => (
+                  <button key={entry.id} type="button" aria-pressed={sort === entry.id} onClick={() => setSort(entry.id)}>{entry.label}</button>
+                ))}
+              </span>
+            )}
+            tools={<QuickAdd part="done" inputRef={doneInput} onAdd={(value) => add("done", value)} />}>
+            {shown.length ? (
+              <div className="ox-grid">{shown.map((item) => <ReviewTile key={item.id} item={item} number={numbers.get(item.id)} onOpen={setOpenId} />)}</div>
+            ) : none("다 본 작품을 적으면 별점과 한 줄 평을 바로 남길 수 있어요.")}
+          </Shelf>
+          <p className="ox-foot ct-sync">{status}</p>
+        </>
       )}
 
       {opened && !editing && (

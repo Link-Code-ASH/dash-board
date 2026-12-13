@@ -57,8 +57,14 @@ Clicking the cover in an open record opens a picker under it: found candidates (
 
 Covers are wide (16:9) everywhere. Saved images keep their whole picture (only shrunk to fit 1280x900, WebP 0.82), so wide stills are not cut. Tall or square pictures, including older 3:4 covers, show whole over a blurred copy of themselves. Cards show the cover on top on desktop and a wide thumbnail on the left on phones.
 
-## Magazine edition (2026-12-13)
+## 나만의 OTT layout (2026-12-13)
 
-The page is styled as a printed culture magazine (`magazine.css`, loaded after `contents.css`): a large Playfair Display nameplate with an issue line (No. = item count, date, weekday), a summary line between rules, section kickers (The Reviews / Coming Soon / Reading List), serif Korean type (Noto Serif KR), column rules between review cards, the newest review as a full-width Cover Story with a pull quote, and Coming Soon + Reading List in a right sidebar on wide screens (stacked under 1100px). The record window uses the same paper, serif title and kicker headings. Fonts come from `@fontsource` (woff2 only) via `fonts.css`, so they load only with the Contents chunk. Overrides must use the same `:is(#root .hub-app .ct-room, #root > .ct-layer)` wrapper as `contents.css` to win.
+The magazine look (Playfair/serif fonts, cover page) was retired because it did not match HUB's light tone. The page is now a streaming-style home (`ott.css`, rules under `.ct-room.ct-ott`):
 
-Cover page (2026-12-13, second pass): the masthead is now a full-bleed magazine cover (`MagazineCover`). The most recently edited review with a picture is the photo and the Cover Story (title, one-line review as a quote, stars); the nameplate is sized in container units to span the cover; cover lines on the right show the review count, the next two Coming Soon titles and the first Reading List title (each opens its record); a barcode is drawn from the issue number. Without any picture the cover is dark ink. Filters and search sit in an "In This Issue" bar under it. The in-list feature spread is skipped when its title is already the cover story. Sections carry numbered kickers, a vertical spine runs down the left margin of the board, and a page folio closes the page.
+- **Banner** (`OttHero`): up to three recently edited reviews that have a picture take turns (9 s, paused on hover, off with reduced motion; dots switch). It shows kind, title, one-line review, stars and the finished date, with "리뷰 이어 쓰기" (opens the record) and "다 본 작품 추가" (focuses the review quick add). With no picture it uses the latest review on a gradient; with no reviews it shows an empty state.
+- **Kind chips + search** under the banner.
+- **곧 나와요**: upcoming titles as sideways D-day cards (cover if any, else a gradient picked from the id), with buttons to move to 찜한 작품 or to reviews, and a Flow chip when a date is set.
+- **찜한 작품** (status `todo`) and **별점 TOP 3** (from the filtered reviews) in two white boxes.
+- **내 리뷰**: every review as a grid of wide covers with kind and score badges, sort chips beside the title.
+
+Each part keeps its one-line quick add (in the row head, or at the bottom of the 찜한 작품 box). The record and editor windows use the plain `contents.css` styles.

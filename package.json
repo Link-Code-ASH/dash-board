@@ -11,8 +11,6 @@
   },
   "dependencies": {
     "@emoji-mart/data": "1.2.1",
-    "@fontsource/noto-serif-kr": "^5.3.2",
-    "@fontsource/playfair-display": "^5.3.1",
     "@supabase/supabase-js": "2.117.0",
     "@tiptap/core": "3.31.4",
     "@tiptap/extension-image": "3.31.4",
