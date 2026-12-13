@@ -29,8 +29,9 @@ const answers = (item) => (item.dialogue || []).filter((entry) => entry.role ===
 const excerpt = (item) => item.review || answers(item).at(-1)?.text || "";
 const WHO = { me: "나", claude: "Claude", guide: "질문" };
 // Magazine section kickers above each part's Korean name.
-const KICKERS = { upcoming: "Coming Soon", todo: "Reading List", done: "The Reviews" };
-const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const KICKERS = { upcoming: "02 · Coming Soon", todo: "03 · Reading List", done: "01 · The Reviews" };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const NO_STORY = { cover: null, coverUrl: "" };
 const GOOGLE_HINTS = { movie: "영화 포스터", drama: "드라마 포스터", anime: "애니 포스터", webtoon: "웹툰", novel: "소설 표지", game: "게임 표지", etc: "포스터" };
 
 function useCover(item) {
@@ -114,6 +115,84 @@ function RecordCard({ item, number, onOpen, featured = false }) {
         </span>
       </span>
     </button>
+  );
+}
+
+// Bar widths for the cover's barcode, drawn from the issue's digits so it stays the same for the same issue.
+function barcodeBars(seed) {
+  const digits = `9${seed}`.padEnd(13, "7").slice(0, 13);
+  const bars = [1, 1, 1];
+  for (const digit of digits) bars.push(1 + (Number(digit) % 3), 1 + ((Number(digit) * 7) % 2), 1 + ((Number(digit) + 1) % 3), 1);
+  return [...bars, 1, 1, 1];
+}
+
+function Barcode({ seed, label }) {
+  let x = 0;
+  const rects = barcodeBars(seed).map((width, index) => {
+    const rect = index % 2 === 0 ? <rect key={index} x={x} y="0" width={width} height="34" /> : null;
+    x += width;
+    return rect;
+  });
+  return (
+    <span className="ct-mag-barcode" aria-hidden="true">
+      <svg viewBox={`0 0 ${x} 34`} preserveAspectRatio="none">{rects}</svg>
+      <small>{label}</small>
+    </span>
+  );
+}
+
+// The magazine cover: the latest review that has a picture fills it, under the nameplate, with cover lines
+// for what is coming and what is waiting, and a barcode. Clicking a line opens that title.
+function MagazineCover({ story, issue, stats, coming, backlog, onOpen }) {
+  const url = useCover(story || NO_STORY);
+  const now = new Date();
+  const text = story ? excerpt(story) : "";
+  return (
+    <section className={url ? "ct-mag has-photo" : "ct-mag"} aria-label="이번 호 표지">
+      {url && <img className="ct-mag-photo" src={url} alt="" draggable="false" />}
+      <div className="ct-mag-top">
+        <span>My Culture Archive</span>
+        <span className="ct-issue">{MONTHS[now.getMonth()]} {now.getFullYear()} · Issue {issue}</span>
+      </div>
+      <h1 className="ct-mag-name">Contents</h1>
+      <p className="ct-mag-tag">보고, 읽고, 플레이한 모든 것의 기록</p>
+      <ul className="ct-mag-lines">
+        <li className="ct-mag-count"><span>Inside</span><strong><b>{stats.total}</b>편의 리뷰</strong></li>
+        {coming.slice(0, 2).map((item) => (
+          <li key={item.id}>
+            <button type="button" onClick={() => onOpen(item.id)}>
+              <span>Coming Soon</span>
+              <strong>{item.title}</strong>
+              <em>{item.releaseDate ? `${dotted(item.releaseDate).slice(5)} · ${dDayLabel(daysUntil(item.releaseDate))}` : "출시일 미정"}</em>
+            </button>
+          </li>
+        ))}
+        {backlog.length > 0 && (
+          <li>
+            <button type="button" onClick={() => onOpen(backlog[0].id)}>
+              <span>Reading List</span>
+              <strong>{backlog[0].title}</strong>
+              <em>{backlog.length > 1 ? `외 ${backlog.length - 1}편이 기다려요` : "다음에 볼 작품"}</em>
+            </button>
+          </li>
+        )}
+      </ul>
+      {story ? (
+        <button type="button" className="ct-mag-story" onClick={() => onOpen(story.id)} aria-label={`${story.title} 기록 열기`}>
+          <span className="ct-mag-kicker">Cover Story · {typeLabel(story.type)}</span>
+          <strong>{story.title}</strong>
+          {text && <q>{text}</q>}
+          <span className="ct-mag-score"><Stars rating={story.rating} size={17} /><b>{story.rating ? story.rating.toFixed(1) : "–"}</b></span>
+        </button>
+      ) : (
+        <div className="ct-mag-story">
+          <span className="ct-mag-kicker">Cover Story</span>
+          <strong>첫 리뷰를 기다리는 중</strong>
+          <q>다 본 작품을 리뷰에 적으면 이 표지에 실려요.</q>
+        </div>
+      )}
+      <Barcode seed={`${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${issue}`} label={`No.${issue} · ${dotted(localDateKey())}`} />
+    </section>
   );
 }
 
@@ -782,11 +861,16 @@ export default function Contents({ route }) {
   const [openId, setOpenId] = useState(null);
   const [editing, setEditing] = useState(null);
   const stats = useMemo(() => collectionStats(items), [items]);
-  const today = localDateKey();
   const shown = useMemo(() => visibleItems(items, { type, sort, query }), [items, type, sort, query]);
   const coming = useMemo(() => upcomingItems(items, { type, query }), [items, type, query]);
   const backlog = useMemo(() => backlogItems(items, { type, query }), [items, type, query]);
   const numbers = useMemo(() => archiveNumbers(items), [items]);
+  // The cover story: the most recently edited review that has a picture, else the latest review.
+  const story = useMemo(() => {
+    const reviews = visibleItems(items, { sort: "edited" });
+    return reviews.find((item) => item.cover || item.coverUrl) || reviews[0] || null;
+  }, [items]);
+  const issue = String(stats.total).padStart(3, "0");
   // Flow's release chips open a title here via #/contents/item:<id>.
   useEffect(() => {
     const target = route?.section?.match(/^item:(.+)$/)?.[1];
@@ -855,7 +939,7 @@ export default function Contents({ route }) {
         <QuickAdd part="done" onAdd={(value) => add("done", value)} />
         {shown.length ? (
           <div className="ct-cards">
-            {shown.map((item, index) => <RecordCard key={item.id} item={item} number={numbers.get(item.id)} onOpen={setOpenId} featured={index === 0} />)}
+            {shown.map((item, index) => <RecordCard key={item.id} item={item} number={numbers.get(item.id)} onOpen={setOpenId} featured={index === 0 && item.id !== story?.id} />)}
           </div>
         ) : <p className="ct-panel-empty">{filtering ? "조건에 맞는 기록이 없어요." : "다 본 작품을 적으면 별점과 한 줄 평을 바로 남길 수 있어요."}</p>}
       </Panel>
@@ -865,30 +949,26 @@ export default function Contents({ route }) {
   return (
     <div className="ct-room">
       <header className="ct-head">
-        <div className="ct-mast-top">
-          <span>My Culture Archive</span>
-          <span className="ct-issue">No.{String(stats.total).padStart(3, "0")} · {dotted(today)} {WEEKDAYS[new Date().getDay()]}</span>
+        <MagazineCover story={story} issue={issue} stats={stats} coming={upcomingItems(items)} backlog={backlogItems(items)} onOpen={setOpenId} />
+        <div className="ct-mag-bar">
+          <span className="ct-mag-bar-label">In This Issue</span>
+          <div className="ct-filters" role="tablist" aria-label="종류">
+            <button type="button" role="tab" aria-selected={type === "all"} onClick={() => setType("all")}>전체</button>
+            {TYPES.filter((entry) => stats.counts[entry.id] || type === entry.id).map((entry) => {
+              const Icon = typeIcons[entry.id];
+              return (
+                <button key={entry.id} type="button" role="tab" aria-selected={type === entry.id} onClick={() => setType(type === entry.id ? "all" : entry.id)}>
+                  <Icon size={14} strokeWidth={1.8} />{entry.label}<b>{stats.counts[entry.id]}</b>
+                </button>
+              );
+            })}
+          </div>
           <label className="ct-search">
             <Search size={15} />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="검색" aria-label="제목, 메모, 한 줄 평 검색" />
           </label>
         </div>
-        <div className="ct-head-title">
-          <h1>Contents</h1>
-          <p>리뷰 {stats.total}편 <i /> 기다리는 작품 {stats.upcoming}편 <i /> 볼 것 {stats.todo}편</p>
-        </div>
       </header>
-      <div className="ct-filters" role="tablist" aria-label="종류">
-        <button type="button" role="tab" aria-selected={type === "all"} onClick={() => setType("all")}>전체</button>
-        {TYPES.filter((entry) => stats.counts[entry.id] || type === entry.id).map((entry) => {
-          const Icon = typeIcons[entry.id];
-          return (
-            <button key={entry.id} type="button" role="tab" aria-selected={type === entry.id} onClick={() => setType(type === entry.id ? "all" : entry.id)}>
-              <Icon size={14} strokeWidth={1.8} />{entry.label}<b>{stats.counts[entry.id]}</b>
-            </button>
-          );
-        })}
-      </div>
 
       {!ready ? (
         <p className="ct-status" role="status">{status}</p>
@@ -909,7 +989,13 @@ export default function Contents({ route }) {
           <aside className="ct-aside">{panels.upcoming}{panels.todo}</aside>
         </div>
       )}
-      {ready && <p className="ct-sync">{status}</p>}
+      {ready && (
+        <footer className="ct-folio">
+          <span>Contents</span>
+          <span className="ct-sync">{status}</span>
+          <span>Issue {issue}</span>
+        </footer>
+      )}
 
       {opened && !editing && (
         <Record item={opened} number={numbers.get(opened.id)} onClose={() => setOpenId(null)} onEdit={() => setEditing(opened)} onRemove={remove}
