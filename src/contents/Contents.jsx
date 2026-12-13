@@ -14,7 +14,9 @@ import { awaitingAnswer, nextQuestion } from "./interview.js";
 import { coverUrl, imageFromUrl, naverSearch, prepareCover, proxyImage, saveCover } from "./cloud.js";
 import { imageFromTransfer, mayHoldImage } from "./intake.js";
 import { downloadCover, searchCovers } from "./coverSearch.js";
+import "./fonts.css";
 import "./contents.css";
+import "./magazine.css";
 
 const typeIcons = { webtoon: BookOpen, drama: Tv, movie: Clapperboard, anime: Sparkles, novel: BookText, game: Gamepad2, etc: Shapes };
 const SORTS = [{ id: "edited", label: "최근 수정" }, { id: "rating", label: "평점" }, { id: "title", label: "이름" }];
@@ -26,6 +28,9 @@ const answers = (item) => (item.dialogue || []).filter((entry) => entry.role ===
 // What a card shows under the title: the one-line review, else the latest answer from the Q&A.
 const excerpt = (item) => item.review || answers(item).at(-1)?.text || "";
 const WHO = { me: "나", claude: "Claude", guide: "질문" };
+// Magazine section kickers above each part's Korean name.
+const KICKERS = { upcoming: "Coming Soon", todo: "Reading List", done: "The Reviews" };
+const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const GOOGLE_HINTS = { movie: "영화 포스터", drama: "드라마 포스터", anime: "애니 포스터", webtoon: "웹툰", novel: "소설 표지", game: "게임 표지", etc: "포스터" };
 
 function useCover(item) {
@@ -88,12 +93,12 @@ function Cover({ item, url, className = "" }) {
   );
 }
 
-function RecordCard({ item, number, onOpen }) {
+function RecordCard({ item, number, onOpen, featured = false }) {
   const url = useCover(item);
   const text = excerpt(item);
   const count = answers(item).length;
   return (
-    <button type="button" className="ct-card" onClick={() => onOpen(item.id)} aria-label={`${item.title} 기록 열기`}>
+    <button type="button" className={featured ? "ct-card is-featured" : "ct-card"} onClick={() => onOpen(item.id)} aria-label={`${item.title} 기록 열기`}>
       <Cover item={item} url={url} />
       <span className="ct-card-body">
         <span className="ct-card-top">
@@ -187,10 +192,13 @@ function UpcomingRow({ item, onOpen, onMove }) {
   return (
     <div className={`ct-row${days !== null && days <= 0 ? " is-out" : ""}`}>
       <button type="button" className="ct-row-main" onClick={() => onOpen(item.id)}>
-        <span className="ct-dday">{dDayLabel(days)}</span>
+        <span className="ct-row-date">
+          <b>{item.releaseDate ? dotted(item.releaseDate).slice(5) : "미정"}</b>
+          {item.releaseDate && <span className="ct-dday">{dDayLabel(days)}</span>}
+        </span>
         <span className="ct-row-body">
           <strong>{item.title}</strong>
-          <span>{typeLabel(item.type)} · {item.releaseDate ? dotted(item.releaseDate) : "출시일 미정"}</span>
+          <span>{typeLabel(item.type)}{item.releaseDate ? ` · ${item.releaseDate.slice(0, 4)}` : " · 출시일 미정"}</span>
         </span>
       </button>
       <span className="ct-row-actions">
@@ -201,15 +209,14 @@ function UpcomingRow({ item, onOpen, onMove }) {
   );
 }
 
-function TodoRow({ item, onOpen, onMove }) {
-  const Icon = typeIcons[item.type] || Shapes;
+function TodoRow({ item, index, onOpen, onMove }) {
   return (
     <div className="ct-row">
       <button type="button" className="ct-row-main" onClick={() => onOpen(item.id)}>
-        <span className="ct-row-icon"><Icon size={16} strokeWidth={1.8} /></span>
+        <span className="ct-row-num">{String(index + 1).padStart(2, "0")}</span>
         <span className="ct-row-body">
           <strong>{item.title}</strong>
-          <span>{item.review || typeLabel(item.type)}</span>
+          <span>{item.review ? `${typeLabel(item.type)} · ${item.review}` : typeLabel(item.type)}</span>
         </span>
       </button>
       <span className="ct-row-actions">
@@ -223,7 +230,10 @@ function Panel({ part, count, icon: Icon, hint, children, extra = null }) {
   return (
     <section className={`ct-panel ct-panel-${part}`} aria-label={PARTS.find((entry) => entry.id === part).label}>
       <div className="ct-panel-head">
-        <h2><Icon size={16} strokeWidth={2} />{PARTS.find((entry) => entry.id === part).label}<b>{count}</b></h2>
+        <div className="ct-panel-title">
+          <span className="ct-kicker">{KICKERS[part]}</span>
+          <h2><Icon size={16} strokeWidth={2} />{PARTS.find((entry) => entry.id === part).label}<b>{count}</b></h2>
+        </div>
         {extra}
       </div>
       {hint && <p className="ct-panel-hint">{hint}</p>}
@@ -772,6 +782,7 @@ export default function Contents({ route }) {
   const [openId, setOpenId] = useState(null);
   const [editing, setEditing] = useState(null);
   const stats = useMemo(() => collectionStats(items), [items]);
+  const today = localDateKey();
   const shown = useMemo(() => visibleItems(items, { type, sort, query }), [items, type, sort, query]);
   const coming = useMemo(() => upcomingItems(items, { type, query }), [items, type, query]);
   const backlog = useMemo(() => backlogItems(items, { type, query }), [items, type, query]);
@@ -828,7 +839,7 @@ export default function Contents({ route }) {
       <Panel key="todo" part="todo" count={backlog.length} icon={ListTodo}>
         <QuickAdd part="todo" onAdd={(value) => add("todo", value)} />
         {backlog.length ? (
-          <div className="ct-rows">{backlog.map((item) => <TodoRow key={item.id} item={item} onOpen={setOpenId} onMove={move} />)}</div>
+          <div className="ct-rows">{backlog.map((item, index) => <TodoRow key={item.id} item={item} index={index} onOpen={setOpenId} onMove={move} />)}</div>
         ) : <p className="ct-panel-empty">{filtering ? "조건에 맞는 작품이 없어요." : "보고 싶은 작품을 제목만 적어 두세요."}</p>}
       </Panel>
     ),
@@ -844,7 +855,7 @@ export default function Contents({ route }) {
         <QuickAdd part="done" onAdd={(value) => add("done", value)} />
         {shown.length ? (
           <div className="ct-cards">
-            {shown.map((item) => <RecordCard key={item.id} item={item} number={numbers.get(item.id)} onOpen={setOpenId} />)}
+            {shown.map((item, index) => <RecordCard key={item.id} item={item} number={numbers.get(item.id)} onOpen={setOpenId} featured={index === 0} />)}
           </div>
         ) : <p className="ct-panel-empty">{filtering ? "조건에 맞는 기록이 없어요." : "다 본 작품을 적으면 별점과 한 줄 평을 바로 남길 수 있어요."}</p>}
       </Panel>
@@ -854,14 +865,18 @@ export default function Contents({ route }) {
   return (
     <div className="ct-room">
       <header className="ct-head">
+        <div className="ct-mast-top">
+          <span>My Culture Archive</span>
+          <span className="ct-issue">No.{String(stats.total).padStart(3, "0")} · {dotted(today)} {WEEKDAYS[new Date().getDay()]}</span>
+          <label className="ct-search">
+            <Search size={15} />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="검색" aria-label="제목, 메모, 한 줄 평 검색" />
+          </label>
+        </div>
         <div className="ct-head-title">
           <h1>Contents</h1>
-          <p>기다리는 작품, 볼 작품, 다 본 작품</p>
+          <p>리뷰 {stats.total}편 <i /> 기다리는 작품 {stats.upcoming}편 <i /> 볼 것 {stats.todo}편</p>
         </div>
-        <label className="ct-search">
-          <Search size={16} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="검색" aria-label="제목, 메모, 한 줄 평 검색" />
-        </label>
       </header>
       <div className="ct-filters" role="tablist" aria-label="종류">
         <button type="button" role="tab" aria-selected={type === "all"} onClick={() => setType("all")}>전체</button>
@@ -889,7 +904,10 @@ export default function Contents({ route }) {
           {panels[tab]}
         </>
       ) : (
-        <div className="ct-board">{panels.upcoming}{panels.todo}{panels.done}</div>
+        <div className="ct-board">
+          <div className="ct-main">{panels.done}</div>
+          <aside className="ct-aside">{panels.upcoming}{panels.todo}</aside>
+        </div>
       )}
       {ready && <p className="ct-sync">{status}</p>}
 

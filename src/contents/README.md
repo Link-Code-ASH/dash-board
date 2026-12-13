@@ -56,3 +56,7 @@ Clicking the cover in an open record opens a picker under it: found candidates (
 ## Wide covers (2026-12-13)
 
 Covers are wide (16:9) everywhere. Saved images keep their whole picture (only shrunk to fit 1280x900, WebP 0.82), so wide stills are not cut. Tall or square pictures, including older 3:4 covers, show whole over a blurred copy of themselves. Cards show the cover on top on desktop and a wide thumbnail on the left on phones.
+
+## Magazine edition (2026-12-13)
+
+The page is styled as a printed culture magazine (`magazine.css`, loaded after `contents.css`): a large Playfair Display nameplate with an issue line (No. = item count, date, weekday), a summary line between rules, section kickers (The Reviews / Coming Soon / Reading List), serif Korean type (Noto Serif KR), column rules between review cards, the newest review as a full-width Cover Story with a pull quote, and Coming Soon + Reading List in a right sidebar on wide screens (stacked under 1100px). The record window uses the same paper, serif title and kicker headings. Fonts come from `@fontsource` (woff2 only) via `fonts.css`, so they load only with the Contents chunk. Overrides must use the same `:is(#root .hub-app .ct-room, #root > .ct-layer)` wrapper as `contents.css` to win.
