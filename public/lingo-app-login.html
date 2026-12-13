@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Lingo 잠금화면 로그인</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f3f5f4; color: #1f322d; font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; }
+      main { padding: 32px 24px; text-align: center; }
+      h1 { font-size: 24px; margin: 0 0 12px; }
+      p { font-size: 17px; color: #5f6f68; line-height: 1.6; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Lingo 잠금화면</h1>
+      <p id="msg">구글 로그인으로 이동하는 중…</p>
+    </main>
+    <script>
+      // Started by the Lingo lock-screen Android app (android/). The app keeps the
+      // PKCE verifier; this page only forwards its challenge to Supabase. After
+      // Google sign-in, Supabase returns to the HUB root, where index.html hands
+      // the one-time code back to the app (see the inline script there).
+      (function () {
+        var msg = document.getElementById("msg");
+        var challenge = new URLSearchParams(location.search).get("c") || "";
+        if (!/^[A-Za-z0-9_-]{43}$/.test(challenge)) { msg.textContent = "Lingo 잠금화면 앱에서 다시 시작해 주세요."; return; }
+        try { localStorage.setItem("lingo-app-auth", JSON.stringify({ expires: Date.now() + 10 * 60 * 1000 })); }
+        catch (error) { msg.textContent = "브라우저 저장소를 쓸 수 없어요. 다른 브라우저로 시도해 주세요."; return; }
+        var back = new URL("./", location.href).href;
+        location.replace("https://kjincyabqwqdmvcctsvq.supabase.co/auth/v1/authorize?provider=google"
+          + "&redirect_to=" + encodeURIComponent(back)
+          + "&code_challenge=" + challenge + "&code_challenge_method=s256");
+      })();
+    </script>
+  </body>
+</html>

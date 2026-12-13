@@ -14,6 +14,37 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>HUB</title>
+    <script>
+      // Lingo lock-screen app sign-in hand-off (public/lingo-app-login.html). Only
+      // when that page started a sign-in in this browser in the last 10 minutes:
+      // pass the one-time code to the Android app instead of HUB. HUB never sees it.
+      (function () {
+        try {
+          var raw = localStorage.getItem("lingo-app-auth");
+          if (!raw) return;
+          var query = new URLSearchParams(location.search), code = query.get("code");
+          if (!code && !query.get("error")) return;
+          localStorage.removeItem("lingo-app-auth");
+          var mark = JSON.parse(raw);
+          if (!mark || !(mark.expires > Date.now())) return;
+          history.replaceState(null, "", location.pathname + location.hash);
+          var target = "intent://auth?" + (code ? "code=" + encodeURIComponent(code) : "error=1")
+            + "#Intent;scheme=hublingo;package=com.linkcodeash.lingolock;end";
+          var show = function () {
+            var box = document.createElement("div");
+            box.setAttribute("style", "position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:28px;background:#f3f5f4;color:#1f322d;font:17px/1.6 system-ui,sans-serif;text-align:center");
+            box.innerHTML = '<strong style="font-size:23px">' + (code ? "로그인 완료" : "로그인이 취소됐어요") + '</strong>'
+              + '<span style="color:#5f6f68">아래 버튼을 눌러 Lingo 잠금화면 앱으로 돌아가세요.</span>'
+              + '<a style="display:block;width:100%;max-width:340px;padding:18px 0;border-radius:16px;background:#386d5b;color:#fff;font-size:19px;font-weight:600;text-decoration:none">앱으로 돌아가기</a>';
+            box.querySelector("a").href = target;
+            document.body.appendChild(box);
+            // Try to open the app right away too; the button stays if the browser blocks it.
+            setTimeout(function () { location.href = target; }, 300);
+          };
+          if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
+        } catch (error) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

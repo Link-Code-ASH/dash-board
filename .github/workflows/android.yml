@@ -1,0 +1,53 @@
+name: Lingo lock-screen app
+
+# Builds the Android app in android/ and publishes the APK as the "lingo-lock"
+# release: https://github.com/Link-Code-ASH/dash-board/releases/download/lingo-lock/lingo-lock.apk
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'android/**'
+      - 'src/lingo/dict/words.json'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Build APK
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
+
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk lingo-lock.apk
+          if ! gh release view lingo-lock >/dev/null 2>&1; then
+            gh release create lingo-lock --title "Lingo 잠금화면 앱" \
+              --notes "휴대폰에서 lingo-lock.apk 를 받아 설치하세요. 새 버전은 같은 주소에 올라오고, 설치하면 기존 앱 위에 업데이트돼요." \
+              --latest=false
+          fi
+          gh release upload lingo-lock lingo-lock.apk --clobber
