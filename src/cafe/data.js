@@ -246,7 +246,7 @@ export const GUESTS = [
 // Things that open at a level, for the level-up card (recipes and oven slots are added from the tables above).
 export const LEVEL_PERKS = [[5, "orders"], [11, "orders"], [20, "orders"]];
 
-// ---- managers: hired once (kept when moving to a new town), they run part of the bakery for you, also while you
+// ---- managers: hired once per shop (a new town starts without them), they run part of the bakery for you, also while you
 // are away (up to OFFLINE_CAP_MS). The price is `min` sales-minutes at the time you hire (at least `floor` won).
 // Work they do earns money as usual; bakes they take out give no XP and orders they deliver half.
 export const MANAGERS = [
@@ -266,7 +266,7 @@ export const MANAGER_STEP = { baker: -0.05, courier: 0.12, seller: 0.12 };
 // (also in a new town) and each adds SOUVENIR_BONUS to all sales; a trip finds one it has not found yet with `find`.
 export const SOUVENIR_BONUS = 0.02;
 export const TEAM_LEVELS = [3, 9, 17]; // teams open with the level
-// Expedition gear (bought with money): per level above 1, prize +20%, trip time −4%, souvenir chance +4 points.
+// Expedition gear (bought with money, per shop: back to Lv 1 in a new town): per level above 1, prize +20%, trip time −4%, souvenir chance +4 points.
 export const TRIP_GEAR = { prize: 0.2, time: 0.04, find: 0.04 };
 export const TRIP_GEAR_MAX = 10;
 export const TRIP_GEAR_COST = 30; // minutes of sales for Lv 2

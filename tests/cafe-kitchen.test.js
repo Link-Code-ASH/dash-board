@@ -156,6 +156,17 @@ test("furniture styles: three open once the piece is bought, one more per move, 
   assert.equal(styleNow(again, "sofa"), "navy", "after the move the 4th style is open for everyone");
 });
 
+test("a new town empties the bakery and the expeditions, keeps level and souvenirs", () => {
+  const save = { ...newSave(T0), allTime: 1e13, xp: 500, ovens: [{ r: "croissant", end: T0 + 1e5 }], stock: { croissant: 3 }, orders: [{ id: 1, guest: "cat", items: { croissant: 1 } }],
+    managers: { baker: true }, managerLv: { baker: 4 }, managedAt: T0, gear: 5, trips: [{ id: "x", start: T0, end: T0 + 1e6, prize: 9 }], souvenirs: ["a:b"] };
+  const moved = openNewTown(save, T0);
+  assert.deepEqual([moved.ovens, moved.stock, moved.orders, moved.managers, moved.managerLv, moved.trips], [[], {}, [], {}, {}, []]);
+  assert.equal(moved.gear, 1);
+  assert.equal(moved.managedAt, null);
+  assert.equal(moved.xp, save.xp);
+  assert.deepEqual(moved.souvenirs, ["a:b"]);
+});
+
 test("managers: hired once at their level, then bake, deliver and sell by themselves, also for the time away", async () => {
   const { hireManager, toggleManager, runManagers, managerWork, managerCost, bake, refillOrders } = await import("../src/cafe/model.js");
   const { xpToNext } = await import("../src/cafe/data.js");

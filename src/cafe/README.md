@@ -195,7 +195,7 @@ worker on first use; any missing clip, and the machine/cup/till sounds the libra
 - Interior tab: an owned piece's card shows round swatches; tap an owned one to switch, a locked one to see its price.
 
 ## Managers and expeditions (round 15)
-- Managers (`MANAGERS`, `save.managers` = { id: on }): hired once (kept in a new town) from a chip under each bakery
+- Managers (`MANAGERS`, `save.managers` = { id: on }): hired once per shop (a new town starts without them, levels too) from a chip under each bakery
   column title; price = `min` minutes of sales (at least `floor`). 제빵 takes finished batches out and puts the same
   recipe back in, 배달 delivers every order the showcase can fill, 판매 sells what no order is waiting for.
   `runManagers` works from `save.managedAt` to now in ORDER_EVERY_MS steps (at most OFFLINE_CAP_MS back) and runs in
@@ -276,4 +276,5 @@ redone in `cafe.css`, with the same markup and layout:
   each) until the next move clears them. Achievement `styles` counts open extra styles on owned pieces.
 - New styles are colours in `LOOK` (scene.js) or extra cases in the builders that take the style id (monstera,
   tablecloth, tableLamp, cakeStand, umbrellaStand, fireplace tiles, beanbags, gallery, catBed, easel, painting).
-
+- Same round: a move also empties the bakery (ovens, showcase stock, order board, managers and their levels) and the
+  expeditions (teams away, gear back to 1). Kept: stars, lifetime sales, cafe level/XP, souvenirs, achievements, stats.

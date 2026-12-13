@@ -27,7 +27,7 @@ import { clockLabel, nextEvent, worldAt } from "./world.js";
 import { CafeSound } from "./sound.js";
 import { cafeLock, localCafeStorage } from "./storage.js";
 import { cafeCloud } from "./cloud.js";
-import { ChefHat, ClipboardList, Compass } from "lucide-react";
+import { ChefHat, ClipboardList, Compass, RotateCcw } from "lucide-react";
 import { AchievementsDialog, Dock, GoldenBean, LoginDialog, MissionsDialog, SettingsDialog, StatsDialog, missionState } from "./Extras.jsx";
 import "./cafe.css";
 
@@ -422,7 +422,9 @@ function TownCard({ live, onMove }) {
         {live.stars > 0 && <span className="cf-tag"><TrendingUp size={12} />+{Math.round(live.stars * STAR_BONUS * 100)}%</span>}
       </div>
       <div className="cf-town-chips">
-        <span className="cf-tag"><Sofa size={12} />인테리어 새로</span>
+        <span className="cf-tag"><RotateCcw size={12} />인테리어</span>
+        <span className="cf-tag"><RotateCcw size={12} />베이커리</span>
+        <span className="cf-tag"><RotateCcw size={12} />탐험</span>
         <span className="cf-tag is-green"><Palette size={12} />색·무늬 +1</span>
       </div>
       {!asking ? (

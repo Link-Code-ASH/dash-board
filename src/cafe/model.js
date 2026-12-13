@@ -777,14 +777,16 @@ export function starsFor(allTime) {
 export function starsOnOffer(save) {
   return Math.max(0, starsFor(save.allTime) - save.stars);
 }
-// Sell this shop and open again in a new town: keep reputation stars, lifetime sales and counters, start fresh,
-// interior included (every piece has one more style to pick from in the new shop).
+// Sell this shop and open again in a new town: keep reputation stars, lifetime sales, level, souvenirs and counters,
+// start fresh with everything else: interior (every piece has one more style to pick from in the new shop), bakery
+// (ovens, showcase, order board, managers and their levels) and expeditions (teams away, gear).
 export function openNewTown(save, now = Date.now()) {
   const current = advance(save, now);
   const gain = starsOnOffer(current);
   if (gain < 1) return current;
   return {
     ...current, cash: 0, run: 0, staff: {}, upgrades: [], rush: null, decor: [], looks: {},
+    ovens: [], stock: {}, orders: [], orderAt: null, managers: {}, managerLv: {}, managedAt: null, trips: [], gear: 1,
     stars: current.stars + gain, towns: current.towns + 1, runStartedAt: now,
   };
 }
