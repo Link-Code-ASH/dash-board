@@ -1,5 +1,5 @@
 import CalendarEventEditor from "../CalendarEventEditor.jsx";
-import React from "react";
+import React, { useState } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { MobileCalendarPanel } from "../../dashboard/components.jsx";
 import { weekDays } from "../../dashboard/model.js";
@@ -7,8 +7,22 @@ import { useDashboardData } from "../context.jsx";
 import { monthCells, shiftMonth } from "../calendarMonth.js";
 import { todayKey } from "../routing.js";
 
+// Flow (phone) leaves the date here when its "일정 추가" button opens the calendar.
+export const calendarAddKey = "hub-calendar-add-v1";
+
+function takeAutoAdd() {
+  try {
+    const date = sessionStorage.getItem(calendarAddKey) || "";
+    sessionStorage.removeItem(calendarAddKey);
+    return date;
+  } catch {
+    return "";
+  }
+}
+
 export default function Calendar({ route, navigate }) {
   const d = useDashboardData();
+  const [autoAddDate, setAutoAddDate] = useState(takeAutoAdd);
   const shared = {
     calendar: d.data.calendar,
     calendarFormats: d.data.calendarFormats,
@@ -22,7 +36,7 @@ export default function Calendar({ route, navigate }) {
   return (
     <div className="flow-calendar">
       {d.effectiveDisplayMode === "mobile" ? (
-        <MobileCalendarPanel {...shared} setSelectedDate={d.setSelectedDate} />
+        <MobileCalendarPanel {...shared} setSelectedDate={d.setSelectedDate} autoAddDate={autoAddDate} onAutoAdd={() => setAutoAddDate("")} />
       ) : (
         <DesktopCalendar {...shared} route={route} navigate={navigate} />
       )}

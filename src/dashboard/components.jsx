@@ -187,7 +187,7 @@ export function MobileScorePanel({ carryPenaltyMarked, entryCount, onAdjustCarry
   );
 }
 
-export function MobileCalendarPanel({ calendar, calendarFormats, calendarEntries, calendarDuties, selectedDate, setSelectedDate, toggleCalendarDuty, updateCalendarNote, updateCalendarEntries }) {
+export function MobileCalendarPanel({ calendar, calendarFormats, calendarEntries, calendarDuties, selectedDate, setSelectedDate, toggleCalendarDuty, updateCalendarNote, updateCalendarEntries, autoAddDate = "", onAutoAdd }) {
   const selected = new Date(`${selectedDate}T00:00:00`);
   const year = selected.getFullYear();
   const monthIndex = selected.getMonth();
@@ -233,7 +233,7 @@ export function MobileCalendarPanel({ calendar, calendarFormats, calendarEntries
       { className: "mobile-calendar-editor" },
       h("div", { className: "mobile-calendar-editor-heading" }, h("strong", null, formatDayLabel(selectedDate)), h("span", null, "일정 편집")),
       updateCalendarEntries
-        ? h(CalendarEventEditor, { key: selectedDate, data: { calendar, calendarFormats, calendarEntries }, date: selectedDate, onChange: updateCalendarEntries })
+        ? h(CalendarEventEditor, { key: selectedDate, data: { calendar, calendarFormats, calendarEntries }, date: selectedDate, onChange: updateCalendarEntries, autoAdd: autoAddDate === selectedDate, onAutoAdd })
         : h(CalendarNoteEditor, { key: selectedDate, label: "선택 날짜 일정", value: calendar[selectedDate] || "", marks: calendarFormats?.[selectedDate], onChange: (value, marks) => updateCalendarNote(selectedDate, value, marks) }),
     ),
   );

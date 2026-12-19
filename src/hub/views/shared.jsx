@@ -146,8 +146,19 @@ function ScorePicker({ label, range, selected, onPick, onCheer }) {
   );
 }
 
-export function RoutineTasks({ compact = false }) {
+// `tabs` (phones): show one group at a time with Daily / Weekly / WorkOut
+// chips, so the list fits on one screen. The open chip is remembered per device.
+const taskTabStorageKey = "hub-task-tab-v1";
+
+export function RoutineTasks({ compact = false, tabs = false }) {
   const d = useDashboardData();
+  const [taskTab, setTaskTab] = useState(() => {
+    try { return localStorage.getItem(taskTabStorageKey) || "daily"; } catch { return "daily"; }
+  });
+  const chooseTab = (id) => {
+    setTaskTab(id);
+    try { localStorage.setItem(taskTabStorageKey, id); } catch {}
+  };
   const presetCards = (presets, section, prefix) =>
     presets.map((preset) =>
       createPresetPlanCard({
@@ -224,10 +235,30 @@ export function RoutineTasks({ compact = false }) {
     { id: "weekly", title: "Weekly", cards: weeklyCards },
     { id: "workout", title: "WorkOut", cards: workoutCards },
   ];
+  const filled = groups.filter((group) => group.cards.length);
+  const doneCount = (group) => group.cards.filter((card) => card.selectedChoice).length;
+  const activeTab = filled.some((group) => group.id === taskTab) ? taskTab : filled[0]?.id;
+  const shown = tabs ? filled.filter((group) => group.id === activeTab) : filled;
   return (
-    <div className={`hub-task-groups ${compact ? "is-compact" : ""}`}>
-      {!groups.some((group) => group.cards.length) && <p className="hub-empty-inline">Planner에서 루틴을 추가해주세요.</p>}
-      {groups.filter((group) => group.cards.length).map((group) => (
+    <div className={`hub-task-groups ${compact ? "is-compact" : ""}${tabs ? " has-tabs" : ""}`}>
+      {!filled.length && <p className="hub-empty-inline">Planner에서 루틴을 추가해주세요.</p>}
+      {tabs && filled.length > 1 && (
+        <nav className="hub-task-tabs" aria-label="루틴 묶음">
+          {filled.map((group) => (
+            <button
+              key={group.id}
+              type="button"
+              aria-pressed={group.id === activeTab}
+              className={doneCount(group) === group.cards.length ? "is-complete" : ""}
+              onClick={() => chooseTab(group.id)}
+            >
+              {group.title}
+              <span>{doneCount(group)}/{group.cards.length}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+      {shown.map((group) => (
         <section className={`hub-task-group${group.cards.every((card) => card.selectedChoice) ? " is-complete" : ""}`} data-kind={group.id} key={group.id}>
           <h3
             style={{

@@ -22,6 +22,7 @@ import ItemIconButton from "../ItemIconButton.jsx";
 import { ScheduleIcon, navigationStrokeWidth } from "../icons.jsx";
 import { FlowScore } from "../FlowSummary.jsx";
 import FlowSchedule from "../FlowSchedule.jsx";
+import FlowMobile from "../FlowMobile.jsx";
 
 function MemoDesk() {
   const d = useDashboardData();
@@ -401,6 +402,24 @@ export default function Flow({ route, navigate }) {
         replace: true,
       });
   }, [route.section, route.date, route.week, navigate]);
+  // Phones: one job per screen (schedule, tasks or memo) instead of one long page.
+  if (d.effectiveDisplayMode === "mobile")
+    return (
+      <div className="flow-view is-mobile-tabs">
+        <DateHeading title="Flow" />
+        <FlowMobile
+          navigate={navigate}
+          markers={<DateMarkers />}
+          memo={<MemoDesk />}
+          tasks={
+            <section className="flow-routines fm-tasks" aria-label="Today's Tasks">
+              <FlowScore />
+              <RoutineTasks compact tabs />
+            </section>
+          }
+        />
+      </div>
+    );
   return (
     <div className="flow-view">
       <DateHeading title="Flow" />

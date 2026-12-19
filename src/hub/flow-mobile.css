@@ -1,0 +1,171 @@
+/* Phones: Flow shows one job per screen (Schedule / Tasks / Memo), and the
+   Flow and Planner date heading shrinks to one line. Desktop is untouched. */
+
+/* ---------- one-line date heading (Flow + Planner) ---------- */
+html body #root .hub-app.hub-app.hub-mobile :is(.flow-view, .routine-view) .hub-page-heading {
+  position: relative; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 0 0 12px; min-height: 40px;
+}
+html body #root .hub-app.hub-app.hub-mobile :is(.flow-view, .routine-view) .hub-page-heading h1 { display: none; }
+html body #root .hub-app.hub-app.hub-mobile :is(.flow-view, .routine-view) .hub-page-heading > div:first-child { min-width: 0; }
+html body #root .hub-app.hub-app.hub-mobile :is(.flow-view, .routine-view) .hub-page-heading p {
+  margin: 0; font-size: 21px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html body #root .hub-app.hub-app.hub-mobile :is(.flow-view, .routine-view) .hub-date-controls {
+  width: auto; flex: none; gap: 2px; padding: 3px; border-radius: 10px;
+}
+/* The date picker sits invisibly over the date text: tap the date to pick one. */
+html body #root .hub-app.hub-app.hub-mobile :is(.flow-view, .routine-view) .hub-date-controls input[type="date"] {
+  position: absolute; inset: 0 auto 0 0; width: 52%; height: 100%; min-height: 0; margin: 0; padding: 0;
+  opacity: 0; border: 0; z-index: 1;
+}
+html body #root .hub-app.hub-app.hub-mobile :is(.flow-view, .routine-view) .hub-date-controls button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  width: 36px; height: 34px; min-height: 34px; padding: 0;
+}
+html body #root .hub-app.hub-app.hub-mobile :is(.flow-view, .routine-view) .hub-date-controls button:last-child {
+  order: -1; width: auto; padding: 0 10px; margin-right: 2px; font-size: 13px; font-weight: 700;
+}
+html body #root .hub-app.hub-app.hub-mobile :is(.flow-view, .routine-view) .hub-date-controls button:last-child svg { width: 13px; height: 13px; }
+html body #root .hub-app.hub-app.hub-mobile .routine-view .routine-page-toolbar { gap: 0; margin-bottom: 12px; }
+html body #root .hub-app.hub-app.hub-mobile .routine-view .routine-page-toolbar .hub-segments button { min-height: 42px; font-size: 15px; }
+
+/* ---------- tab bar ---------- */
+html body #root .hub-app.hub-app.hub-mobile .fm-tabs {
+  display: flex; width: 100%; margin: 0 0 12px; padding: 3px; gap: 2px; border: 0; border-radius: 10px; background: #eceff3;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-tabs button {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 42px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; box-shadow: none;
+  color: var(--fp-ink-2); font-size: 15px; font-weight: 700;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-tabs button[aria-current="page"] { background: #fff; color: var(--fp-ink); box-shadow: 0 1px 2px #1d25331a; }
+
+/* ---------- Schedule: a week strip, then the chosen day ---------- */
+html body #root .hub-app.hub-app.hub-mobile .fm-schedule { display: grid; gap: 12px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-week {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px; align-items: center;
+  padding: 6px 2px; border: 1px solid var(--fp-line); border-radius: 14px; background: #fff; box-shadow: var(--fp-shadow);
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-week-step {
+  display: grid; place-items: center; width: 30px; height: 44px; min-height: 44px; padding: 0;
+  border: 0; background: transparent; color: var(--fp-muted); box-shadow: none;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+html body #root .hub-app.hub-app.hub-mobile .fm-day {
+  display: grid; grid-template-rows: 14px 32px 8px; justify-items: center; align-items: center; gap: 3px;
+  min-height: 0; height: auto; padding: 4px 0; border: 0; border-radius: 10px; background: transparent; box-shadow: none; color: var(--fp-ink);
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-day small { font-size: 11px; line-height: 14px; font-weight: 700; color: var(--fp-muted); }
+html body #root .hub-app.hub-app.hub-mobile .fm-day.is-sun small { color: var(--fp-sun); }
+html body #root .hub-app.hub-app.hub-mobile .fm-day.is-sat small { color: var(--fp-sat); }
+html body #root .hub-app.hub-app.hub-mobile .fm-day b {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  font-size: 16px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-day.is-today b { color: var(--fp-accent); box-shadow: inset 0 0 0 1.5px var(--fp-accent); }
+html body #root .hub-app.hub-app.hub-mobile .fm-day[aria-pressed="true"] b { background: var(--fp-ink); color: #fff; box-shadow: none; }
+html body #root .hub-app.hub-app.hub-mobile .fm-day.is-today[aria-pressed="true"] b { background: var(--fp-accent); }
+html body #root .hub-app.hub-app.hub-mobile .fm-day-marks { display: flex; align-items: center; justify-content: center; gap: 3px; height: 8px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-day-marks i { width: 5px; height: 5px; border-radius: 50%; background: var(--fp-accent); }
+html body #root .hub-app.hub-app.hub-mobile .fm-day-marks svg { color: #e8a317; }
+
+html body #root .hub-app.hub-app.hub-mobile .fm-day-panel {
+  display: grid; gap: 10px; padding: 14px; border: 1px solid var(--fp-line); border-radius: 14px; background: #fff; box-shadow: var(--fp-shadow);
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-day-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-day-panel h2 {
+  display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 800; color: var(--fp-ink);
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-day-panel h2 span {
+  display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
+  background: var(--fp-accent-soft); color: var(--fp-accent); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-add {
+  display: inline-flex; align-items: center; gap: 4px; height: 36px; min-height: 36px; padding: 0 12px;
+  border: 1px solid var(--fp-line); border-radius: 9px; background: #fff; color: var(--fp-ink-2); font-size: 13px; font-weight: 700; box-shadow: none;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-empty {
+  display: grid; place-items: center; width: 100%; min-height: 72px; border: 1px dashed var(--fp-line); border-radius: 10px;
+  background: #fafbfc; color: var(--fp-muted); font-size: 14px; font-weight: 600; box-shadow: none;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-events { display: grid; gap: 8px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-events .flow-desk-event {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; min-height: 48px; padding: 10px 12px;
+  border: 0; border-radius: 10px; background: #f3f6fa; text-align: left; justify-content: flex-start;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-events .flow-desk-event-title {
+  display: block; flex: 1 1 0; min-width: 0; font-size: 16px; font-weight: 650; line-height: 1.4; text-align: left; color: var(--fp-ink); white-space: normal;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-events .flow-desk-time {
+  order: -1; display: inline-flex; align-items: center; gap: 3px; margin: 0; padding: 3px 7px; border-radius: 6px;
+  background: #fff; color: var(--fp-ink-2); font-size: 12px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-events .flow-desk-source-icon { order: -2; flex: none; color: var(--fp-ink-2); }
+html body #root .hub-app.hub-app.hub-mobile .fm-events .flow-desk-event-source { display: flex; align-items: center; gap: 6px; margin: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-events .flow-desk-event-source button { width: 34px; height: 34px; min-height: 34px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-schedule .flow-markers { margin: 0; }
+
+/* ---------- Tasks: score strip, group chips, one group's list ---------- */
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks { display: grid; gap: 12px; margin: 0; }
+html body #root .hub-app.hub-app.hub-mobile .hub-task-groups.has-tabs { gap: 10px; }
+html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs { display: flex; gap: 6px; }
+html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs button {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 40px; min-height: 40px; padding: 0 8px; border: 1px solid var(--fp-line); border-radius: 10px;
+  background: #fff; color: var(--fp-ink-2); font-size: 14px; font-weight: 700; box-shadow: none;
+}
+html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs button span { color: var(--fp-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs button.is-complete span { color: var(--fp-plus); }
+html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs button[aria-pressed="true"] { border-color: var(--fp-ink); background: var(--fp-ink); color: #fff; }
+html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs button[aria-pressed="true"] span { color: #ffffffb3; }
+html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs button[aria-pressed="true"].is-complete span { color: #8ee0ae; }
+/* The chip already names the group, so the group heading goes. */
+html body #root .hub-app.hub-app.hub-mobile .hub-task-groups.has-tabs:has(.hub-task-tabs) .hub-task-group > h3 { display: none; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .fm-schedule { grid-template-columns: minmax(0, 1fr); }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .flow-score-strip { margin: 0; padding: 10px 12px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .flow-score-strip .fs-actions { margin-top: 8px; padding-top: 8px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-list { gap: 4px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task { min-height: 46px; padding-top: 1px; padding-bottom: 1px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions { padding-top: 0; padding-bottom: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions button { height: 42px; min-height: 42px; }
+
+/* ---------- Memo: toolbar in two short rows, editor fills the screen ---------- */
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-section { margin: 0; padding: 12px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-toolbar {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "tabs split del" "fmt fmt fmt";
+  align-items: center; gap: 6px 4px; margin: 0 0 8px; padding: 0;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-toolbar > h2 { display: none; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-tabs { grid-area: tabs; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-split { grid-area: split; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-delete-memo { grid-area: del; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar {
+  grid-area: fmt; display: flex; justify-content: space-between; width: 100%; margin: 0; padding: 0 2px;
+  border-top: 1px solid var(--fp-line-soft);
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar button { height: 40px; min-height: 40px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-group-heading { margin: 0 0 8px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo { --hub-memo-single-height: var(--fm-memo-height, 420px); }
+html body #root .hub-app.hub-app.hub-mobile .fm-schedule > .flow-markers { grid-area: auto; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-list { gap: 2px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task { min-height: 44px; padding-top: 0; padding-bottom: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks :is(.hub-task-actions button, .hub-item-icon) { height: 40px; min-height: 40px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .fm-tasks { padding: 12px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .flow-score-strip { padding: 8px 12px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .flow-score-strip .fs-actions { margin-top: 6px; padding-top: 6px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-groups.has-tabs { gap: 8px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tabs { margin-bottom: 10px; }
+
+/* ---------- Planner calendar (phone): pick a day, type the event ---------- */
+html body #root .hub-app.hub-app.hub-mobile .mobile-calendar-card { padding-top: 12px; }
+html body #root .hub-app.hub-app.hub-mobile .mobile-calendar-grid button { min-height: 40px; height: 40px; }
+html body #root .hub-app.hub-app.hub-mobile .mobile-calendar-editor { position: relative; }
+html body #root .hub-app.hub-app.hub-mobile .mobile-calendar-editor-heading { min-height: 40px; padding-right: 112px; align-items: center; }
+html body #root .hub-app.hub-app.hub-mobile .mobile-calendar-editor-heading span { display: none; }
+/* "일정 추가" moves up next to the day's name, so it never hides under the list. */
+html body #root .hub-app.hub-app.hub-mobile .mobile-calendar-editor .calendar-event-editor > .calendar-entry-add {
+  position: absolute; top: 14px; right: 10px; height: 36px; min-height: 36px; margin: 0; padding: 0 12px;
+  border: 1px solid var(--fp-line); border-radius: 9px; background: #fff; color: var(--fp-ink-2); font-size: 13px; font-weight: 700;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar { flex-wrap: nowrap; gap: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar button { flex: 1 1 0; width: auto; min-width: 0; padding: 0; }

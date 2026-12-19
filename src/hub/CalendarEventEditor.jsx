@@ -24,7 +24,7 @@ export function TimePicker({ label, value, onChange }) {
   </span>;
 }
 
-export default function CalendarEventEditor({ data, date, onChange, onFocus, compact = false }) {
+export default function CalendarEventEditor({ data, date, onChange, onFocus, compact = false, autoAdd = false, onAutoAdd }) {
   const day = readCalendarEntries(data, date);
   const [expandedTime, setExpandedTime] = useState(null);
   const [error, setError] = useState("");
@@ -48,6 +48,14 @@ export default function CalendarEventEditor({ data, date, onChange, onFocus, com
     pendingFocus.current = item.id;
     change((items) => [...items, item]);
   };
+  // Opened from Flow's "일정 추가": start a new entry right away, once.
+  const autoAdded = useRef(false);
+  useEffect(() => {
+    if (!autoAdd || autoAdded.current || day.unsupported) return;
+    autoAdded.current = true;
+    onAutoAdd?.();
+    add();
+  }, [autoAdd]);
   return <div className={`calendar-event-editor${compact ? " is-compact" : ""}`} ref={surface} onFocusCapture={onFocus}
     onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setExpandedTime(null); }}>
     {day.unsupported ? <p role="alert">지원하지 않는 일정 버전입니다. 자료를 초기화하지 않았습니다.</p> : <>

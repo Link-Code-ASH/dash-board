@@ -15,14 +15,50 @@ const longDate = (date, withMonth = true) =>
 const weekGap = (from, to) => Math.round((new Date(`${to}T12:00:00`) - new Date(`${from}T12:00:00`)) / 604800000);
 const weekName = (offset) => offset === 0 ? "이번 주" : offset === 1 ? "다음 주" : offset === -1 ? "지난주" : offset > 0 ? `${offset}주 뒤` : `${-offset}주 전`;
 
+// Calendar entries plus linked sources (Edu, Contents...) for two weeks from `week`.
+export function useFlowItems(week, navigate) {
+  const d = useDashboardData();
+  const external = useFlowCalendar(week, d.account.user?.id || "local");
+  const [actionError, setActionError] = useState("");
+  const perform = async (event, action) => {
+    event.stopPropagation();
+    try { await action(); setActionError(""); }
+    catch { setActionError("변경하지 못했습니다. 다시 시도해 주세요."); }
+  };
+  const open = (event, item) => perform(event, async () => {
+    const target = await item.source.openTarget(item.id);
+    if (!moduleIds.includes(target?.moduleId)) throw new Error("Invalid Flow target");
+    navigate(target.moduleId, target.section, item.date || d.selectedDate);
+  });
+  const itemsFor = (date) => sortCalendarItems([
+    ...readCalendarEntries(d.data, date).items.filter((item) => item.text.trim()).map((item) => ({ ...item, title: item.text, sourceLabel: "Calendar" })),
+    ...(external.byDate[date] || []).map((item) => ({ ...item, time: item.time || "" })),
+  ]);
+  return { external, actionError, itemsFor, open, perform };
+}
+
+export function FlowEvent({ item, open, perform }) {
+  return <div className="flow-desk-event" data-source={item.source?.id || "calendar"} data-kind={item.kind} data-completed={item.completed ? "" : undefined}>
+                {item.source?.id === "edu" && (item.kind === "consultation"
+                  ? <MessageCircle className="flow-desk-source-icon" size={13} aria-label="상담" />
+                  : <GraduationCap className="flow-desk-source-icon" size={13} aria-label="입시" />)}
+                {item.source?.id === "contents" && <Trophy className="flow-desk-source-icon" size={13} aria-label="출시" />}
+                <div className="flow-desk-event-title">{item.source ? item.displayTitle || item.title : <CalendarText text={item.text} marks={item.marks} />}</div>
+                {item.time && <time className="flow-desk-time"><Clock3 size={11} aria-hidden="true" />{item.time}</time>}
+                {item.source && <div className="flow-desk-event-source">{(item.periodStatus || item.statusLabel) && <em>{item.periodStatus || item.statusLabel}</em>}
+                  {item.source && <button type="button" title={item.kind === "consultation" ? "상담 열기" : item.kind === "release" ? "작품 열기" : "원본 일정 열기"} aria-label={`${item.displayTitle || item.title} ${item.kind === "consultation" ? "상담" : "원본"} 열기`} onClick={(event) => open(event, item)}><ExternalLink size={12} /></button>}
+                  {item.source?.execute && item.commands?.map((command) => <button type="button" key={command.id} title={command.label} aria-label={`${item.title} ${command.label}`} onClick={(event) => perform(event, () => item.source.execute(item.id, command.id, command.payload))}><Check size={12} /></button>)}
+                </div>}
+              </div>;
+}
+
 export default function FlowSchedule({ route, navigate }) {
   const d = useDashboardData();
   const week = route.week;
   const actualToday = todayKey();
   const currentWeek = getWeekStart(actualToday);
   const offset = weekGap(currentWeek, week);
-  const external = useFlowCalendar(week, d.account.user?.id || "local");
-  const [actionError, setActionError] = useState("");
+  const { external, actionError, itemsFor, open, perform } = useFlowItems(week, navigate);
   // Date Marker flags: hover shows the note; a tap opens it until the next tap elsewhere.
   const [openMarker, setOpenMarker] = useState("");
   useEffect(() => {
@@ -52,20 +88,6 @@ export default function FlowSchedule({ route, navigate }) {
     requested.current = next;
     navigate("flow", "today", next.date, { week: next.week });
   };
-  const perform = async (event, action) => {
-    event.stopPropagation();
-    try { await action(); setActionError(""); }
-    catch { setActionError("변경하지 못했습니다. 다시 시도해 주세요."); }
-  };
-  const open = (event, item) => perform(event, async () => {
-    const target = await item.source.openTarget(item.id);
-    if (!moduleIds.includes(target?.moduleId)) throw new Error("Invalid Flow target");
-    navigate(target.moduleId, target.section, item.date || d.selectedDate);
-  });
-  const itemsFor = (date) => sortCalendarItems([
-    ...readCalendarEntries(d.data, date).items.filter((item) => item.text.trim()).map((item) => ({ ...item, title: item.text, sourceLabel: "Calendar" })),
-    ...(external.byDate[date] || []).map((item) => ({ ...item, time: item.time || "" })),
-  ]);
   return <div className="flow-desk-calendar">
     <div className="flow-desk-navigation">
       <div className="flow-desk-range">
@@ -97,18 +119,7 @@ export default function FlowSchedule({ route, navigate }) {
                 <span className="flow-desk-marker-tip" role="tooltip"><b>{marker.text || "Date Marker"}</b>{marker.time && <time><Clock3 size={11} aria-hidden="true" />{marker.time}</time>}</span>
               </button>; })}</header>
             <div className="flow-desk-events">
-              {items.map((item) => <div className="flow-desk-event" data-source={item.source?.id || "calendar"} data-kind={item.kind} data-completed={item.completed ? "" : undefined} key={`${item.source?.id || "calendar"}:${item.id}`}>
-                {item.source?.id === "edu" && (item.kind === "consultation"
-                  ? <MessageCircle className="flow-desk-source-icon" size={13} aria-label="상담" />
-                  : <GraduationCap className="flow-desk-source-icon" size={13} aria-label="입시" />)}
-                {item.source?.id === "contents" && <Trophy className="flow-desk-source-icon" size={13} aria-label="출시" />}
-                <div className="flow-desk-event-title">{item.source ? item.displayTitle || item.title : <CalendarText text={item.text} marks={item.marks} />}</div>
-                {item.time && <time className="flow-desk-time"><Clock3 size={11} aria-hidden="true" />{item.time}</time>}
-                {item.source && <div className="flow-desk-event-source">{(item.periodStatus || item.statusLabel) && <em>{item.periodStatus || item.statusLabel}</em>}
-                  {item.source && <button type="button" title={item.kind === "consultation" ? "상담 열기" : item.kind === "release" ? "작품 열기" : "원본 일정 열기"} aria-label={`${item.displayTitle || item.title} ${item.kind === "consultation" ? "상담" : "원본"} 열기`} onClick={(event) => open(event, item)}><ExternalLink size={12} /></button>}
-                  {item.source?.execute && item.commands?.map((command) => <button type="button" key={command.id} title={command.label} aria-label={`${item.title} ${command.label}`} onClick={(event) => perform(event, () => item.source.execute(item.id, command.id, command.payload))}><Check size={12} /></button>)}
-                </div>}
-              </div>)}
+              {items.map((item) => <FlowEvent key={`${item.source?.id || "calendar"}:${item.id}`} item={item} open={open} perform={perform} />)}
               {!items.length && !saved.unsupported && <span className="flow-desk-empty">일정 없음</span>}
               {(saved.unsupported || saved.mismatch || saved.recovery.length > 0) && <span className="flow-desk-warning">원본 확인 필요 · Calendar</span>}
             </div>
