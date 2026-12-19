@@ -65,6 +65,6 @@ The 문항 연구소 screen and its code were removed on 2026-10-16. 애쉬 now 
 in the project thread instead, and the records are kept as files in the project
 library.
 
-The Supabase tables `edu_notes`, `edu_items` and `edu_lab_logs` were left as they
-were, and their SQL files stay in `supabase/` as a record of that schema. The app
-no longer reads or writes them. Do not drop these tables or delete their rows.
+The Supabase tables `edu_notes`, `edu_items` and `edu_lab_logs` were dropped on
+2026-12-19 at 애쉬's request (unused data cleanup). Their rows and SQL files were
+backed up to the project files (`supabase-backup-2026-12-19/`) and remain in git history.

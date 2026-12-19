@@ -3143,9 +3143,6 @@ html body #root .effective-display-mobile .mobile-memo-toolbar > .memo-format-to
 .account-replace-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .account-replace-dialog .account-replace-submit:not(:disabled) { border-color: #a75d58; color: #fff; background: #94524e; }
 
-.legacy-sync { padding: 14px 4px 2px; color: #586a80; }
-.legacy-sync summary { width: fit-content; cursor: pointer; font-weight: 700; }
-.legacy-sync .sync-grid { margin-top: 12px; }
 
 .account-gate {
   display: grid;

@@ -16,11 +16,9 @@ import {
 } from "./syncState.js";
 import {
   STORAGE_KEY,
-  SYNC_BACKEND_KEY,
   SYNC_ID_KEY,
   SYNC_PIN_KEY,
   SYNC_REMEMBER_KEY,
-  SYNC_KDF_ITERATIONS,
   ACCOUNT_OWNER_KEY,
   schoolNoteColors,
   noteTabColors,
@@ -59,11 +57,6 @@ import {
   toDateKey,
   getWeekdayMeta,
   createKey,
-  encodeBase64Url,
-  decodeBase64Url,
-  deriveSyncKey,
-  createSyncDocId,
-  normalizeSyncId,
 } from "./model.js";
 
 // Every lock first re-reads HUB storage (another window may have written it)
@@ -161,7 +154,6 @@ export function useDashboard(selectedDate, setSelectedDate) {
 
   const pollTimerRef = useRef(null);
 
-  const autoConnectRef = useRef(false);
 
   const mindfoldUndoRef = useRef([]);
 
@@ -751,127 +743,6 @@ export function useDashboard(selectedDate, setSelectedDate) {
     }
   };
 
-  const syncBackendReady = () => {
-    const { backend } = syncRef.current;
-    return Boolean(backend.supabaseUrl && backend.supabaseAnonKey);
-  };
-
-  const syncIdentityReady = () => Boolean(syncRef.current.syncId && syncRef.current.pin);
-
-  const getSupabaseBaseUrl = () => syncRef.current.backend.supabaseUrl.replace(/\/+$/, "");
-
-  const encryptSyncPayload = async () => {
-    const { syncId, pin } = syncRef.current;
-    const key = await deriveSyncKey(syncId, pin);
-    const iv = new Uint8Array(12);
-    crypto.getRandomValues(iv);
-    const state = dataRef.current;
-    const body = JSON.stringify({ version: 1, state });
-    const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(body));
-    return {
-      version: 1,
-      cipher: "AES-GCM",
-      kdf: "PBKDF2-SHA256",
-      iterations: SYNC_KDF_ITERATIONS,
-      updatedAt: state.updatedAt,
-      iv: encodeBase64Url(iv),
-      data: encodeBase64Url(encrypted),
-    };
-  };
-
-  const decryptSyncPayload = async (payload) => {
-    const { syncId, pin } = syncRef.current;
-    const key = await deriveSyncKey(syncId, pin);
-    const decrypted = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: new Uint8Array(decodeBase64Url(payload.iv)) },
-      key,
-      decodeBase64Url(payload.data),
-    );
-    return JSON.parse(new TextDecoder().decode(decrypted)).state;
-  };
-
-  const fetchRemoteSyncDoc = async (docId) => {
-    const { backend } = syncRef.current;
-    const response = await fetch(`${getSupabaseBaseUrl()}/rest/v1/rpc/get_dashboard_sync`, {
-      method: "POST",
-      headers: {
-        apikey: backend.supabaseAnonKey,
-        Authorization: `Bearer ${backend.supabaseAnonKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ p_doc_id: docId }),
-    });
-    if (!response.ok) throw new Error(`Pull failed (${response.status})`);
-    const rows = await response.json();
-    return rows[0] || null;
-  };
-
-  const upsertRemoteSyncDoc = async (docId, payload) => {
-    const { backend } = syncRef.current;
-    const response = await fetch(`${getSupabaseBaseUrl()}/rest/v1/rpc/upsert_dashboard_sync`, {
-      method: "POST",
-      headers: {
-        apikey: backend.supabaseAnonKey,
-        Authorization: `Bearer ${backend.supabaseAnonKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ p_doc_id: docId, p_payload: payload }),
-    });
-    if (!response.ok) throw new Error(`Push failed (${response.status})`);
-  };
-
-  const pushSyncData = async ({ silent = false } = {}) => {
-    if (!syncBackendReady() || !syncIdentityReady()) {
-      if (!silent) setSyncStatus("Enter Supabase URL, Public Key, Sync ID, and PIN first.");
-      return;
-    }
-    updateSync((current) => ({ ...current, busy: true, status: silent ? current.status : "Encrypting and pushing..." }));
-    try {
-      const docId = await createSyncDocId(syncRef.current.syncId, syncRef.current.pin);
-      const payload = await encryptSyncPayload();
-      await upsertRemoteSyncDoc(docId, payload);
-      setSyncStatus(`Synced at ${new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`);
-    } catch (error) {
-      setSyncStatus(error.message || "Sync push failed.");
-    } finally {
-      updateSync((current) => ({ ...current, busy: false }));
-    }
-  };
-
-  const pullSyncData = async ({ silent = false, force = true } = {}) => {
-    const generation = accountGenerationRef.current;
-    const accountId = activeAccountIdRef.current;
-    if (!syncBackendReady() || !syncIdentityReady()) {
-      if (!silent) setSyncStatus("Enter Supabase URL, Public Key, Sync ID, and PIN first.");
-      return false;
-    }
-    updateSync((current) => ({ ...current, busy: true, status: silent ? current.status : "Pulling and decrypting..." }));
-    try {
-      const docId = await createSyncDocId(syncRef.current.syncId, syncRef.current.pin);
-      const row = await fetchRemoteSyncDoc(docId);
-      if (!row) {
-        if (!silent) setSyncStatus("No cloud data yet. Push this device to create it.");
-        return false;
-      }
-      const remoteUpdatedAt = row.payload?.updatedAt || row.updated_at || "";
-      if (!force && remoteUpdatedAt && dataRef.current.updatedAt && remoteUpdatedAt <= dataRef.current.updatedAt) {
-        if (!silent) setSyncStatus("Already up to date.");
-        return false;
-      }
-      const remoteState = await decryptSyncPayload(row.payload);
-      if (generation !== accountGenerationRef.current || accountId !== activeAccountIdRef.current) return false;
-      const normalized = normalizeState(remoteState);
-      await persistDashboard(normalized);
-      setSyncStatus(`Pulled at ${new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`);
-      return true;
-    } catch {
-      setSyncStatus("Pull failed. Check Supabase setup, Sync ID, and PIN.");
-      return false;
-    } finally {
-      updateSync((current) => ({ ...current, busy: false }));
-    }
-  };
-
   const scheduleAutoSync = () => {
     if (activeAccountIdRef.current) {
       if (!accountRef.current.connected || accountRetryPausedRef.current) return;
@@ -882,36 +753,9 @@ export function useDashboard(selectedDate, setSelectedDate) {
         accountPushTimerRef.current = null;
         if (isCurrentAccount(userId, generation)) pushAccountData({ automatic: true });
       }, 1400);
-      return;
     }
-    if (!syncBackendReady() || !syncIdentityReady() || syncRef.current.busy) return;
-    window.clearTimeout(pushTimerRef.current);
-    pushTimerRef.current = window.setTimeout(() => {
-      pushTimerRef.current = null;
-      pushSyncData({ silent: true });
-    }, 1400);
   };
 
-  const startAutoSyncPolling = () => {
-    window.clearInterval(pollTimerRef.current);
-    if (hubStorage.getItem(ACCOUNT_OWNER_KEY)) return;
-    if (activeAccountIdRef.current) return;
-    if (!syncBackendReady() || !syncIdentityReady()) return;
-    pollTimerRef.current = window.setInterval(() => {
-      const active = document.activeElement;
-      const isEditing = active?.matches?.("input, textarea, select");
-      if (syncRef.current.busy || pushTimerRef.current || isEditing) return;
-      pullSyncData({ silent: true, force: false });
-    }, 10000);
-  };
-
-  useEffect(() => {
-    startAutoSyncPolling();
-    return () => {
-      window.clearTimeout(pushTimerRef.current);
-      window.clearInterval(pollTimerRef.current);
-    };
-  }, []);
 
   useEffect(() => {
     let disposed = false;
@@ -1850,53 +1694,6 @@ export function useDashboard(selectedDate, setSelectedDate) {
     });
   };
 
-  const connectSync = async () => {
-    const nextSyncId = normalizeSyncId(syncRef.current.syncId);
-    updateSync((current) => ({ ...current, syncId: nextSyncId }));
-    hubStorage.setItem(SYNC_BACKEND_KEY, JSON.stringify(syncRef.current.backend));
-    hubStorage.setItem(SYNC_ID_KEY, nextSyncId);
-    if (!syncBackendReady()) {
-      setSyncStatus("Enter Supabase URL and Public Key.");
-      return;
-    }
-    if (!syncIdentityReady()) {
-      setSyncStatus("Enter Sync ID and PIN.");
-      return;
-    }
-    if (syncRef.current.rememberDevice) {
-      hubStorage.setItem(SYNC_REMEMBER_KEY, "true");
-      hubStorage.setItem(SYNC_PIN_KEY, syncRef.current.pin);
-    } else {
-      hubStorage.removeItem(SYNC_REMEMBER_KEY);
-      hubStorage.removeItem(SYNC_PIN_KEY);
-    }
-    startAutoSyncPolling();
-    await pullSyncData({ force: true });
-  };
-
-  useEffect(() => {
-    if (autoConnectRef.current) return;
-    if (hubStorage.getItem(ACCOUNT_OWNER_KEY)) return;
-    if (!sync.rememberDevice || !sync.backend.supabaseUrl || !sync.backend.supabaseAnonKey || !sync.syncId || !sync.pin) return;
-    autoConnectRef.current = true;
-    setSyncStatus("Auto connecting...");
-    connectSync();
-  }, []);
-
-  const forgetThisDevice = () => {
-    const confirmed = window.confirm(
-      "This will remove local app data, Sync ID, saved PIN, Supabase URL, and public key from this browser only. Cloud data will not be deleted. Continue?",
-    );
-    if (!confirmed) return;
-    window.clearTimeout(pushTimerRef.current);
-    window.clearInterval(pollTimerRef.current);
-    hubStorage.removeItem(STORAGE_KEY);
-    hubStorage.removeItem(SYNC_BACKEND_KEY);
-    hubStorage.removeItem(SYNC_ID_KEY);
-    hubStorage.removeItem(SYNC_PIN_KEY);
-    hubStorage.removeItem(SYNC_REMEMBER_KEY);
-    window.location.reload();
-  };
 
   const createFullBackup = async () => {
     const userId = activeAccountIdRef.current;
@@ -2006,17 +1803,7 @@ export function useDashboard(selectedDate, setSelectedDate) {
     pushAccountData,
     pullAccountData,
     checkAccountUpdates,
-    syncBackendReady,
-    syncIdentityReady,
-    getSupabaseBaseUrl,
-    encryptSyncPayload,
-    decryptSyncPayload,
-    fetchRemoteSyncDoc,
-    upsertRemoteSyncDoc,
-    pushSyncData,
-    pullSyncData,
     scheduleAutoSync,
-    startAutoSyncPolling,
     entries,
     weekday,
     routineTried,
@@ -2095,8 +1882,6 @@ export function useDashboard(selectedDate, setSelectedDate) {
     updateNoteTab,
     removeNoteTab,
     moveNoteTab,
-    connectSync,
-    forgetThisDevice,
     exportBackup,
     copyBackup,
     importBackup,

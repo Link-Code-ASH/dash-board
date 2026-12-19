@@ -10,7 +10,7 @@ import {
   SyncPanel,
   SystemPanel,
 } from "../../dashboard/components.jsx";
-import { generateSyncIdValue, SYNC_ID_KEY, downloadTextFile } from "../../dashboard/model.js";
+import { downloadTextFile } from "../../dashboard/model.js";
 import { createRecoveryBundle } from "../../dashboard/recovery.js";
 import { readRecoveryArchive, withRecoveryArchive } from "../../dashboard/recoveryArchive.js";
 import { hubStorage } from "../../dashboard/hubStorage.js";
@@ -80,20 +80,8 @@ export default function Settings({ gate }) {
       />
       <SyncPanel
         {...accountProps}
-        forgetThisDevice={d.forgetThisDevice}
         isOpen={d.openPanels.sync}
         onToggle={() => d.togglePanel("sync")}
-        onConnect={d.connectSync}
-        onGenerate={() => {
-          const syncId = generateSyncIdValue();
-          localStorage.setItem(SYNC_ID_KEY, syncId);
-          d.updateSync((current) => ({ ...current, syncId }));
-        }}
-        onPull={() => d.pullSyncData({ force: true })}
-        onPush={() => d.pushSyncData()}
-        setSync={d.updateSync}
-        sync={d.sync}
-        syncReady={d.syncBackendReady() && Boolean(d.sync.syncId && d.sync.pin)}
       />
       <SystemPanel
         copyBackup={d.copyBackup}

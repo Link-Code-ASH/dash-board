@@ -4,8 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import MemoEditor, { MemoFormatToolbar } from "../MemoEditor.jsx";
 import {
-  SYNC_PIN_KEY,
-  SYNC_REMEMBER_KEY,
   h,
   weekDays,
   monthNames,
@@ -593,7 +591,7 @@ export function AccountSyncControls({ account, onAccountLoad, onAccountRecovery,
   );
 }
 
-export function SyncPanel({ account, forgetThisDevice, isOpen, onAccountLoad, onAccountRecovery, onAccountRefresh, onAccountRetry, onAccountSave, onAccountUpload, onConnect, onGenerate, onGoogleSignIn, onGoogleSignOut, onPrepareReplacement, onPull, onPush, onToggle, setSync, sync, syncReady }) {
+export function SyncPanel({ account, isOpen, onAccountLoad, onAccountRecovery, onAccountRefresh, onAccountRetry, onAccountSave, onAccountUpload, onGoogleSignIn, onGoogleSignOut, onPrepareReplacement, onToggle }) {
   return h(CollapsiblePanel, {
     className: "sync-panel",
     controls: "syncBody",
@@ -607,44 +605,6 @@ export function SyncPanel({ account, forgetThisDevice, isOpen, onAccountLoad, on
         "div",
         { className: "sync-body", id: "syncBody" },
         h(AccountSyncControls, { account, onAccountLoad, onAccountRecovery, onAccountRefresh, onAccountRetry, onAccountSave, onAccountUpload, onGoogleSignIn, onGoogleSignOut, onPrepareReplacement }),
-        !account.connected ? h("details", { className: "legacy-sync" },
-          h("summary", null, "기존 PIN 동기화"),
-        h(
-          "div",
-          { className: "sync-grid" },
-          h("label", null, h("span", null, "Supabase URL"), h("input", { type: "url", autoComplete: "off", placeholder: "https://project.supabase.co", value: sync.backend.supabaseUrl, onChange: (event) => setSync((current) => ({ ...current, backend: { ...current.backend, supabaseUrl: event.target.value.trim() } })) })),
-          h("label", null, h("span", null, "Public Key"), h("input", { type: "password", autoComplete: "off", placeholder: "anon public key", value: sync.backend.supabaseAnonKey, onChange: (event) => setSync((current) => ({ ...current, backend: { ...current.backend, supabaseAnonKey: event.target.value.trim() } })) })),
-          h("label", null, h("span", null, "Sync ID"), h("input", { type: "text", autoComplete: "off", placeholder: "Generate or enter Sync ID", value: sync.syncId, onChange: (event) => setSync((current) => ({ ...current, syncId: event.target.value })) })),
-          h("label", null, h("span", null, "PIN"), h("input", { type: "password", inputMode: "numeric", autoComplete: "current-password", placeholder: "PIN", value: sync.pin, onChange: (event) => setSync((current) => ({ ...current, pin: event.target.value.trim() })) })),
-          h(
-            "label",
-            { className: "remember-device" },
-            h("input", {
-              type: "checkbox",
-              checked: sync.rememberDevice,
-              onChange: (event) =>
-                setSync((current) => {
-                  if (!event.target.checked) {
-                    localStorage.removeItem(SYNC_REMEMBER_KEY);
-                    localStorage.removeItem(SYNC_PIN_KEY);
-                  }
-                  return { ...current, rememberDevice: event.target.checked };
-                }),
-            }),
-            h("span", null, "이 기기 기억하기"),
-          ),
-          h(
-            "div",
-            { className: "sync-actions" },
-            h("button", { className: "text-button", type: "button", onClick: onGenerate }, "ID 생성"),
-            h("button", { className: "text-button", type: "button", disabled: sync.busy, onClick: onConnect }, "연결"),
-            h("button", { className: "text-button", type: "button", disabled: sync.busy || !syncReady, onClick: onPull }, "불러오기"),
-            h("button", { className: "text-button", type: "button", disabled: sync.busy || !syncReady, onClick: onPush }, "올리기"),
-            h("button", { className: "text-button danger", type: "button", onClick: forgetThisDevice }, "기기 연결 해제"),
-          ),
-        ),
-        h("p", { className: "sync-status" }, sync.status),
-        ) : null,
       ),
     },
   });
