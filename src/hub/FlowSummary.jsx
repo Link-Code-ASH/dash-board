@@ -1,5 +1,5 @@
-import React from "react";
-import { Check, Minus, Plus, RotateCcw } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Check, ChevronDown, Minus, Plus, RotateCcw } from "lucide-react";
 import { useDashboardData } from "./context.jsx";
 import { formatScore } from "../dashboard/model.js";
 import "./flow-summary.css";
@@ -8,11 +8,19 @@ import { celebrate } from "./celebrate.js";
 const signedScore = (score) => formatScore(score).replace(/^-/, "−");
 const scoreTone = (score) => score > 0 ? "positive" : score < 0 ? "negative" : "neutral";
 
-export function FlowScore() {
+// `compact` (phones): one row; the Carry controls open from the Carry number.
+export function FlowScore({ compact = false }) {
   const d = useDashboardData();
+  const [carryOpen, setCarryOpen] = useState(false);
+  useEffect(() => {
+    if (!carryOpen) return undefined;
+    const close = (event) => { if (!event.target.closest?.(".fs-carry-toggle, .fs-carry-tools")) setCarryOpen(false); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [carryOpen]);
   // Scores (total, plus, minus, carry), then the carry controls and the two routine checks.
   return (
-    <section className="flow-score-strip" aria-label="선택 날짜 점수">
+    <section className={`flow-score-strip${compact ? " is-compact" : ""}${carryOpen ? " is-carry-open" : ""}`} aria-label="선택 날짜 점수">
       <div className="fs-row">
         <div className="fs-total">
           <span>Total</span>
@@ -21,7 +29,11 @@ export function FlowScore() {
         <dl className="fs-split">
           <div><dt>Plus</dt><dd className="is-positive">{signedScore(d.scoreInfo.plus)}</dd></div>
           <div><dt>Minus</dt><dd className="is-negative">{signedScore(d.scoreInfo.minus)}</dd></div>
-          <div><dt>Carry</dt><dd>{signedScore(d.scoreInfo.carry)}</dd></div>
+          <div><dt>Carry</dt><dd>{compact ? (
+            <button type="button" className="fs-carry-toggle" aria-expanded={carryOpen} aria-label="Carry 조정 열기" onClick={() => setCarryOpen((value) => !value)}>
+              {signedScore(d.scoreInfo.carry)}<ChevronDown size={13} aria-hidden="true" />
+            </button>
+          ) : signedScore(d.scoreInfo.carry)}</dd></div>
         </dl>
         <div className="fs-actions">
           <span className="fs-carry-tools" aria-label="Carry 조정">

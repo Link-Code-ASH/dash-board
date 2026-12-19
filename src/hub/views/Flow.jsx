@@ -113,6 +113,8 @@ function MemoColumns({ card, body }) {
   const scope = d.account.user?.id || "local";
   const entry = normalizeMemoColumns(d.data.memoColumns)[card.id] || { columns: [], widths: [100] };
   const [preview, setPreview] = useState(null);
+  // Phones show one column at a time; this is the one on screen.
+  const [phoneColumn, setPhoneColumn] = useState(0);
   const widths = preview || entry.widths;
   const root = useRef(null);
   const split = entry.columns.length > 0;
@@ -155,9 +157,19 @@ function MemoColumns({ card, body }) {
     window.addEventListener("pointercancel", onCancel);
     document.documentElement.classList.add("is-col-resizing");
   };
+  const shownColumn = Math.min(phoneColumn, columns.length - 1);
   const tracks = widths.flatMap((width, index) => index ? ["10px", `minmax(0, ${width}fr)`] : [`minmax(0, ${width}fr)`]).join(" ");
   return (
     <div className={`hub-memo-columns${split ? " is-split" : ""}`} ref={root} style={{ "--memo-tracks": tracks }}>
+      {split && d.effectiveDisplayMode === "mobile" && (
+        <div className="hub-memo-column-pick" aria-label="보이는 단">
+          {columns.map((column, index) => (
+            <button key={column.id} type="button" aria-pressed={index === shownColumn} onClick={() => setPhoneColumn(index)}>
+              {String(index + 1).padStart(2, "0")}
+            </button>
+          ))}
+        </div>
+      )}
       {columns.map((column, index) => (
         <React.Fragment key={column.id}>
           {index > 0 && (
@@ -181,7 +193,7 @@ function MemoColumns({ card, body }) {
               <i aria-hidden="true" />
             </div>
           )}
-          <div className="hub-memo-cell hub-memo-single" data-column={index + 1}>
+          <div className={`hub-memo-cell hub-memo-single${index === shownColumn ? " is-phone-active" : ""}`} data-column={index + 1}>
             {split && (
               <div className="hub-memo-column-head">
                 <span>{String(index + 1).padStart(2, "0")}</span>
@@ -413,7 +425,7 @@ export default function Flow({ route, navigate }) {
           memo={<MemoDesk />}
           tasks={
             <section className="flow-routines fm-tasks" aria-label="Today's Tasks">
-              <FlowScore />
+              <FlowScore compact />
               <RoutineTasks compact tabs />
             </section>
           }

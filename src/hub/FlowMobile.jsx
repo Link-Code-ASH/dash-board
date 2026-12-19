@@ -33,24 +33,54 @@ export default function FlowMobile({ navigate, tasks, memo, markers }) {
     setTab(id);
     try { localStorage.setItem(tabStorageKey, id); } catch {}
   };
-  // Memo: the editor stretches down to the bottom bar, so the whole screen is the memo.
+  // Memo: the memo box is sized so the page itself never scrolls; only the
+  // memo text scrolls. Its height is 100dvh minus what sits above and below
+  // it, so the phone's address bar coming and going doesn't break it.
   const root = useRef(null);
   useLayoutEffect(() => {
-    if (tab !== "memo") return;
     const view = root.current;
-    let width = window.innerWidth;
+    if (tab !== "memo" || !view) return undefined;
     const fit = () => {
-      const editor = view?.querySelector(".hub-memo-columns:not(.is-split) .memo-rich-editor");
-      if (!editor) return view?.style.removeProperty("--fm-memo-height");
-      const top = editor.getBoundingClientRect().top + window.scrollY;
-      const nav = document.querySelector(".hub-mobile-nav")?.getBoundingClientRect().height || 0;
-      view.style.setProperty("--fm-memo-height", `${Math.max(260, Math.floor(window.innerHeight - top - nav - 30))}px`);
+      const box = view.querySelector(".hub-memo-columns");
+      if (!box) return;
+      view.style.setProperty("--fm-memo-box", "2000px");
+      const rect = box.getBoundingClientRect();
+      const top = rect.top + window.scrollY;
+      const below = document.documentElement.scrollHeight - (rect.bottom + window.scrollY);
+      view.style.setProperty("--fm-memo-box", `max(220px, calc(100dvh - ${Math.ceil(top + below) + 1}px))`);
     };
     fit();
-    // Only a real size change (turning the phone) refits; the keyboard opening must not.
-    const onResize = () => { if (window.innerWidth !== width) { width = window.innerWidth; fit(); } };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    // Refit when the toolbar or title above the memo changes height.
+    const watch = new ResizeObserver(() => fit());
+    view.querySelectorAll(".hub-memo-toolbar, .hub-memo-group-heading, .fm-tabs").forEach((node) => watch.observe(node));
+    return () => { watch.disconnect(); view.style.removeProperty("--fm-memo-box"); };
+  }, [tab]);
+  // Tasks: rows shrink (46px down to 36px) so the open group fits the screen
+  // without scrolling; only a very long group still scrolls.
+  useLayoutEffect(() => {
+    const view = root.current;
+    if (tab !== "tasks" || !view) return undefined;
+    let frame = 0;
+    const fit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const list = view.querySelector(".fm-tasks .hub-task-groups");
+        const rows = view.querySelectorAll(".fm-tasks .hub-task").length;
+        if (!list || !rows) return;
+        view.style.setProperty("--fm-row", "46px");
+        const rect = list.getBoundingClientRect();
+        const top = rect.top + window.scrollY;
+        const below = document.documentElement.scrollHeight - (rect.bottom + window.scrollY);
+        const rest = rect.height - rows * 46;
+        const row = Math.floor((window.innerHeight - top - below - rest - 1) / rows);
+        view.style.setProperty("--fm-row", `${Math.max(36, Math.min(46, row))}px`);
+      });
+    };
+    fit();
+    const watch = new MutationObserver(fit);
+    watch.observe(view.querySelector(".fm-tasks") || view, { childList: true, subtree: true });
+    window.addEventListener("resize", fit);
+    return () => { cancelAnimationFrame(frame); watch.disconnect(); window.removeEventListener("resize", fit); view.style.removeProperty("--fm-row"); };
   }, [tab]);
   return (
     <div className={`fm-view is-${tab}`} ref={root}>

@@ -105,13 +105,40 @@ html body #root .hub-app.hub-app.hub-mobile .fm-events .flow-desk-event-source {
 html body #root .hub-app.hub-app.hub-mobile .fm-events .flow-desk-event-source button { width: 34px; height: 34px; min-height: 34px; }
 html body #root .hub-app.hub-app.hub-mobile .fm-schedule .flow-markers { margin: 0; }
 
-/* ---------- Tasks: score strip, group chips, one group's list ---------- */
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks { display: grid; gap: 12px; margin: 0; }
-html body #root .hub-app.hub-app.hub-mobile .hub-task-groups.has-tabs { gap: 10px; }
+/* ---------- Tasks: one-row score, group chips, one group's list ---------- */
+html body #root .hub-app.hub-app.hub-mobile .fm-view .fm-tasks { display: grid; gap: 8px; margin: 0; padding: 10px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .fm-schedule { grid-template-columns: minmax(0, 1fr); }
+html body #root .hub-app.hub-app.hub-mobile .fm-schedule > .flow-markers { grid-area: auto; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tabs { margin-bottom: 10px; }
+/* Score: Total | Plus Minus Carry | two checks, all on one line. */
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .flow-score-strip.is-compact { position: relative; margin: 0; padding: 6px 10px; }
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-row { flex-wrap: nowrap; gap: 0 12px; }
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-total strong { font-size: 24px; line-height: 28px; }
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-split { flex: 1 1 auto; gap: 10px; padding-left: 12px; }
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-split > div { min-width: 34px; }
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-split dd { font-size: 16px; line-height: 28px; }
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-actions { flex: none; margin: 0; padding: 0; border: 0; }
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-checks { gap: 6px; }
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-check { width: 38px; height: 38px; }
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-carry-toggle {
+  display: inline-flex; align-items: center; gap: 1px; height: 28px; min-height: 28px; margin: 0 0 0 -6px; padding: 0 4px 0 6px;
+  border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: inherit; font: inherit; line-height: 28px;
+}
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-carry-toggle svg { color: var(--fp-muted); }
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-carry-toggle[aria-expanded="true"] { background: var(--fp-accent-soft); }
+/* Carry −, ↺, + open as a small box under the Carry number. */
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact .fs-carry-tools { display: none; }
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact.is-carry-open .fs-carry-tools {
+  position: absolute; z-index: 5; top: calc(100% + 4px); left: 50%; transform: translateX(-50%);
+  display: inline-flex; height: 44px; padding: 3px; box-shadow: 0 6px 20px #1d25332e;
+}
+html body #root .hub-app.hub-app.hub-mobile .flow-score-strip.is-compact.is-carry-open .fs-carry-tools button { width: 40px; min-width: 40px; height: 36px; min-height: 36px; }
+/* Group chips */
+html body #root .hub-app.hub-app.hub-mobile .hub-task-groups.has-tabs { gap: 8px; }
 html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs { display: flex; gap: 6px; }
 html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs button {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 40px; min-height: 40px; padding: 0 8px; border: 1px solid var(--fp-line); border-radius: 10px;
+  height: 38px; min-height: 38px; padding: 0 8px; border: 1px solid var(--fp-line); border-radius: 10px;
   background: #fff; color: var(--fp-ink-2); font-size: 14px; font-weight: 700; box-shadow: none;
 }
 html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs button span { color: var(--fp-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -121,40 +148,48 @@ html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs button[aria-pressed="
 html body #root .hub-app.hub-app.hub-mobile .hub-task-tabs button[aria-pressed="true"].is-complete span { color: #8ee0ae; }
 /* The chip already names the group, so the group heading goes. */
 html body #root .hub-app.hub-app.hub-mobile .hub-task-groups.has-tabs:has(.hub-task-tabs) .hub-task-group > h3 { display: none; }
-html body #root .hub-app.hub-app.hub-mobile .fm-view .fm-schedule { grid-template-columns: minmax(0, 1fr); }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks .flow-score-strip { margin: 0; padding: 10px 12px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks .flow-score-strip .fs-actions { margin-top: 8px; padding-top: 8px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-list { gap: 4px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task { min-height: 46px; padding-top: 1px; padding-bottom: 1px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions { padding-top: 0; padding-bottom: 0; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions button { height: 42px; min-height: 42px; }
-
-/* ---------- Memo: toolbar in two short rows, editor fills the screen ---------- */
-html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-section { margin: 0; padding: 12px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-toolbar {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "tabs split del" "fmt fmt fmt";
-  align-items: center; gap: 6px 4px; margin: 0 0 8px; padding: 0;
+/* Rows: --fm-row (36–46px, set to fit the screen); every score box is the same width (Y +3, Y 1~4, N −2). */
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-list { gap: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task { height: var(--fm-row, 46px); min-height: 0; padding-top: 0; padding-bottom: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-item-icon { height: calc(var(--fm-row, 46px) - 4px); min-height: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions { flex: none; display: grid; grid-template-columns: 52px 52px; gap: 0; width: auto; height: auto; padding: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions:has(> .workout-done:only-child) { grid-template-columns: 104px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions > .hub-score-picker { display: block; width: 100%; min-width: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions > button,
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions > .hub-score-picker > button.yes {
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  width: 100%; min-width: 0; height: calc(var(--fm-row, 46px) - 6px); min-height: 0; padding: 0;
 }
+/* Flow and Planner on phones: less empty space above and below the page. */
+html body #root .hub-app.hub-app.hub-mobile .hub-content-modern:has(:is(.flow-view, .routine-view)) { padding-top: 14px; padding-bottom: 12px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-subgroup { margin: 4px 0 0; }
+
+/* ---------- Memo: the page stays put, only the memo text scrolls ---------- */
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-section {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "tabs split del" "title title title" "fmt fmt fmt" "cols cols cols";
+  align-items: center; gap: 4px; margin: 0; padding: 8px 10px 10px;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-toolbar { display: contents; }
 html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-toolbar > h2 { display: none; }
 html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-tabs { grid-area: tabs; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-split { grid-area: split; }
-html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-delete-memo { grid-area: del; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-tabs button { height: 38px; min-height: 38px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-split { grid-area: split; height: 38px; min-height: 38px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-delete-memo { grid-area: del; height: 38px; min-height: 38px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-group-heading { grid-area: title; min-width: 0; margin: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-group-heading .hub-item-icon { height: 36px; min-height: 36px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-group-heading input { height: 36px; min-height: 36px; }
 html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar {
-  grid-area: fmt; display: flex; justify-content: space-between; width: 100%; margin: 0; padding: 0 2px;
-  border-top: 1px solid var(--fp-line-soft);
+  grid-area: fmt; display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; width: 100%; margin: 0; padding: 0 2px;
 }
-html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar button { height: 40px; min-height: 40px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-group-heading { margin: 0 0 8px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo { --hub-memo-single-height: var(--fm-memo-height, 420px); }
-html body #root .hub-app.hub-app.hub-mobile .fm-schedule > .flow-markers { grid-area: auto; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-list { gap: 2px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task { min-height: 44px; padding-top: 0; padding-bottom: 0; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks :is(.hub-task-actions button, .hub-item-icon) { height: 40px; min-height: 40px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-view .fm-tasks { padding: 12px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks .flow-score-strip { padding: 8px 12px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks .flow-score-strip .fs-actions { margin-top: 6px; padding-top: 6px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-groups.has-tabs { gap: 8px; }
-html body #root .hub-app.hub-app.hub-mobile .fm-tabs { margin-bottom: 10px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar button { flex: 1 1 0; width: auto; min-width: 0; height: 36px; min-height: 36px; padding: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-columns { grid-area: cols; height: var(--fm-memo-box, 420px); grid-auto-rows: minmax(0, 1fr); margin: 2px 0 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-cell { display: flex; flex-direction: column; min-height: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-cell .memo-area { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-cell .memo-editor-shell { flex: 1 1 auto; min-height: 0; height: auto; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-cell.hub-memo-single .memo-rich-editor,
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-columns.is-split .hub-memo-cell.hub-memo-single .memo-rich-editor {
+  height: 100% !important; min-height: 0 !important; max-height: none; overflow-y: auto; overscroll-behavior: contain;
+}
 
 /* ---------- Planner calendar (phone): pick a day, type the event ---------- */
 html body #root .hub-app.hub-app.hub-mobile .mobile-calendar-card { padding-top: 12px; }
@@ -167,5 +202,42 @@ html body #root .hub-app.hub-app.hub-mobile .mobile-calendar-editor .calendar-ev
   position: absolute; top: 14px; right: 10px; height: 36px; min-height: 36px; margin: 0; padding: 0 12px;
   border: 1px solid var(--fp-line); border-radius: 9px; background: #fff; color: var(--fp-ink-2); font-size: 13px; font-weight: 700;
 }
-html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar { flex-wrap: nowrap; gap: 0; }
-html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar button { flex: 1 1 0; width: auto; min-width: 0; padding: 0; }
+
+/* Split memo on a phone: one column at a time, picked with 01 / 02 chips. */
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-columns.is-split { display: flex; flex-direction: column; row-gap: 6px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-columns.is-split > .hub-memo-cell { flex: 1 1 auto; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-columns.is-split > .hub-memo-cell:not(.is-phone-active) { display: none; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-column-pick { display: flex; flex: none; gap: 4px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-column-pick button {
+  height: 30px; min-height: 30px; padding: 0 12px; border: 1px solid var(--fp-line); border-radius: 8px;
+  background: #fff; color: var(--fp-ink-2); font-size: 12px; font-weight: 800; box-shadow: none; font-variant-numeric: tabular-nums;
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-column-pick button[aria-pressed="true"] { border-color: var(--fp-ink); background: var(--fp-ink); color: #fff; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view.is-memo .hub-memo-columns.is-split .hub-memo-column-head > span { visibility: hidden; }
+/* Two-line rows (Weekly: category over task) stay readable at the smallest row height. */
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-copy { gap: 0; align-content: center; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-copy small { font-size: 11px; line-height: 13px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-copy strong { line-height: 19px; }
+/* Tight rows: the Y/N box sits inside the row with air above and below, and names get a little more room. */
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions { grid-template-columns: 48px 48px; padding: 2px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions:has(> .workout-done:only-child) { grid-template-columns: 96px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions > button,
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions > .hub-score-picker > button.yes { height: calc(var(--fm-row, 46px) - 12px); }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task { gap: 6px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-item-icon { width: 34px; min-width: 34px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-copy strong { line-height: 17px; }
+
+/* Memo on a phone: title and text-colour buttons share one row. */
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-section {
+  grid-template-columns: minmax(0, 1fr) auto 38px 38px;
+  grid-template-areas: "tabs tabs split del" "title fmt fmt fmt" "cols cols cols cols";
+}
+html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar { width: auto; justify-content: flex-end; padding: 0; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar button { flex: none; width: 30px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar .memo-format-divider { margin: 0 2px; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .hub-memo-group-heading .hub-item-icon { width: 32px; min-width: 32px; }
+/* hub.css forces 44px touch boxes with !important; these compact phone rows set their own. */
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions > button,
+html body #root .hub-app.hub-app.hub-mobile .fm-tasks .hub-task-actions > .hub-score-picker > button.yes { min-width: 0 !important; min-height: 0 !important; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view .memo-format-toolbar button { min-width: 30px !important; min-height: 36px !important; }
+html body #root .hub-app.hub-app.hub-mobile .fm-view :is(.hub-memo-tabs button, .hub-memo-split, .hub-delete-memo) { min-width: 38px !important; min-height: 38px !important; }
