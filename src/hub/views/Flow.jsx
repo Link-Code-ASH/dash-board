@@ -420,6 +420,7 @@ export default function Flow({ route, navigate }) {
       <div className="flow-view is-mobile-tabs">
         <DateHeading title="Flow" />
         <FlowMobile
+          route={route}
           navigate={navigate}
           markers={<DateMarkers />}
           memo={<MemoDesk />}

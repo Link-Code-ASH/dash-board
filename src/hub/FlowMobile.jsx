@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, StickyNote, Star } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, RotateCcw, StickyNote, Star } from "lucide-react";
 import { addDays, getWeekStart, normalizeDateMarkers, weekDays } from "../dashboard/model.js";
 import { useDashboardData } from "./context.jsx";
 import { todayKey } from "./routing.js";
@@ -27,33 +27,38 @@ function readTab() {
   }
 }
 
-export default function FlowMobile({ navigate, tasks, memo, markers }) {
+export default function FlowMobile({ route, navigate, tasks, memo, markers }) {
   const [tab, setTab] = useState(readTab);
   const choose = (id) => {
     setTab(id);
     try { localStorage.setItem(tabStorageKey, id); } catch {}
   };
-  // Memo: the memo box is sized so the page itself never scrolls; only the
-  // memo text scrolls. Its height is 100dvh minus what sits above and below
-  // it, so the phone's address bar coming and going doesn't break it.
+  // Memo and Schedule: the memo box (or the chosen day's list) is sized so
+  // the page itself never scrolls; only the text inside it does. Its height
+  // is 100dvh minus what sits above and below it, so the phone's address bar
+  // coming and going doesn't break it.
   const root = useRef(null);
   useLayoutEffect(() => {
     const view = root.current;
-    if (tab !== "memo" || !view) return undefined;
+    const target = {
+      memo: { box: ".hub-memo-columns", name: "--fm-memo-box", min: 220, watch: ".hub-memo-toolbar, .hub-memo-group-heading, .fm-tabs" },
+      schedule: { box: ".fm-day-panel", name: "--fm-day-box", min: 150, watch: ".fm-fortnight, .flow-markers, .fm-tabs" },
+    }[tab];
+    if (!target || !view) return undefined;
     const fit = () => {
-      const box = view.querySelector(".hub-memo-columns");
+      const box = view.querySelector(target.box);
       if (!box) return;
-      view.style.setProperty("--fm-memo-box", "2000px");
+      view.style.setProperty(target.name, "2000px");
       const rect = box.getBoundingClientRect();
       const top = rect.top + window.scrollY;
       const below = document.documentElement.scrollHeight - (rect.bottom + window.scrollY);
-      view.style.setProperty("--fm-memo-box", `max(220px, calc(100dvh - ${Math.ceil(top + below) + 1}px))`);
+      view.style.setProperty(target.name, `max(${target.min}px, calc(100dvh - ${Math.ceil(top + below) + 1}px))`);
     };
     fit();
-    // Refit when the toolbar or title above the memo changes height.
+    // Refit when something above the box changes height.
     const watch = new ResizeObserver(() => fit());
-    view.querySelectorAll(".hub-memo-toolbar, .hub-memo-group-heading, .fm-tabs").forEach((node) => watch.observe(node));
-    return () => { watch.disconnect(); view.style.removeProperty("--fm-memo-box"); };
+    view.querySelectorAll(target.watch).forEach((node) => watch.observe(node));
+    return () => { watch.disconnect(); view.style.removeProperty(target.name); };
   }, [tab]);
   // Tasks: rows shrink (46px down to 36px) so the open group fits the screen
   // without scrolling; only a very long group still scrolls.
@@ -92,7 +97,7 @@ export default function FlowMobile({ navigate, tasks, memo, markers }) {
           </button>
         ))}
       </nav>
-      {tab === "schedule" && <MobileSchedule navigate={navigate} markers={markers} />}
+      {tab === "schedule" && <MobileSchedule route={route} navigate={navigate} markers={markers} />}
       {tab === "tasks" && tasks}
       {tab === "memo" && memo}
     </div>
@@ -101,54 +106,80 @@ export default function FlowMobile({ navigate, tasks, memo, markers }) {
 
 const koWeekday = ["일", "월", "화", "수", "목", "금", "토"];
 
-function MobileSchedule({ navigate, markers }) {
+function MobileSchedule({ route, navigate, markers }) {
   const d = useDashboardData();
   const today = todayKey();
   const date = d.selectedDate;
-  const week = getWeekStart(date);
+  // Two weeks from route.week, the same range as the computer's Schedule.
+  const week = route.week || getWeekStart(date);
+  const currentWeek = getWeekStart(today);
   const { actionError, external, itemsFor, open, perform } = useFlowItems(week, navigate);
   const flags = normalizeDateMarkers(d.data.dateMarkers).filter((marker) => marker.date);
   const items = itemsFor(date);
   const label = date === today ? "오늘" : `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일 (${koWeekday[new Date(`${date}T12:00:00`).getDay()]})`;
+  const pick = (key) => navigate("flow", "today", key, { week });
+  const move = (direction) => navigate("flow", "today", addDays(date, direction * 7), { week: addDays(week, direction * 7) });
+  const end = addDays(week, 13);
+  const range = `${Number(week.slice(5, 7))}월 ${Number(week.slice(8))}일 – ${week.slice(5, 7) === end.slice(5, 7) ? "" : `${Number(end.slice(5, 7))}월 `}${Number(end.slice(8))}일`;
   // Opens the Planner calendar on this day with a new, empty entry ready to type in.
   const addEvent = () => {
     try { sessionStorage.setItem(calendarAddKey, date); } catch {}
     navigate("routine", "calendar", date, { month: date.slice(0, 7) });
   };
   return (
-    <section className="fm-schedule" aria-label="선택한 날 일정">
-      <div className="fm-week">
-        <button type="button" className="fm-week-step" aria-label="이전 주" title="이전 주" onClick={() => d.setSelectedDate(addDays(date, -7))}>
-          <ChevronLeft size={18} />
-        </button>
-        <div className="fm-week-days">
-          {weekDays.map((day, index) => {
-            const key = addDays(week, index);
-            const count = itemsFor(key).length;
-            const flagged = flags.some((marker) => marker.date === key);
-            return (
-              <button
-                type="button"
-                key={key}
-                className={`fm-day${key === today ? " is-today" : ""}${index === 0 ? " is-sun" : index === 6 ? " is-sat" : ""}`}
-                aria-pressed={key === date}
-                aria-label={`${key} 일정 ${count}개${flagged ? ", Date Marker" : ""}`}
-                onClick={() => d.setSelectedDate(key)}
-              >
-                <small>{day.label}</small>
-                <b>{Number(key.slice(8))}</b>
-                <span className="fm-day-marks" aria-hidden="true">
-                  {count > 0 && <i />}
-                  {flagged && <Star size={9} fill="currentColor" strokeWidth={0} />}
-                </span>
+    <section className="fm-schedule" aria-label="2주 일정">
+      <div className="fm-fortnight">
+        <header className="fm-range">
+          <strong>{range}</strong>
+          <span>
+            {week !== currentWeek && (
+              <button type="button" className="fm-range-back" onClick={() => navigate("flow", "today", today, { week: currentWeek })}>
+                <RotateCcw size={13} /> 이번 주
               </button>
-            );
-          })}
+            )}
+            <button type="button" className="fm-week-step" aria-label="이전 주" title="이전 주" onClick={() => move(-1)}>
+              <ChevronLeft size={18} />
+            </button>
+            <button type="button" className="fm-week-step" aria-label="다음 주" title="다음 주" onClick={() => move(1)}>
+              <ChevronRight size={18} />
+            </button>
+          </span>
+        </header>
+        <div className="fm-weekdays" aria-hidden="true">
+          {weekDays.map((day, index) => <span key={day.key} className={index === 0 ? "is-sun" : index === 6 ? "is-sat" : ""}>{day.label}</span>)}
         </div>
-        <button type="button" className="fm-week-step" aria-label="다음 주" title="다음 주" onClick={() => d.setSelectedDate(addDays(date, 7))}>
-          <ChevronRight size={18} />
-        </button>
+        {[0, 1].map((row) => (
+          <div className="fm-grid-row" key={row}>
+            {weekDays.map((day, column) => {
+              const key = addDays(week, row * 7 + column);
+              const dayItems = itemsFor(key);
+              const flagged = flags.some((marker) => marker.date === key);
+              return (
+                <button
+                  type="button"
+                  key={key}
+                  className={`fm-cell${key === today ? " is-today" : ""}${column === 0 ? " is-sun" : column === 6 ? " is-sat" : ""}`}
+                  aria-pressed={key === date}
+                  aria-label={`${key} 일정 ${dayItems.length}개${flagged ? ", Date Marker" : ""}`}
+                  onClick={() => pick(key)}
+                >
+                  <span className="fm-cell-head">
+                    <b>{Number(key.slice(8))}</b>
+                    {flagged && <Star size={10} fill="currentColor" strokeWidth={0} aria-hidden="true" />}
+                  </span>
+                  {dayItems.slice(0, dayItems.length > 2 ? 1 : 2).map((item) => (
+                    <span className="fm-chip" data-source={item.source?.id || "calendar"} key={`${item.source?.id || "calendar"}:${item.id}`}>
+                      {item.source ? item.displayTitle || item.title : item.text}
+                    </span>
+                  ))}
+                  {dayItems.length > 2 && <span className="fm-more">+{dayItems.length - 1}</span>}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
+      {markers}
       <div className="fm-day-panel">
         <header>
           <h2>{label}<span>{items.length}</span></h2>
@@ -167,7 +198,6 @@ function MobileSchedule({ navigate, markers }) {
         )}
         {(external.error || actionError) && <p className="flow-desk-warning" role="status">{actionError || external.error}</p>}
       </div>
-      {markers}
     </section>
   );
 }
