@@ -10,11 +10,15 @@ export const HIGH_SCHOOL_OPTIONS = Object.freeze(['김천고', '성의고', '김
 export const MIDDLE_SCHOOL_OPTIONS = Object.freeze(['김천중', '김천중앙중', '한일여중', '성의중', '문성중', '김천여중', '김천석천중', '율곡중', '운남중']);
 // High schools a middle-school grade 3 student can be heading to.
 export const NEXT_SCHOOL_OPTIONS = HIGH_SCHOOL_OPTIONS;
-/** School list for a grade (7–9 middle, 10–12 high), or null when the school is typed in. */
+// Picked when the owner does not know a student's current school.
+export const UNKNOWN_SCHOOL = '알 수 없음';
+const MIDDLE_PICK = Object.freeze([...MIDDLE_SCHOOL_OPTIONS, UNKNOWN_SCHOOL]);
+const HIGH_PICK = Object.freeze([...HIGH_SCHOOL_OPTIONS, UNKNOWN_SCHOOL]);
+/** Current-school list for a grade (7–9 middle, 10–12 high, each ending with 알 수 없음), or null when the school is typed in. */
 export function schoolOptionsFor(grade) {
   const value = Number(grade);
-  if (value >= 7 && value <= 9) return MIDDLE_SCHOOL_OPTIONS;
-  if (value >= 10 && value <= 12) return HIGH_SCHOOL_OPTIONS;
+  if (value >= 7 && value <= 9) return MIDDLE_PICK;
+  if (value >= 10 && value <= 12) return HIGH_PICK;
   return null;
 }
 export const NEXT_SCHOOL_STATUS = Object.freeze({ planned: '예정', confirmed: '확정' });

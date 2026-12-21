@@ -36,7 +36,7 @@ as its timestamp. Startup, date boundaries, resume, and data synchronization
 reconcile missing events. Duplicate reconciliation cannot advance grades twice.
 Only middle grade 3 to high grade 1 displays the persistent confirmation badge.
 Explicit confirmations refer to promotion event IDs, so confirmations survive
-sync and do not hide later transitions. School names remain user-entered.
+sync and do not hide later transitions. Middle and high school students pick their current school from `schoolOptionsFor` (each list ends with `UNKNOWN_SCHOOL`, "알 수 없음"); elementary and graduates type it. The next-school list has no 알 수 없음.
 
 ## Next school (진학 예정학교)
 

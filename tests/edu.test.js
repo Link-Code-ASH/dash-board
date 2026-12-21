@@ -339,7 +339,10 @@ test('records saved before next schools existed still load and save unchanged', 
 });
 
 test('middle and high school students pick their school from the list; others type it', () => {
-  assert.equal(schoolOptionsFor(9).length, 9);
+  assert.equal(schoolOptionsFor(9).length, 10);
+  assert.equal(schoolOptionsFor(9).at(-1), '알 수 없음');
+  assert.equal(schoolOptionsFor(11).at(-1), '알 수 없음');
+  assert.ok(!NEXT_SCHOOL_OPTIONS.includes('알 수 없음'));
   assert.equal(schoolOptionsFor(10)[0], '김천고');
   assert.equal(schoolOptionsFor(3), null);
   assert.equal(schoolOptionsFor(13), null);
@@ -391,6 +394,11 @@ test('grade follows the birth year when the form sends none', () => {
   const { grade, ...withoutGrade } = values;
   const edu = applyEduAction(normalizeEdu(), { type: 'student.save', values: { ...withoutGrade, birthYear: 2010, school: '김천고' } }, options);
   assert.equal(currentGrade(edu.students[0], NOW), 10);
+});
+
+test('알 수 없음 can be saved as a middle or high school', () => {
+  const edu = create({ school: '알 수 없음' });
+  assert.equal(edu.students[0].school, '알 수 없음');
 });
 
 test('the profile form saves the memo with the rest; other saves keep it', () => {
