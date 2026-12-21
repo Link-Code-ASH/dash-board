@@ -74,6 +74,16 @@ export function countingAge(birthYear, now = new Date()) {
   return birth >= 1900 && birth <= year ? year - birth + 1 : null;
 }
 
+// Birth years the owner picks from in the student form (newest last).
+export const BIRTH_YEAR_OPTIONS = Object.freeze(Array.from({ length: 12 }, (_, index) => 2009 + index));
+
+/** School grade from the birth year (Korean school year starts the year a child turns 8 in counting age): 1 = 초1 … 13 = 졸업. */
+export function gradeForBirthYear(birthYear, now = new Date()) {
+  const birth = integerInput(birthYear);
+  if (!Number.isInteger(birth)) return null;
+  return Math.min(13, Math.max(1, seoulYear(now) - birth - 6));
+}
+
 export function gradeLabel(grade) {
   return GRADE_OPTIONS.find((option) => option.value === integerInput(grade))?.label ?? '미정';
 }
@@ -251,8 +261,9 @@ function inputText(value, label, options) {
 function profileInput(values, now, previous) {
   if (!isRecord(values)) throw new TypeError('원생 정보를 확인해 주세요.');
   const birthYear = integerInput(values.birthYear);
-  const grade = integerInput(values.grade);
   assertInteger(birthYear, 1900, seoulYear(now), '출생년도');
+  // The form no longer sends a grade: it follows the birth year.
+  const grade = values.grade === undefined ? gradeForBirthYear(birthYear, now) : integerInput(values.grade);
   assertInteger(grade, 1, 13, '학년');
   // Callers that do not send the next-school fields keep what is stored.
   const keep = values.nextSchool === undefined;
@@ -344,11 +355,16 @@ export function applyEduAction(edu, action, { now = new Date(), actor = 'local' 
     // Keep records without a next school free of empty keys.
     if (!profile.nextSchool && previous?.nextSchool === undefined) { delete profile.nextSchool; delete profile.nextSchoolStatus; }
     if (profile.registered && previous?.registered === undefined) delete profile.registered;
+    // The profile form also carries the memo; other callers leave it as stored.
+    const memoBefore = previous?.memo ?? '';
+    const memo = action.values.memo === undefined ? memoBefore : action.values.memo;
+    assertText(memo, '메모');
+    if (memo !== memoBefore) changes.push({ field: 'memo', before: memoBefore, after: memo });
     if (!changes.length) return source;
     const academic = previous && before.grade === grade ? previous.academic : {
       referenceGrade: grade, referenceYear: seoulYear(date), referenceId: uid(),
     };
-    const student = { ...previous, ...profile, id: previous?.id ?? action.createId ?? uid(), academic, memo: previous?.memo ?? '', createdAt: previous?.createdAt ?? at, updatedAt: at };
+    const student = { ...previous, ...profile, id: previous?.id ?? action.createId ?? uid(), academic, memo, createdAt: previous?.createdAt ?? at, updatedAt: at };
     const students = previous ? source.students.map((item) => item.id === previous.id ? student : item) : [...source.students, student];
     return addEvent({ ...source, students }, { type: previous ? 'student.updated' : 'student.created', studentId: student.id, changes });
   }

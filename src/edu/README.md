@@ -22,6 +22,11 @@ Dates use `Asia/Seoul`. Counting age is `currentYear - birthYear + 1`.
 Numeric grades 1–6 are primary school, 7–9 middle school, 10–12 high school,
 and 13 graduation. Students retain an academic anchor with `referenceGrade`,
 `referenceYear`, and `referenceId`; the current grade is derived from that anchor.
+The owner does not pick the grade: the form picks a birth year from
+`BIRTH_YEAR_OPTIONS` (2009–2020; an older stored year stays selectable) and
+`student.save` without `grade` uses `gradeForBirthYear` (Seoul year − birth year − 6,
+clamped to 1–13). The memo sits at the bottom of 기본정보 and is saved with the
+profile (`values.memo`, recorded as a `memo` change); there is no separate memo tab.
 Manual corrections replace the anchor together. The Dashboard merge treats the
 whole anchor as one value to avoid mixing different corrections.
 

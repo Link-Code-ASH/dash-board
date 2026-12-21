@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CalendarDays, Check, ChevronLeft, ChevronRight, GraduationCap, History, Plus, RotateCcw, Search, Trash2, UserMinus, Users, X } from "lucide-react";
 import { useEdu } from "../../edu/EduProvider.jsx";
 import Admissions from "../../edu/Admissions.jsx";
-import { GRADE_OPTIONS, NEXT_SCHOOL_OPTIONS, schoolOptionsFor, formatPhone, isRegistered, NEXT_SCHOOL_STATUS, countingAge, currentGrade, gradeLabel, pendingTransitions } from "../../edu/model.js";
+import { BIRTH_YEAR_OPTIONS, gradeForBirthYear, GRADE_OPTIONS, NEXT_SCHOOL_OPTIONS, schoolOptionsFor, formatPhone, isRegistered, NEXT_SCHOOL_STATUS, countingAge, currentGrade, gradeLabel, pendingTransitions } from "../../edu/model.js";
 import "../../edu/edu.css";
 
 const MIDDLE_LIST = schoolOptionsFor(9);
@@ -51,7 +51,7 @@ function Dialog({ title, subtitle, onClose, busy, children }) {
   </dialog>;
 }
 function studentValues(student, now) {
-  return { name: student?.name || "", birthYear: student?.birthYear || "", school: student?.school || "", grade: student ? currentGrade(student, now) : 1, studentPhone: student?.studentPhone || "", guardianPhone: student?.guardianPhone || "", registered: student ? isRegistered(student) : true, nextSchool: student?.nextSchool || "", nextSchoolStatus: student?.nextSchoolStatus || "" };
+  return { name: student?.name || "", birthYear: student?.birthYear || "", school: student?.school || "", grade: student ? currentGrade(student, now) : 1, studentPhone: student?.studentPhone || "", guardianPhone: student?.guardianPhone || "", registered: student ? isRegistered(student) : true, nextSchool: student?.nextSchool || "", nextSchoolStatus: student?.nextSchoolStatus || "", memo: student?.memo || "" };
 }
 function rebaseDraft(base, draft, touched) {
   return { ...base, ...Object.fromEntries([...touched].map((field) => [field, draft[field]])) };
@@ -68,10 +68,11 @@ function StudentForm({ student, today, year, busy, save, onSaved, onCancel }) {
   const setField = (field, value) => { touched.current.add(field); setValues((previous) => ({ ...previous, [field]: value })); setDirty(true); setSaved(false); };
   const change = (field) => (event) => setField(field, event.currentTarget.value);
   const changePhone = (field) => (event) => setField(field, formatPhone(event.currentTarget.value));
-  // Moving between elementary, middle and high school clears a school from the other list.
-  const changeGrade = (event) => {
-    const grade = event.currentTarget.value;
-    setField("grade", grade);
+  // The grade follows the birth year; moving between elementary, middle and high school clears a school from the other list.
+  const changeBirthYear = (event) => {
+    const birthYear = event.currentTarget.value;
+    setField("birthYear", birthYear);
+    const grade = gradeForBirthYear(birthYear, now);
     const list = schoolOptionsFor(grade);
     if (values.school && values.school !== student?.school && list && !list.includes(values.school)) setField("school", "");
     if (values.school && !list && (MIDDLE_LIST.includes(values.school) || NEXT_SCHOOL_OPTIONS.includes(values.school)) && values.school !== student?.school) setField("school", "");
@@ -85,7 +86,8 @@ function StudentForm({ student, today, year, busy, save, onSaved, onCancel }) {
     event.preventDefault(); setError(""); setSaved(false);
     try {
       const rebased = rebaseDraft(studentValues(student, now), values, touched.current);
-      const result = await save({ type: "student.save", ...(student ? { id: student.id } : { createId }), values: { ...rebased, birthYear: Number(rebased.birthYear), grade: Number(rebased.grade) } });
+      const { grade: _grade, ...profile } = rebased;
+      const result = await save({ type: "student.save", ...(student ? { id: student.id } : { createId }), values: { ...profile, birthYear: Number(profile.birthYear) } });
       touched.current.clear(); setDirty(false); setSaved(true);
       const savedStudent = result.students.find((entry) => entry.id === (student?.id || createId));
       if (savedStudent) setValues(studentValues(savedStudent, now));
@@ -93,17 +95,20 @@ function StudentForm({ student, today, year, busy, save, onSaved, onCancel }) {
     } catch (failure) { setError(errorMessage(failure)); }
   };
   const age = countingAge(Number(values.birthYear), now);
+  const grade = gradeForBirthYear(values.birthYear, now);
+  // A birth year saved before the list existed stays selectable for that student.
+  const birthYears = values.birthYear && !BIRTH_YEAR_OPTIONS.includes(Number(values.birthYear)) ? [Number(values.birthYear), ...BIRTH_YEAR_OPTIONS].sort((a, b) => a - b) : BIRTH_YEAR_OPTIONS;
   // Middle-school grade 3 students get a next-school field; once set it stays editable after promotion.
-  const showNextSchool = Number(values.grade) === 9 || Boolean(values.nextSchool || student?.nextSchool);
-  const schoolList = schoolOptionsFor(values.grade);
+  const showNextSchool = grade === 9 || Boolean(values.nextSchool || student?.nextSchool);
+  const schoolList = grade ? schoolOptionsFor(grade) : null;
   // A school typed before the list existed stays selectable for that student.
   const currentSchools = schoolList && values.school && !schoolList.includes(values.school) ? [...schoolList, values.school] : schoolList;
   const schoolOptions = values.nextSchool && !NEXT_SCHOOL_OPTIONS.includes(values.nextSchool) ? [...NEXT_SCHOOL_OPTIONS, values.nextSchool] : NEXT_SCHOOL_OPTIONS;
   return <form className="edu-form" onSubmit={submit}>
     <div className="edu-form-grid">
       <Field label="이름 *"><input value={values.name} onChange={change("name")} required maxLength={100} autoFocus={!student} autoComplete="off" placeholder="원생 이름" disabled={busy} /></Field>
-      <Field label="출생년도 *" hint={values.birthYear && age ? `올해 ${age}세 · 세는 나이` : "나이는 출생년도로 자동 계산합니다."}><input type="number" inputMode="numeric" value={values.birthYear} onChange={change("birthYear")} min="1900" max={year} required placeholder="예: 2012" disabled={busy} /></Field>
-      <Field label="학년 *" hint="매년 1월 1일 자동으로 올라갑니다."><select value={values.grade} onChange={changeGrade} disabled={busy}>{GRADE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
+      <Field label="출생년도 *" hint={values.birthYear && age ? `올해 ${age}세 · 세는 나이` : "나이와 학년은 출생년도로 자동 계산합니다."}><select value={values.birthYear} onChange={changeBirthYear} required disabled={busy}><option value="">출생년도 선택</option>{birthYears.filter((option) => option <= year).map((option) => <option key={option} value={option}>{option}년</option>)}</select></Field>
+      <Field label="학년" hint="출생년도로 자동 계산 · 매년 1월 1일 올라갑니다."><div className={`edu-readonly${grade ? "" : " empty"}`} aria-live="polite">{grade ? gradeLabel(grade) : "출생년도를 먼저 선택하세요"}</div></Field>
       <Field label="학교 *" hint={schoolList ? undefined : "초등학생·졸업생은 학교 이름을 직접 입력하세요."}>{currentSchools ? <select value={values.school} onChange={change("school")} required disabled={busy}><option value="">학교 선택</option>{currentSchools.map((name) => <option key={name} value={name}>{name}</option>)}</select> : <input value={values.school} onChange={change("school")} required maxLength={150} placeholder="현재 학교 이름" disabled={busy} />}</Field>
       {showNextSchool && <>
         <Field label="진학 예정학교" hint="고등학교를 목록에서 선택하세요."><select value={values.nextSchool} onChange={chooseNextSchool} disabled={busy}><option value="">선택 안 함</option>{schoolOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></Field>
@@ -112,23 +117,11 @@ function StudentForm({ student, today, year, busy, save, onSaved, onCancel }) {
       <Field label="본인 연락처"><input type="tel" inputMode="numeric" value={values.studentPhone} onChange={changePhone("studentPhone")} maxLength={13} autoComplete="off" placeholder="선택 입력" disabled={busy} /></Field>
       <Field label="보호자 연락처"><input type="tel" inputMode="numeric" value={values.guardianPhone} onChange={changePhone("guardianPhone")} maxLength={13} autoComplete="off" placeholder="선택 입력" disabled={busy} /></Field>
       <div className="edu-field"><span id="edu-registered-label">등록 여부</span><div className="edu-segment" role="group" aria-labelledby="edu-registered-label">{[[true, "등록"], [false, "미등록"]].map(([value, label]) => <button type="button" key={label} aria-pressed={values.registered === value} className={values.registered === value ? "active" : ""} disabled={busy} onClick={() => setField("registered", value)}>{label}</button>)}</div><small>{values.registered ? "수업을 듣는 원생입니다." : "상담만 받았거나 아직 등록하지 않은 원생입니다."}</small></div>
+      <Field label="메모" hint="학습 특성, 전달사항 등 기억할 내용을 남겨 주세요." wide><textarea className="edu-memo edu-profile-memo" value={values.memo} onChange={change("memo")} placeholder="원생에 관한 메모를 입력하세요." disabled={busy} /></Field>
     </div>
     <Alert>{error}</Alert>
     <div className="edu-form-footer"><span className="edu-save-hint" role="status">{saved ? "저장했습니다." : dirty ? "저장하지 않은 변경사항이 있습니다." : "* 필수 입력"}</span><div className="edu-actions">{onCancel && <button type="button" className="edu-button" disabled={busy} onClick={onCancel}>취소</button>}<button type="submit" className="edu-button edu-primary" disabled={busy || (!!student && !dirty)}>{busy ? "저장 중…" : student ? "변경사항 저장" : "원생 등록"}</button></div></div>
   </form>;
-}
-function MemoForm({ student, busy, save }) {
-  const [memo, setMemo] = useState(student.memo || "");
-  const [dirty, setDirty] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-  useEffect(() => { if (!dirty) setMemo(student.memo || ""); }, [student.memo, dirty]);
-  const submit = async (event) => {
-    event.preventDefault(); setError(""); setSaved(false);
-    try { await save({ type: "memo.save", studentId: student.id, memo }); setDirty(false); setSaved(true); }
-    catch (failure) { setError(errorMessage(failure)); }
-  };
-  return <form className="edu-form" onSubmit={submit}><Field label="원생 메모" hint="학습 특성, 전달사항 등 기억할 내용을 남겨 주세요." wide><textarea className="edu-memo" value={memo} onChange={(event) => { setMemo(event.target.value); setDirty(true); setSaved(false); }} placeholder="원생에 관한 메모를 입력하세요." disabled={busy} /></Field><Alert>{error}</Alert><div className="edu-form-footer"><span className="edu-save-hint" role="status">{saved ? "메모를 저장했습니다." : dirty ? "저장하지 않은 변경사항이 있습니다." : "저장할 때 변경 이력이 남습니다."}</span><button type="submit" className="edu-button edu-primary" disabled={busy || !dirty}>{busy ? "저장 중…" : "메모 저장"}</button></div></form>;
 }
 function consultationValues(item, studentId, date, edu) {
   return item ? { studentId: item.studentId, title: item.title, date: item.date, time: item.time, notes: item.notes || "", status: item.status } : { studentId: studentId || edu.students[0]?.id || "", title: "", date, time: "14:00", notes: "", status: "scheduled" };
@@ -227,9 +220,8 @@ function StudentDetail({ student, edu, today, year, busy, save, navigate, openCo
     {pending.length > 0 && <div className="edu-promotion-alert"><span className="edu-warning-mark" aria-hidden="true">!</span><div><strong>고등학교 진학 정보를 확인해 주세요.</strong><p>중3에서 고1로 진급했습니다. 현재 학교명은 {student.school}입니다. 기본정보에서 학교를 확인·수정한 후 완료해 주세요.</p></div><button type="button" className="edu-button" disabled={busy} onClick={confirm}><Check size={16} />진학 확인 완료</button></div>}
     <Alert>{error}</Alert>
     <section className="edu-panel">
-      <div className="edu-detail-tabs" role="tablist" aria-label="원생 상세">{[["profile", "기본정보"], ["memo", "메모"], ["consultations", "상담"], ["history", "변경 이력"]].map(([id, label]) => <button type="button" key={id} role="tab" id={`edu-tab-${id}`} aria-selected={tab === id} aria-controls={`edu-panel-${id}`} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}{id === "consultations" && <span className="edu-tab-count">{appointments.length}</span>}</button>)}</div>
+      <div className="edu-detail-tabs" role="tablist" aria-label="원생 상세">{[["profile", "기본정보"], ["consultations", "상담"], ["history", "변경 이력"]].map(([id, label]) => <button type="button" key={id} role="tab" id={`edu-tab-${id}`} aria-selected={tab === id} aria-controls={`edu-panel-${id}`} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}{id === "consultations" && <span className="edu-tab-count">{appointments.length}</span>}</button>)}</div>
       <div role="tabpanel" id="edu-panel-profile" aria-labelledby="edu-tab-profile" hidden={tab !== "profile"} className="edu-detail-panel"><StudentForm student={student} today={today} year={year} busy={busy} save={save} /><div className="edu-withdraw-student"><button type="button" className="edu-text-button edu-withdraw-text" disabled={busy} onClick={withdraw}>{student.withdrawnAt ? <><RotateCcw size={15} />재원으로 되돌리기</> : <><UserMinus size={15} />퇴원 처리</>}</button></div></div>
-      <div role="tabpanel" id="edu-panel-memo" aria-labelledby="edu-tab-memo" hidden={tab !== "memo"} className="edu-detail-panel"><MemoForm student={student} busy={busy} save={save} /></div>
       <div role="tabpanel" id="edu-panel-consultations" aria-labelledby="edu-tab-consultations" hidden={tab !== "consultations"} className="edu-detail-panel"><div className="edu-panel-heading"><div><h3>상담 기록</h3><p>예정된 상담과 지난 상담을 함께 확인합니다.</p></div></div><AppointmentList items={appointments} students={edu.students} onEdit={(item) => openConsultation({ item })} onComplete={completeConsultation} busy={busy} /></div>
       <div role="tabpanel" id="edu-panel-history" aria-labelledby="edu-tab-history" hidden={tab !== "history"} className="edu-detail-panel"><div className="edu-panel-heading"><div><h3>변경 이력</h3><p>등록, 수정, 자동 진급 이력 · 한국 시간 기준</p></div></div><HistoryList events={events} students={edu.students} consultations={edu.consultations} /></div>
     </section>

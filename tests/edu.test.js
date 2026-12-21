@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EDU_VERSION, GRADE_OPTIONS, seoulDateKey, seoulYear, countingAge, currentGrade, gradeLabel,
-  normalizeEdu, reconcilePromotions, pendingTransitions, applyEduAction, plannedNextSchools, NEXT_SCHOOL_OPTIONS, schoolOptionsFor, formatPhone, isRegistered,
+  normalizeEdu, reconcilePromotions, pendingTransitions, applyEduAction, plannedNextSchools, NEXT_SCHOOL_OPTIONS, schoolOptionsFor, formatPhone, isRegistered, BIRTH_YEAR_OPTIONS, gradeForBirthYear,
 } from '../src/edu/model.js';
 
 const NOW = new Date('2026-10-11T00:00:00Z');
@@ -379,4 +379,28 @@ test('registration status defaults to registered and older records stay register
   const kept = applyEduAction(prospect, { type: 'student.save', id: prospect.students[0].id, values: { ...values, name: '새이름' } }, options);
   assert.equal(kept.students[0].registered, false, 'saves without the field keep it');
   assert.throws(() => normalizeEdu({ ...edu, students: [{ ...edu.students[0], registered: 'yes' }] }), /등록 여부/);
+});
+
+test('grade follows the birth year when the form sends none', () => {
+  assert.deepEqual([BIRTH_YEAR_OPTIONS[0], BIRTH_YEAR_OPTIONS.at(-1), BIRTH_YEAR_OPTIONS.length], [2009, 2020, 12]);
+  assert.equal(gradeForBirthYear(2011, NOW), 9);
+  assert.equal(gradeForBirthYear(2009, NOW), 11);
+  assert.equal(gradeForBirthYear(2009, new Date('2027-03-01T00:00:00Z')), 12);
+  assert.equal(gradeForBirthYear(2020, new Date('2027-03-01T00:00:00Z')), 1);
+  assert.equal(gradeForBirthYear(2000, NOW), 13);
+  const { grade, ...withoutGrade } = values;
+  const edu = applyEduAction(normalizeEdu(), { type: 'student.save', values: { ...withoutGrade, birthYear: 2010, school: '김천고' } }, options);
+  assert.equal(currentGrade(edu.students[0], NOW), 10);
+});
+
+test('the profile form saves the memo with the rest; other saves keep it', () => {
+  const { grade, ...withoutGrade } = values;
+  let edu = applyEduAction(normalizeEdu(), { type: 'student.save', values: { ...withoutGrade, memo: '첫 메모' } }, options);
+  const id = edu.students[0].id;
+  assert.equal(edu.students[0].memo, '첫 메모');
+  edu = applyEduAction(edu, { type: 'student.save', id, values: { ...withoutGrade, studentPhone: '010-9999-8888' } }, options);
+  assert.equal(edu.students[0].memo, '첫 메모');
+  edu = applyEduAction(edu, { type: 'student.save', id, values: { ...withoutGrade, studentPhone: '010-9999-8888', memo: '바뀐 메모' } }, options);
+  assert.equal(edu.students[0].memo, '바뀐 메모');
+  assert.deepEqual(edu.events.at(-1).changes, [{ field: 'memo', before: '첫 메모', after: '바뀐 메모' }]);
 });
