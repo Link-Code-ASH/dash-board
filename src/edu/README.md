@@ -40,8 +40,8 @@ sync and do not hide later transitions. Middle and high school students pick the
 
 ## Card checks
 
-Each student card in 원생 관리 has two one-tap checks, 연락처 and 카톡 (`STUDENT_CHECKS`).
-They are stored as optional `checks` ({ contact, kakao } booleans; absent = unchecked),
+Each student card in 원생 관리 has three one-tap checks, 연락처, 카톡 and SIM (`STUDENT_CHECKS`).
+They are stored as optional `checks` ({ contact, kakao, sim } booleans; absent = unchecked),
 saved at once with `student.check` and logged as `student.checked`.
 
 ## Next school (진학 예정학교)

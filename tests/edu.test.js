@@ -431,3 +431,10 @@ test('contact and kakao checks start unchecked and toggle with history', () => {
   edu = applyEduAction(edu, { type: 'student.save', id, values: { ...withoutGrade, studentPhone: '010-1111-2222' } }, options);
   assert.equal(edu.students[0].checks.contact, true);
 });
+
+test('SIM is a third card check', () => {
+  let edu = create();
+  edu = applyEduAction(edu, { type: 'student.check', id: edu.students[0].id, check: 'sim', checked: true }, options);
+  assert.deepEqual(edu.students[0].checks, { sim: true });
+  assert.deepEqual(edu.events.at(-1).changes, [{ field: 'simCheck', before: false, after: true }]);
+});

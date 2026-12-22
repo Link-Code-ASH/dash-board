@@ -15,7 +15,7 @@ const EVENT_TITLES = {
 const FIELD_TITLES = {
   name: "이름", birthYear: "출생년도", school: "학교", grade: "학년", studentPhone: "본인 연락처",
   guardianPhone: "보호자 연락처", memo: "메모", title: "상담 제목", date: "상담 날짜", time: "상담 시간",
-  notes: "상담 내용", status: "상담 상태", studentId: "상담 원생", promotionIds: "진학 확인", promotionConfirmed: "진학 확인", enrollment: "재원 상태", registered: "등록 여부", nextSchool: "진학 예정학교", nextSchoolStatus: "진학 상태", contactCheck: "연락처 체크", kakaoCheck: "카톡 체크",
+  notes: "상담 내용", status: "상담 상태", studentId: "상담 원생", promotionIds: "진학 확인", promotionConfirmed: "진학 확인", enrollment: "재원 상태", registered: "등록 여부", nextSchool: "진학 예정학교", nextSchoolStatus: "진학 상태", contactCheck: "연락처 체크", kakaoCheck: "카톡 체크", simCheck: "SIM 체크",
 };
 const sortAppointments = (items) => [...items].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
 const errorMessage = (error) => error?.message || "저장하지 못했습니다. 입력 내용은 유지됩니다. 다시 시도해 주세요.";
@@ -182,7 +182,7 @@ function HistoryList({ events, students, consultations }) {
     if (change.field === "promotionIds") return "확인 완료";
     if (change.field === "promotionConfirmed") return value ? "확인 완료" : "확인 필요";
     if (change.field === "registered") return value ? "등록" : "미등록";
-    if (change.field === "contactCheck" || change.field === "kakaoCheck") return value ? "체크" : "체크 안 함";
+    if (change.field.endsWith("Check")) return value ? "체크" : "체크 안 함";
     if (change.field === "nextSchoolStatus") return NEXT_SCHOOL_STATUS[value] || String(value);
     if (typeof value === "object") return JSON.stringify(value);
     return String(value);

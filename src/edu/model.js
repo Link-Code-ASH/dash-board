@@ -23,7 +23,7 @@ export function schoolOptionsFor(grade) {
 }
 export const NEXT_SCHOOL_STATUS = Object.freeze({ planned: '예정', confirmed: '확정' });
 // One-tap checks on a student card (unchecked unless stored as true).
-export const STUDENT_CHECKS = Object.freeze({ contact: '연락처', kakao: '카톡' });
+export const STUDENT_CHECKS = Object.freeze({ contact: '연락처', kakao: '카톡', sim: 'SIM' });
 const STATUSES = new Set(['scheduled', 'completed', 'cancelled']);
 const NOTES_REQUIRED = '상담을 완료하려면 상담 내용을 입력해 주세요.';
 const PROFILE_FIELDS = ['name', 'birthYear', 'school', 'grade', 'studentPhone', 'guardianPhone', 'registered', 'nextSchool', 'nextSchoolStatus'];
