@@ -38,6 +38,12 @@ Only middle grade 3 to high grade 1 displays the persistent confirmation badge.
 Explicit confirmations refer to promotion event IDs, so confirmations survive
 sync and do not hide later transitions. Middle and high school students pick their current school from `schoolOptionsFor` (each list ends with `UNKNOWN_SCHOOL`, "알 수 없음"); elementary and graduates type it. The next-school list has no 알 수 없음.
 
+## Card checks
+
+Each student card in 원생 관리 has two one-tap checks, 연락처 and 카톡 (`STUDENT_CHECKS`).
+They are stored as optional `checks` ({ contact, kakao } booleans; absent = unchecked),
+saved at once with `student.check` and logged as `student.checked`.
+
 ## Next school (진학 예정학교)
 
 A middle-school grade 3 student can carry an optional `nextSchool` (one of

@@ -22,6 +22,8 @@ export function schoolOptionsFor(grade) {
   return null;
 }
 export const NEXT_SCHOOL_STATUS = Object.freeze({ planned: '예정', confirmed: '확정' });
+// One-tap checks on a student card (unchecked unless stored as true).
+export const STUDENT_CHECKS = Object.freeze({ contact: '연락처', kakao: '카톡' });
 const STATUSES = new Set(['scheduled', 'completed', 'cancelled']);
 const NOTES_REQUIRED = '상담을 완료하려면 상담 내용을 입력해 주세요.';
 const PROFILE_FIELDS = ['name', 'birthYear', 'school', 'grade', 'studentPhone', 'guardianPhone', 'registered', 'nextSchool', 'nextSchoolStatus'];
@@ -186,6 +188,9 @@ export function normalizeEdu(source) {
     assertTimestamp(student.updatedAt);
     if (student.withdrawnAt !== undefined) assertTimestamp(student.withdrawnAt);
     if (student.registered !== undefined && typeof student.registered !== 'boolean') throw new TypeError('등록 여부를 확인해 주세요.');
+    if (student.checks !== undefined && (!isRecord(student.checks) || Object.entries(student.checks).some(([key, value]) => !Object.hasOwn(STUDENT_CHECKS, key) || typeof value !== 'boolean'))) {
+      throw new TypeError('체크 항목을 확인해 주세요.');
+    }
     // Optional: older records have no next-school fields.
     if (student.nextSchool !== undefined) assertText(student.nextSchool, '진학 예정학교', { max: 200 });
     if (student.nextSchoolStatus !== undefined && student.nextSchoolStatus !== '' && !Object.hasOwn(NEXT_SCHOOL_STATUS, student.nextSchoolStatus)) {
@@ -371,6 +376,17 @@ export function applyEduAction(edu, action, { now = new Date(), actor = 'local' 
     const student = { ...previous, ...profile, id: previous?.id ?? action.createId ?? uid(), academic, memo, createdAt: previous?.createdAt ?? at, updatedAt: at };
     const students = previous ? source.students.map((item) => item.id === previous.id ? student : item) : [...source.students, student];
     return addEvent({ ...source, students }, { type: previous ? 'student.updated' : 'student.created', studentId: student.id, changes });
+  }
+
+  if (action.type === 'student.check') {
+    const previous = requireStudent(source, action.id);
+    if (!Object.hasOwn(STUDENT_CHECKS, action.check)) throw new TypeError('체크 항목을 확인해 주세요.');
+    const checked = action.checked === true;
+    const before = previous.checks?.[action.check] === true;
+    if (before === checked) return source;
+    const student = { ...previous, checks: { ...previous.checks, [action.check]: checked }, updatedAt: at };
+    const students = source.students.map((item) => item.id === previous.id ? student : item);
+    return addEvent({ ...source, students }, { type: 'student.checked', studentId: previous.id, changes: [{ field: `${action.check}Check`, before, after: checked }] });
   }
 
   if (action.type === 'student.withdraw') {

@@ -412,3 +412,22 @@ test('the profile form saves the memo with the rest; other saves keep it', () =>
   assert.equal(edu.students[0].memo, '바뀐 메모');
   assert.deepEqual(edu.events.at(-1).changes, [{ field: 'memo', before: '첫 메모', after: '바뀐 메모' }]);
 });
+
+test('contact and kakao checks start unchecked and toggle with history', () => {
+  let edu = create();
+  const id = edu.students[0].id;
+  assert.equal(edu.students[0].checks, undefined);
+  edu = applyEduAction(edu, { type: 'student.check', id, check: 'kakao', checked: true }, options);
+  assert.deepEqual(edu.students[0].checks, { kakao: true });
+  assert.deepEqual(edu.events.at(-1).changes, [{ field: 'kakaoCheck', before: false, after: true }]);
+  assert.equal(applyEduAction(edu, { type: 'student.check', id, check: 'kakao', checked: true }, options), edu);
+  edu = applyEduAction(edu, { type: 'student.check', id, check: 'contact', checked: true }, options);
+  edu = applyEduAction(edu, { type: 'student.check', id, check: 'kakao', checked: false }, options);
+  assert.deepEqual(edu.students[0].checks, { kakao: false, contact: true });
+  assert.doesNotThrow(() => normalizeEdu(edu));
+  assert.throws(() => applyEduAction(edu, { type: 'student.check', id, check: 'email', checked: true }, options));
+  // A profile save keeps the checks.
+  const { grade, ...withoutGrade } = values;
+  edu = applyEduAction(edu, { type: 'student.save', id, values: { ...withoutGrade, studentPhone: '010-1111-2222' } }, options);
+  assert.equal(edu.students[0].checks.contact, true);
+});
