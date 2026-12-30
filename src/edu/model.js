@@ -140,7 +140,9 @@ function assertAcademic(academic) {
   assertId(academic.referenceId, '학년 기준 ID');
 }
 
+/** Current grade, or null for a student whose birth year (and so grade) is not known yet. */
 export function currentGrade(student, now = new Date()) {
+  if (student && student.academic === undefined && student.birthYear === null) return null;
   assertAcademic(student?.academic);
   return Math.min(13, student.academic.referenceGrade + Math.max(0, seoulYear(now) - student.academic.referenceYear));
 }
@@ -178,12 +180,13 @@ export function normalizeEdu(source) {
   }
   for (const student of source.students) {
     assertText(student.name, '이름', { required: true, max: 100 });
-    assertInteger(student.birthYear, 1900, 9999, '출생년도');
+    // null = 출생년도 모름 (then there is no grade anchor either).
+    if (student.birthYear !== null) assertInteger(student.birthYear, 1900, 9999, '출생년도');
     assertText(student.school, '학교', { required: true, max: 200 });
     assertText(student.studentPhone, '본인 연락처', { max: 100 });
     assertText(student.guardianPhone, '보호자 연락처', { max: 100 });
     assertText(student.memo, '메모');
-    assertAcademic(student.academic);
+    if (student.birthYear !== null || student.academic !== undefined) assertAcademic(student.academic);
     assertTimestamp(student.createdAt);
     assertTimestamp(student.updatedAt);
     if (student.withdrawnAt !== undefined) assertTimestamp(student.withdrawnAt);
@@ -234,6 +237,7 @@ export function reconcilePromotions(edu, now = new Date()) {
   const existing = new Set(source.events.map((event) => event.id));
   const added = [];
   for (const student of source.students) {
+    if (!student.academic) continue; // 출생년도 모름: no grade to advance
     const { referenceGrade, referenceYear, referenceId } = student.academic;
     const count = Math.min(Math.max(0, year - referenceYear), 13 - referenceGrade);
     for (let step = 1; step <= count; step += 1) {
@@ -269,11 +273,13 @@ function inputText(value, label, options) {
 
 function profileInput(values, now, previous) {
   if (!isRecord(values)) throw new TypeError('원생 정보를 확인해 주세요.');
-  const birthYear = integerInput(values.birthYear);
-  assertInteger(birthYear, 1900, seoulYear(now), '출생년도');
+  // null = 출생년도 모름: the grade stays 미정 until a birth year is entered.
+  const unknownBirth = values.birthYear === null;
+  const birthYear = unknownBirth ? null : integerInput(values.birthYear);
+  if (!unknownBirth) assertInteger(birthYear, 1900, seoulYear(now), '출생년도');
   // The form no longer sends a grade: it follows the birth year.
-  const grade = values.grade === undefined ? gradeForBirthYear(birthYear, now) : integerInput(values.grade);
-  assertInteger(grade, 1, 13, '학년');
+  const grade = unknownBirth ? null : values.grade === undefined ? gradeForBirthYear(birthYear, now) : integerInput(values.grade);
+  if (!unknownBirth) assertInteger(grade, 1, 13, '학년');
   // Callers that do not send the next-school fields keep what is stored.
   const keep = values.nextSchool === undefined;
   const nextSchool = inputText(keep ? previous?.nextSchool : values.nextSchool, '진학 예정학교', { max: 200 });
@@ -370,10 +376,11 @@ export function applyEduAction(edu, action, { now = new Date(), actor = 'local' 
     assertText(memo, '메모');
     if (memo !== memoBefore) changes.push({ field: 'memo', before: memoBefore, after: memo });
     if (!changes.length) return source;
-    const academic = previous && before.grade === grade ? previous.academic : {
+    const academic = grade === null ? undefined : previous?.academic && before.grade === grade ? previous.academic : {
       referenceGrade: grade, referenceYear: seoulYear(date), referenceId: uid(),
     };
     const student = { ...previous, ...profile, id: previous?.id ?? action.createId ?? uid(), academic, memo, createdAt: previous?.createdAt ?? at, updatedAt: at };
+    if (academic === undefined) delete student.academic;
     const students = previous ? source.students.map((item) => item.id === previous.id ? student : item) : [...source.students, student];
     return addEvent({ ...source, students }, { type: previous ? 'student.updated' : 'student.created', studentId: student.id, changes });
   }

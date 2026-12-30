@@ -38,6 +38,11 @@ Only middle grade 3 to high grade 1 displays the persistent confirmation badge.
 Explicit confirmations refer to promotion event IDs, so confirmations survive
 sync and do not hide later transitions. Middle and high school students pick their current school from `schoolOptionsFor` (each list ends with `UNKNOWN_SCHOOL`, "알 수 없음"); elementary and graduates type it. The next-school list has no 알 수 없음.
 
+## Unknown birth year
+
+A student can be saved with 출생년도 "모름" (`birthYear: null`, no `academic`). The grade is
+미정, no promotions run, and the school is typed in. Picking a year later sets the grade.
+
 ## Card checks
 
 Each student card in 원생 관리 has three one-tap checks, 연락처, 카톡 and SIM (`STUDENT_CHECKS`).

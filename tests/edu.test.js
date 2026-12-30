@@ -438,3 +438,22 @@ test('SIM is a third card check', () => {
   assert.deepEqual(edu.students[0].checks, { sim: true });
   assert.deepEqual(edu.events.at(-1).changes, [{ field: 'simCheck', before: false, after: true }]);
 });
+
+test('a student can be saved with 출생년도 모름 and gets a grade once the year is known', () => {
+  const { grade, ...withoutGrade } = values;
+  let edu = applyEduAction(normalizeEdu(), { type: 'student.save', values: { ...withoutGrade, birthYear: null, school: '김천여고' } }, options);
+  const student = edu.students[0];
+  assert.equal(student.birthYear, null);
+  assert.equal(student.academic, undefined);
+  assert.equal(currentGrade(student, NOW), null);
+  assert.equal(gradeLabel(currentGrade(student, NOW)), '미정');
+  assert.doesNotThrow(() => normalizeEdu(edu));
+  // No promotions for an unknown grade.
+  assert.equal(reconcilePromotions(edu, new Date('2028-03-01T00:00:00Z')).events.length, edu.events.length);
+  edu = applyEduAction(edu, { type: 'student.save', id: student.id, values: { ...withoutGrade, birthYear: 2010, school: '김천여고' } }, options);
+  assert.equal(currentGrade(edu.students[0], NOW), 10);
+  // And back to unknown drops the grade anchor.
+  edu = applyEduAction(edu, { type: 'student.save', id: student.id, values: { ...withoutGrade, birthYear: null, school: '김천여고' } }, options);
+  assert.equal(edu.students[0].academic, undefined);
+  assert.throws(() => applyEduAction(normalizeEdu(), { type: 'student.save', values: { ...withoutGrade, birthYear: '' } }, options));
+});
